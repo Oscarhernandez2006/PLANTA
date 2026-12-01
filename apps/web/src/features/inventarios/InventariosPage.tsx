@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Warehouse, LoaderCircle, Inbox, ChevronDown, ChevronRight, Snowflake } from 'lucide-react';
+import { Warehouse, LoaderCircle, Inbox, ChevronDown, ChevronRight, Snowflake, ScanBarcode } from 'lucide-react';
 import { Combobox } from '@/components/ui/combobox';
 import { cn } from '@/lib/utils';
 import { codigoBarras } from '../canal-caliente/canal-presinto-print';
@@ -7,6 +7,7 @@ import { formatOD } from '../registrar/orden-despacho-api';
 import { formatOP } from '../registrar/orden-produccion-api';
 import { formatDC } from '../registrar/despacho-canales-api';
 import { BodegasTab } from './BodegasTab';
+import { BuscarEtiquetaDialog } from './BuscarEtiquetaDialog';
 import { ClientesView } from './ClientesView';
 import { FiltroSelect } from './FiltroSelect';
 import { TableroInventario } from './TableroInventario';
@@ -68,6 +69,7 @@ export function InventariosPage() {
   const [tab, setTab] = useState<Tab>(tabs[0].key);
   const [vista, setVista] = useState<Vista>('tablero');
   const [destinoProducto, setDestinoProducto] = useState<DestinoProducto | null>(null);
+  const [buscandoEtiqueta, setBuscandoEtiqueta] = useState(false);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
@@ -83,7 +85,14 @@ export function InventariosPage() {
                 : 'Existencias por cava de canales y subproductos, y por bodega de cada cliente.'}
           </p>
         </div>
-        <div role="radiogroup" className="flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:ml-auto sm:w-auto">
+        <button
+          onClick={() => setBuscandoEtiqueta(true)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 sm:ml-auto sm:w-auto"
+          title="Escanear el código de barras o QR de una etiqueta para ver su trazabilidad o eliminarla"
+        >
+          <ScanBarcode className="size-5" /> Buscar / eliminar etiqueta
+        </button>
+        <div role="radiogroup" className="flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:w-auto">
           {(
             [
               { key: 'tablero', label: 'Tablero' },
@@ -111,6 +120,8 @@ export function InventariosPage() {
           ))}
         </div>
       </div>
+
+      {buscandoEtiqueta && <BuscarEtiquetaDialog onClose={() => setBuscandoEtiqueta(false)} />}
 
       {vista === 'tablero' ? (
         <div className="min-h-0 flex-1">

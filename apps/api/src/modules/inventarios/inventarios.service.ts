@@ -2118,6 +2118,76 @@ export class InventariosService {
     return { ok: true };
   }
 
+  /**
+   * Busca por el código de barras/QR (8 dígitos) una etiqueta de desposte, de acondicionamiento
+   * o una canastilla; de la canastilla devuelve sus piezas para elegir cuál abrir o eliminar.
+   */
+  async buscarEtiquetaPorCodigo(ctx: AuthContext, codigoRaw: string) {
+    const codigo = codigoRaw.replace(/\s/g, '');
+    if (!/^\d{4,12}$/.test(codigo)) throw new BadRequestException('Escanea o digita el código de barras de la etiqueta.');
+    const piezaSelect = {
+      id: true,
+      codigo: true,
+      pieza: true,
+      netoKg: true,
+      deletedAt: true,
+      product: { select: { codigo: true, nombre: true } },
+      deletedBy: { select: { fullName: true } },
+    } as const;
+    type Pieza = {
+      id: string;
+      codigo: string | null;
+      pieza: number;
+      netoKg: Prisma.Decimal;
+      deletedAt: Date | null;
+      product: { codigo: string; nombre: string };
+      deletedBy: { fullName: string } | null;
+    };
+    const fila = (e: Pieza) => ({
+      id: e.id,
+      codigo: e.codigo,
+      pieza: e.pieza,
+      netoKg: Number(e.netoKg),
+      productoCodigo: e.product.codigo,
+      productoNombre: e.product.nombre,
+      eliminada: !!e.deletedAt,
+      eliminadaPor: e.deletedBy?.fullName ?? null,
+    });
+    const [des, acond, canastilla] = await Promise.all([
+      this.prisma.rotuladoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId }, select: piezaSelect }),
+      this.prisma.acondicionamientoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId }, select: piezaSelect }),
+      this.prisma.rotuladoCanastilla.findFirst({
+        where: { codigo, plantId: ctx.plantId },
+        select: {
+          numero: true,
+          productId: true,
+          productionOrder: { select: { opNumber: true } },
+          etiquetas: { select: piezaSelect, orderBy: { pieza: 'asc' } },
+        },
+      }),
+    ]);
+    if (des) return { tipo: 'pieza' as const, codigo, piezas: [fila(des)] };
+    if (acond) return { tipo: 'acondicionamiento' as const, codigo, piezas: [fila(acond)] };
+    if (canastilla) {
+      const producto = await this.prisma.product.findUnique({
+        where: { id: canastilla.productId },
+        select: { codigo: true, nombre: true },
+      });
+      return {
+        tipo: 'canastilla' as const,
+        codigo,
+        canastilla: {
+          numero: canastilla.numero,
+          opNumber: canastilla.productionOrder.opNumber,
+          productoCodigo: producto?.codigo ?? '',
+          productoNombre: producto?.nombre ?? '',
+        },
+        piezas: canastilla.etiquetas.map(fila),
+      };
+    }
+    throw new NotFoundException(`No existe ninguna etiqueta con el código ${codigo}.`);
+  }
+
   /** Etiquetas eliminadas del inventario de un cliente, para seguir consultando su trazabilidad. */
   async etiquetasEliminadas(ctx: AuthContext, clienteId: string) {
     const where = { plantId: ctx.plantId, deletedAt: { not: null }, bodega: { clienteId } };

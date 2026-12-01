@@ -56,6 +56,11 @@ export class InventariosController {
     return this.service.trazabilidadCanal(user, piezaId);
   }
 
+  @Get('etiquetas/buscar')
+  buscarEtiqueta(@CurrentUser() user: AuthContext, @Query('codigo') codigo = '') {
+    return this.service.buscarEtiquetaPorCodigo(user, codigo);
+  }
+
   @Get('etiquetas/:id/trazabilidad')
   trazabilidadEtiqueta(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.trazabilidadEtiqueta(user, id);

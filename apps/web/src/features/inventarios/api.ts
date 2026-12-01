@@ -778,6 +778,33 @@ export function useEliminarEtiqueta() {
   });
 }
 
+export interface EtiquetaPorCodigo {
+  tipo: 'pieza' | 'acondicionamiento' | 'canastilla';
+  codigo: string;
+  canastilla?: { numero: number; opNumber: number; productoCodigo: string; productoNombre: string };
+  piezas: {
+    id: string;
+    codigo: string | null;
+    pieza: number;
+    netoKg: number;
+    productoCodigo: string;
+    productoNombre: string;
+    eliminada: boolean;
+    eliminadaPor: string | null;
+  }[];
+}
+
+/** Busca una etiqueta (pieza, acondicionamiento o canastilla) por el código de barras/QR escaneado. */
+export function useBuscarEtiqueta(codigo: string | null) {
+  return useQuery({
+    queryKey: ['inventarios', 'buscar-etiqueta', codigo],
+    queryFn: async () =>
+      (await api.get<EtiquetaPorCodigo>('/inventarios/etiquetas/buscar', { params: { codigo } })).data,
+    enabled: !!codigo,
+    retry: false,
+  });
+}
+
 export interface EtiquetaEliminada {
   id: string;
   codigo: string | null;
