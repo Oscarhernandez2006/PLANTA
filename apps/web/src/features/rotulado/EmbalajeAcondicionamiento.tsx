@@ -228,7 +228,7 @@ export function EmbalajeAcondicionamiento({
   const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
 
   return (
-    <div className="grid gap-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -475,7 +475,7 @@ export function EmbalajeAcondicionamiento({
               onClick={() => setTecladoNeto(true)}
               inputMode="none"
               title="Se calcula como bruto − tara; también se puede digitar"
-              className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none sm:text-5xl"
+              className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none xl:text-5xl"
             />
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
             {tecladoNeto && <NumericKeypad value={netoTexto} onChange={setNetoManual} onClose={() => setTecladoNeto(false)} />}

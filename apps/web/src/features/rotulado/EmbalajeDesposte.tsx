@@ -545,7 +545,7 @@ export function EmbalajeDesposte({
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
   return (
-    <div className="grid gap-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -908,7 +908,7 @@ export function EmbalajeDesposte({
             }
             className="mt-1 flex items-baseline justify-end gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3"
           >
-            <span className="text-4xl font-bold tabular-nums sm:text-5xl">{netoTexto}</span>
+            <span className="text-4xl font-bold tabular-nums xl:text-5xl">{netoTexto}</span>
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
           </div>
         </div>

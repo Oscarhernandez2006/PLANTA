@@ -1,5 +1,7 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -9,6 +11,7 @@ import {
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PinSupervisorDto } from '../canal-receipt/dto/create-canal-receipt-item.dto';
 import { InventariosService } from './inventarios.service';
 
 @UseGuards(JwtAuthGuard)
@@ -56,6 +59,20 @@ export class InventariosController {
   @Get('etiquetas/:id/trazabilidad')
   trazabilidadEtiqueta(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.trazabilidadEtiqueta(user, id);
+  }
+
+  @Delete('etiquetas/:id')
+  eliminarEtiqueta(
+    @CurrentUser() user: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PinSupervisorDto,
+  ) {
+    return this.service.eliminarEtiqueta(user, id, dto.pin);
+  }
+
+  @Get('clientes/:clienteId/etiquetas-eliminadas')
+  etiquetasEliminadas(@CurrentUser() user: AuthContext, @Param('clienteId', ParseUUIDPipe) clienteId: string) {
+    return this.service.etiquetasEliminadas(user, clienteId);
   }
 
   @Get('recibos-canal/:id/trazabilidad')

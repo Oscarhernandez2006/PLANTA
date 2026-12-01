@@ -11,9 +11,13 @@ import {
   PackageOpen,
   LoaderCircle,
   Tag,
+  Trash2,
   Truck,
 } from 'lucide-react';
+import { isAxiosError } from 'axios';
+import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { cn } from '@/lib/utils';
 import { printRaw } from '@/lib/device';
 import { codigoBarras, type PresintoTicketData } from '../canal-caliente/canal-presinto-print';
@@ -51,7 +55,7 @@ import {
   kgs,
   type Etapa,
 } from './trazabilidad-ui';
-import { useTrazabilidadCanal, useTrazabilidadEtiqueta, type TrazabilidadCanal, type TrazabilidadDespacho, type TrazabilidadEtiqueta } from './api';
+import { useEliminarEtiqueta, useTrazabilidadCanal, useTrazabilidadEtiqueta, type TrazabilidadCanal, type TrazabilidadDespacho, type TrazabilidadEtiqueta } from './api';
 import { useAuth } from '../auth/auth-context';
 import { descargarGuiaDespacho, formatGM, urlGuiaDespacho } from '../guias-transporte/api';
 import { VisorRemision } from '../guias-transporte/VisorRemision';
@@ -114,6 +118,8 @@ export function TrazabilidadEtiquetaDialog({
   const [canalId, setCanalId] = useState<string | null>(null);
   const impresora = useImpresoraEtiquetas();
   const equipo = useDevice();
+  const [pidiendoPin, setPidiendoPin] = useState(false);
+  const eliminar = useEliminarEtiqueta();
 
   if (canalId)
     return (
@@ -139,16 +145,35 @@ export function TrazabilidadEtiquetaDialog({
   }
 
   return (
+    <>
     <Dialog
       open
-      onClose={onClose}
+      onClose={() => !pidiendoPin && onClose()}
       volver={volver}
       title="Trazabilidad de la etiqueta"
       description={t ? `${t.etiqueta.codigo ?? '—'} · ${t.etiqueta.productoCodigo} ${t.etiqueta.productoNombre}` : undefined}
       className="mt-0 max-h-[calc(100dvh-3rem)] max-w-[min(94vw,88rem)]"
       scrollInterno
       subencabezado={t && !isLoading && <Etapas etapas={etapasEtiqueta(t, primerAnimal.data)} />}
-      acciones={t && !isLoading && <Acciones codigo={t.etiqueta.codigo} onReimprimir={t.etiqueta.anulada ? undefined : reimprimir} onPdf={(m) => pdfEtiqueta(m, t)} />}
+      acciones={
+        t &&
+        !isLoading && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Acciones codigo={t.etiqueta.codigo} onReimprimir={t.etiqueta.anulada ? undefined : reimprimir} onPdf={(m) => pdfEtiqueta(m, t)} />
+            {!t.etiqueta.anulada && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800"
+                onClick={() => setPidiendoPin(true)}
+              >
+                <Trash2 className="size-4" />
+                Eliminar etiqueta
+              </Button>
+            )}
+          </div>
+        )
+      }
     >
       {isLoading ? (
         <div className="flex justify-center py-10 text-muted-foreground">
@@ -160,11 +185,37 @@ export function TrazabilidadEtiquetaDialog({
         <Informe t={t} onCanal={setCanalId} />
       )}
     </Dialog>
+      {t && (
+        <SupervisorPinDialog
+          open={pidiendoPin}
+          title="Eliminar etiqueta"
+          accion="Eliminar"
+          description={
+            <>
+              Se eliminará del inventario la etiqueta <b className="text-foreground">{t.etiqueta.codigo ?? '—'}</b> (
+              {t.etiqueta.productoCodigo} {t.etiqueta.productoNombre}, {kgs(t.etiqueta.netoKg)}). Su trazabilidad se
+              conserva y queda registrado quién la eliminó. Ingresa el PIN de un supervisor.
+            </>
+          }
+          onClose={() => setPidiendoPin(false)}
+          onConfirm={async (pin) => {
+            try {
+              await eliminar.mutateAsync({ id: t.etiqueta.id, pin });
+              setPidiendoPin(false);
+              return null;
+            } catch (err) {
+              const m = isAxiosError(err) ? err.response?.data?.message : null;
+              return Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : 'No se pudo eliminar la etiqueta.';
+            }
+          }}
+        />
+      )}
+    </>
   );
 }
 
 function estadoDe(t: TrazabilidadEtiqueta) {
-  if (t.etiqueta.anulada) return { label: 'ANULADA', className: 'bg-red-600 text-white' };
+  if (t.etiqueta.anulada) return { label: 'ETIQUETA ELIMINADA', className: 'bg-red-600 text-white' };
   if (t.despacho?.cerrada) return { label: `DESPACHADA · ${formatDC(t.despacho.dcNumber)}`, className: 'bg-sky-600 text-white' };
   if (t.despacho)
     return { label: `EN DESPACHO · ${formatDC(t.despacho.dcNumber)}`, className: 'bg-sky-100 text-sky-900 ring-1 ring-sky-400' };
@@ -221,6 +272,18 @@ function Informe({ t, onCanal }: { t: TrazabilidadEtiqueta; onCanal: (piezaId: s
 
   return (
     <div className="space-y-5">
+      {e.anulada && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-red-800">
+          <Trash2 className="mt-0.5 size-5 shrink-0" />
+          <div className="text-sm">
+            <p className="font-bold uppercase">Etiqueta eliminada del inventario</p>
+            <p>
+              Eliminada {e.anuladaAt ? `el ${fechaHora(e.anuladaAt)}` : ''} por{' '}
+              <b>{e.anuladaPor ?? '—'}</b>. Ya no cuenta en el inventario; abajo se conserva toda su trazabilidad.
+            </p>
+          </div>
+        </div>
+      )}
       <Resumen
         estado={estado}
         kpis={[

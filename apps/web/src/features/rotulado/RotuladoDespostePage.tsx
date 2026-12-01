@@ -481,8 +481,8 @@ export function RotuladoDespostePage() {
         <Mensaje text="Selecciona una orden." />
       ) : tab === 'rotular' ? (
         <ConPreparacion orden={orden}>
-          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="h-[22rem] min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm lg:h-auto">
+          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="h-[22rem] min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm md:h-64 lg:h-auto">
               <ProductosLista
                 ordenId={orden.id}
                 clienteId={orden.cliente.id}

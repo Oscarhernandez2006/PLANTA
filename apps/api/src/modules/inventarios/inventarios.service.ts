@@ -3,8 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DispatchOrderStatus, Prisma } from '@prisma/client';
+import { DispatchOrderStatus, PickingStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { verificarPinSupervisor } from '../../common/auth/supervisor-pin';
 import { parseCanalBarcode } from '../../common/canal-barcode';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
@@ -2036,6 +2037,120 @@ export class InventariosService {
   }
 
   /**
+   * Elimina una etiqueta del inventario con el PIN de un supervisor. No se borra de la base: queda
+   * anulada con quién y cuándo la eliminó, y su trazabilidad se sigue consultando.
+   */
+  async eliminarEtiqueta(ctx: AuthContext, id: string, pin: string) {
+    const dcSel = { select: { canalDispatchOrder: { select: { dcNumber: true } } } } as const;
+    const otSel = { select: { transferOrder: { select: { otNumber: true } } } } as const;
+    const [des, acond] = await Promise.all([
+      this.prisma.rotuladoEtiqueta.findFirst({
+        where: { id, plantId: ctx.plantId },
+        select: {
+          id: true,
+          codigo: true,
+          deletedAt: true,
+          traslado: otSel,
+          despacho: dcSel,
+          canastilla: {
+            select: { id: true, numero: true, codigo: true, cerradaAt: true, taraKg: true, traslado: otSel, despacho: dcSel },
+          },
+        },
+      }),
+      this.prisma.acondicionamientoEtiqueta.findFirst({
+        where: { id, plantId: ctx.plantId },
+        select: { id: true, codigo: true, deletedAt: true, despacho: dcSel },
+      }),
+    ]);
+    const e = des ?? acond;
+    if (!e) throw new NotFoundException('Etiqueta no encontrada.');
+    if (e.deletedAt) throw new BadRequestException('La etiqueta ya fue eliminada.');
+
+    const despacho = des ? (des.despacho ?? des.canastilla?.despacho) : acond!.despacho;
+    if (despacho) {
+      throw new BadRequestException(
+        `La etiqueta está en el despacho DC${despacho.canalDispatchOrder.dcNumber}. Quítala del despacho antes de eliminarla.`,
+      );
+    }
+    const traslado = des ? (des.traslado ?? des.canastilla?.traslado) : null;
+    if (traslado) {
+      throw new BadRequestException(
+        `La etiqueta ya se trasladó a proceso (OT${traslado.transferOrder.otNumber}): no se puede eliminar.`,
+      );
+    }
+    const codigos = [e.codigo, des?.canastilla?.codigo].filter((c): c is string => !!c);
+    const enPicking = codigos.length
+      ? await this.prisma.pickingItem.findFirst({
+          where: { codigo: { in: codigos }, picking: { plantId: ctx.plantId, status: PickingStatus.en_curso } },
+          select: { picking: { select: { ocNumero: true, tiendaNombre: true } } },
+        })
+      : null;
+    if (enPicking) {
+      const p = enPicking.picking;
+      throw new BadRequestException(
+        `La etiqueta está alistada en una pre-orden en curso${p.ocNumero ? ` (OC ${p.ocNumero})` : p.tiendaNombre ? ` (${p.tiendaNombre})` : ''}. Quítala de la pre-orden antes de eliminarla.`,
+      );
+    }
+
+    await verificarPinSupervisor(this.prisma, ctx.plantId, pin);
+    const anulacion = { deletedAt: new Date(), deletedById: ctx.userId };
+    if (acond) {
+      await this.prisma.acondicionamientoEtiqueta.update({ where: { id: acond.id }, data: anulacion });
+      return { ok: true };
+    }
+    const canastilla = des!.canastilla?.cerradaAt ? des!.canastilla : null;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.rotuladoEtiqueta.update({ where: { id: des!.id }, data: anulacion });
+      if (!canastilla) return;
+      // La canastilla cerrada queda con las piezas y el peso que le quedan.
+      const resto = await tx.rotuladoEtiqueta.aggregate({
+        where: { canastillaId: canastilla.id, deletedAt: null },
+        _count: { _all: true },
+        _sum: { netoKg: true },
+      });
+      const neto = Number(resto._sum.netoKg ?? 0);
+      const tara = Number(canastilla.taraKg ?? 0);
+      await tx.rotuladoCanastilla.update({
+        where: { id: canastilla.id },
+        data: { unds: resto._count._all, netoKg: r2(neto), brutoKg: r2(neto + tara) },
+      });
+    });
+    return { ok: true };
+  }
+
+  /** Etiquetas eliminadas del inventario de un cliente, para seguir consultando su trazabilidad. */
+  async etiquetasEliminadas(ctx: AuthContext, clienteId: string) {
+    const where = { plantId: ctx.plantId, deletedAt: { not: null }, bodega: { clienteId } };
+    const select = {
+      id: true,
+      codigo: true,
+      pieza: true,
+      netoKg: true,
+      deletedAt: true,
+      product: { select: { codigo: true, nombre: true } },
+      bodega: { select: { nombre: true } },
+      deletedBy: { select: { fullName: true } },
+    } as const;
+    const [des, acond] = await Promise.all([
+      this.prisma.rotuladoEtiqueta.findMany({ where, select, orderBy: { deletedAt: 'desc' }, take: 300 }),
+      this.prisma.acondicionamientoEtiqueta.findMany({ where, select, orderBy: { deletedAt: 'desc' }, take: 300 }),
+    ]);
+    return [...des, ...acond]
+      .sort((a, b) => b.deletedAt!.getTime() - a.deletedAt!.getTime())
+      .map((e) => ({
+        id: e.id,
+        codigo: e.codigo,
+        pieza: e.pieza,
+        netoKg: Number(e.netoKg),
+        productoCodigo: e.product.codigo,
+        productoNombre: e.product.nombre,
+        bodega: e.bodega?.nombre ?? null,
+        eliminadaAt: e.deletedAt!.toISOString(),
+        eliminadaPor: e.deletedBy?.fullName ?? null,
+      }));
+  }
+
+  /**
    * Hoja de vida de una etiqueta (desposte o acondicionamiento) hacia atrás: etiqueta → OC → OT
    * → etiquetas de origen → OP → OD → canales despostadas (cada una con su propia trazabilidad).
    */
@@ -2307,7 +2422,7 @@ export class InventariosService {
       at: dcCerrada.cerradaAt ?? dcCerrada.updatedAt,
       usuarioId: null,
     });
-    if (e.deletedAt) historial.push({ id: 'anulacion', accion: 'Anulación de etiqueta', at: e.deletedAt, usuarioId: e.deletedById });
+    if (e.deletedAt) historial.push({ id: 'anulacion', accion: 'Eliminación de etiqueta', at: e.deletedAt, usuarioId: e.deletedById });
     for (const r of reimpresiones) historial.push({
       id: r.id, accion: r.estacion ? `Reimpresión · ${r.estacion}` : 'Reimpresión de etiqueta', at: r.createdAt, usuarioId: r.userId,
     });
@@ -2370,6 +2485,8 @@ export class InventariosService {
         estacion: e.estacion,
         sobrante: des?.sobrante ?? false,
         anulada: !!e.deletedAt,
+        anuladaAt: e.deletedAt?.toISOString() ?? null,
+        anuladaPor: e.deletedById ? nombre.get(e.deletedById) ?? null : null,
         canastilla: des?.canastilla
           ? { numero: des.canastilla.numero, codigo: des.canastilla.codigo, netoKg: num(des.canastilla.netoKg) }
           : null,

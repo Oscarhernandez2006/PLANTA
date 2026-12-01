@@ -12,9 +12,11 @@ import {
   LoaderCircle,
   Search,
   Snowflake,
+  Trash2,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { codigoBarras } from '../canal-caliente/canal-presinto-print';
@@ -30,12 +32,14 @@ import { FiltroSelect } from './FiltroSelect';
 import { TrazabilidadCanalDialog } from './TrazabilidadCanalDialog';
 import { TrazabilidadEtiquetaDialog } from './TrazabilidadEtiquetaDialog';
 import { TrazabilidadReciboDialog } from './TrazabilidadReciboDialog';
+import { fechaHora } from './trazabilidad-ui';
 import { descargarInventarioClienteExcel } from './inventario-cliente-export';
 import { descargarReporteInventario } from './inventario-reporte-export';
 import { DescargasDesposte } from '../informes/DescargasDesposte';
 import {
   useBodegasDetalle,
   useBodegasInventario,
+  useEtiquetasEliminadas,
   useResumenInventario,
   type BodegaDetalle,
   type BodegaResumen,
@@ -379,6 +383,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
   const [exportando, setExportando] = useState(false);
   const [exportandoReporte, setExportandoReporte] = useState(false);
   const [errorExportacion, setErrorExportacion] = useState('');
+  const [verEliminadas, setVerEliminadas] = useState(false);
 
   const datos = useMemo(() => {
     const canales: Canal[] = [];
@@ -507,7 +512,14 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
           {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
           Excel general
         </Button>
+        <Button variant="outline" className="h-10 text-red-700" onClick={() => setVerEliminadas(true)} title="Etiquetas eliminadas del inventario">
+          <Trash2 className="size-4" />
+          Eliminadas
+        </Button>
       </div>
+      {verEliminadas && (
+        <EtiquetasEliminadasDialog clienteId={cliente.id} cliente={cliente.nombre} onClose={() => setVerEliminadas(false)} />
+      )}
 
       {/* Indicadores */}
       <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
@@ -1240,5 +1252,75 @@ function SubproductosTabla({ items }: { items: Subproducto[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Etiquetas eliminadas del inventario del cliente: siguen teniendo su trazabilidad. */
+function EtiquetasEliminadasDialog({ clienteId, cliente, onClose }: { clienteId: string; cliente: string; onClose: () => void }) {
+  const { data, isLoading, isError } = useEtiquetasEliminadas(clienteId);
+  const [busqueda, setBusqueda] = useState('');
+  const [trazaId, setTrazaId] = useState<string | null>(null);
+  if (trazaId)
+    return (
+      <TrazabilidadEtiquetaDialog
+        id={trazaId}
+        onClose={onClose}
+        volver={{ label: 'Volver a eliminadas', onClick: () => setTrazaId(null) }}
+      />
+    );
+  const q = busqueda.trim().toUpperCase();
+  const filas = (data ?? []).filter(
+    (e) => !q || (e.codigo ?? '').toUpperCase().includes(q) || `${e.productoCodigo} ${e.productoNombre}`.toUpperCase().includes(q),
+  );
+  return (
+    <Dialog open onClose={onClose} title="Etiquetas eliminadas" description={cliente} className="max-w-[min(94vw,64rem)]">
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="h-10 pl-9" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar código o producto" />
+        </div>
+        {isLoading ? (
+          <div className="flex justify-center py-10 text-muted-foreground">
+            <LoaderCircle className="size-6 animate-spin" />
+          </div>
+        ) : isError ? (
+          <Vacio text="No se pudieron cargar las etiquetas eliminadas." />
+        ) : !filas.length ? (
+          <Vacio text={data?.length ? 'Ninguna etiqueta eliminada coincide.' : 'Este cliente no tiene etiquetas eliminadas.'} />
+        ) : (
+          <div className="scrollbar-app max-h-[60dvh] overflow-auto rounded-lg border border-border">
+            <table className="w-full whitespace-nowrap text-sm">
+              <thead className="sticky top-0 bg-muted text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Código</th>
+                  <th className="px-3 py-2">Producto</th>
+                  <th className="px-3 py-2 text-right">Neto</th>
+                  <th className="px-3 py-2">Bodega</th>
+                  <th className="px-3 py-2">Eliminada</th>
+                  <th className="px-3 py-2">Por</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((e) => (
+                  <tr
+                    key={e.id}
+                    onClick={() => setTrazaId(e.id)}
+                    className="cursor-pointer border-t border-border hover:bg-red-50"
+                    title="Ver trazabilidad"
+                  >
+                    <td className="px-3 py-2 font-semibold">{e.codigo ?? '—'}</td>
+                    <td className="px-3 py-2">{e.productoCodigo} - {e.productoNombre}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{kg(e.netoKg)} kg</td>
+                    <td className="px-3 py-2">{e.bodega ?? '—'}</td>
+                    <td className="px-3 py-2">{fechaHora(e.eliminadaAt)}</td>
+                    <td className="px-3 py-2">{e.eliminadaPor ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Dialog>
   );
 }

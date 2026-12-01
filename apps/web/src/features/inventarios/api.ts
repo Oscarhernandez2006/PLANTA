@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { CanalTipo } from '../canal-caliente/api';
 
@@ -698,6 +698,8 @@ export interface TrazabilidadEtiqueta {
     estacion: string | null;
     sobrante: boolean;
     anulada: boolean;
+    anuladaAt: string | null;
+    anuladaPor: string | null;
     canastilla: { numero: number; codigo: string | null; netoKg: number | null } | null;
     operario: string;
     createdAt: string;
@@ -763,5 +765,36 @@ export function useTrazabilidadEtiqueta(id: string | null) {
     queryFn: async () =>
       (await api.get<TrazabilidadEtiqueta>(`/inventarios/etiquetas/${id}/trazabilidad`)).data,
     enabled: !!id,
+  });
+}
+
+/** Elimina (anula) la etiqueta del inventario con el PIN de un supervisor; su trazabilidad se conserva. */
+export function useEliminarEtiqueta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, pin }: { id: string; pin: string }) =>
+      (await api.delete(`/inventarios/etiquetas/${id}`, { data: { pin } })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['inventarios'] }),
+  });
+}
+
+export interface EtiquetaEliminada {
+  id: string;
+  codigo: string | null;
+  pieza: number;
+  netoKg: number;
+  productoCodigo: string;
+  productoNombre: string;
+  bodega: string | null;
+  eliminadaAt: string;
+  eliminadaPor: string | null;
+}
+
+export function useEtiquetasEliminadas(clienteId: string | null) {
+  return useQuery({
+    queryKey: ['inventarios', 'etiquetas-eliminadas', clienteId],
+    queryFn: async () =>
+      (await api.get<EtiquetaEliminada[]>(`/inventarios/clientes/${clienteId}/etiquetas-eliminadas`)).data,
+    enabled: !!clienteId,
   });
 }
