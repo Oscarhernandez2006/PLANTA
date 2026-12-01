@@ -542,7 +542,7 @@ export function EmbalajeDesposte({
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
   return (
-    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_13rem] lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -862,7 +862,7 @@ export function EmbalajeDesposte({
                   : undefined
               }
               className={cn(
-                'h-10 w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none',
+                'h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none',
                 taraDistinta && 'text-red-600',
               )}
             />
@@ -875,7 +875,7 @@ export function EmbalajeDesposte({
               onClick={() => setTecladoBruto(true)}
               inputMode="none"
               title="Digita el peso o léelo de la báscula"
-              className="h-10 w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none"
+              className="h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none"
             />
             {tecladoBruto && <NumericKeypad value={bruto} onChange={setBruto} onClose={() => setTecladoBruto(false)} />}
           </FieldBox>
@@ -895,7 +895,7 @@ export function EmbalajeDesposte({
             }
             className="mt-1 flex items-baseline justify-end gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3"
           >
-            <span className="text-4xl font-bold tabular-nums xl:text-5xl">{netoTexto}</span>
+            <span className="text-3xl font-bold tabular-nums lg:text-4xl xl:text-5xl">{netoTexto}</span>
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
           </div>
         </div>

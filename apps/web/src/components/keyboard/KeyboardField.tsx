@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Keyboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useKeyboard } from './keyboard-context';
+import { TECLADO_TACTIL_ACTIVO, useKeyboard } from './keyboard-context';
 
 /**
  * Envuelve un input/textarea y agrega un botón de teclado en pantalla.
@@ -39,6 +39,7 @@ export function KeyboardField({
         )}
       >
         {extra}
+        {TECLADO_TACTIL_ACTIVO && (
         <button
           type="button"
           aria-label="Abrir teclado en pantalla"
@@ -48,6 +49,7 @@ export function KeyboardField({
         >
           <Keyboard className="size-5" />
         </button>
+        )}
       </div>
     </div>
   );

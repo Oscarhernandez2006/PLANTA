@@ -225,7 +225,7 @@ export function EmbalajeAcondicionamiento({
   const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
 
   return (
-    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_13rem] lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -436,7 +436,7 @@ export function EmbalajeAcondicionamiento({
               onChange={(e) => setTara(soloDecimal(e.target.value))}
               onClick={() => setTecladoTara(true)}
               inputMode="none"
-              className="h-10 w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none"
+              className="h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none"
             />
             {tecladoTara && <NumericKeypad value={tara} onChange={setTara} onClose={() => setTecladoTara(false)} />}
           </FieldBox>
@@ -447,7 +447,7 @@ export function EmbalajeAcondicionamiento({
               onClick={() => setTecladoBruto(true)}
               inputMode="none"
               title="Digita el peso o léelo de la báscula"
-              className="h-10 w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none"
+              className="h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none"
             />
             {tecladoBruto && <NumericKeypad value={bruto} onChange={setBruto} onClose={() => setTecladoBruto(false)} />}
           </FieldBox>
@@ -462,7 +462,7 @@ export function EmbalajeAcondicionamiento({
               onClick={() => setTecladoNeto(true)}
               inputMode="none"
               title="Se calcula como bruto − tara; también se puede digitar"
-              className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none xl:text-5xl"
+              className="w-full min-w-0 bg-transparent text-right text-3xl font-bold tabular-nums lg:text-4xl outline-none xl:text-5xl"
             />
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
             {tecladoNeto && <NumericKeypad value={netoTexto} onChange={setNetoManual} onClose={() => setTecladoNeto(false)} />}

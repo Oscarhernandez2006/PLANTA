@@ -141,14 +141,14 @@ export function ProductosLista({
             </button>
           )}
         </div>
-        <div className="flex gap-1 rounded-lg bg-muted p-1">
+        <div className="flex gap-1 rounded-lg bg-muted p-1 md:flex-col xl:flex-row">
           {GRUPOS.map((g) => (
             <button
               key={g.tipo}
               onClick={() => setGrupo((actual) => (actual === g.tipo ? null : g.tipo))}
               title={grupo === g.tipo ? 'Tocá de nuevo para ver todos' : undefined}
               className={cn(
-                'h-9 flex-1 truncate rounded-md px-2 text-xs font-semibold uppercase transition-colors',
+                'h-9 flex-1 truncate rounded-md px-2 text-xs font-semibold uppercase transition-colors md:h-8 md:flex-none xl:h-9 xl:flex-1',
                 grupo === g.tipo ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -169,7 +169,7 @@ export function ProductosLista({
             }
           />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2">
             {rows.map((p) => {
               const a = avance.get(p.id);
               const otras = a?.estaciones.filter((e) => e.estacionId !== miEstacion) ?? [];
@@ -481,8 +481,8 @@ export function RotuladoDespostePage() {
         <Mensaje text="Selecciona una orden." />
       ) : tab === 'rotular' ? (
         <ConPreparacion orden={orden}>
-          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="h-[22rem] min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm md:h-64 lg:h-auto">
+          <div className="grid flex-1 gap-3 md:min-h-0 md:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="h-[22rem] min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm md:h-auto">
               <ProductosLista
                 ordenId={orden.id}
                 clienteId={orden.cliente.id}
@@ -490,7 +490,7 @@ export function RotuladoDespostePage() {
                 onSelect={setProducto}
               />
             </div>
-            <div className="scrollbar-app min-h-0 lg:overflow-y-auto">
+            <div className="scrollbar-app min-h-0 md:overflow-y-auto">
               {producto ? (
                 <EmbalajeDesposte
                   key={`${orden.id}:${producto.id}`}

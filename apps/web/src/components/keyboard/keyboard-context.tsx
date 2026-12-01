@@ -13,13 +13,18 @@ interface KeyboardContextValue {
   toggle: () => void;
 }
 
+/** Teclado táctil en pantalla desactivado: el doble clic y el ícono ya no lo abren. Poner en true para reactivarlo. */
+export const TECLADO_TACTIL_ACTIVO = false;
+
 const KeyboardContext = createContext<KeyboardContextValue | null>(null);
 
 export function KeyboardProvider({ children }: { children: React.ReactNode }) {
   const [visible, setVisible] = useState(false);
-  const open = useCallback(() => setVisible(true), []);
+  const open = useCallback(() => {
+    if (TECLADO_TACTIL_ACTIVO) setVisible(true);
+  }, []);
   const close = useCallback(() => setVisible(false), []);
-  const toggle = useCallback(() => setVisible((v) => !v), []);
+  const toggle = useCallback(() => setVisible((v) => (TECLADO_TACTIL_ACTIVO ? !v : false)), []);
 
   const value = useMemo(
     () => ({ visible, open, close, toggle }),

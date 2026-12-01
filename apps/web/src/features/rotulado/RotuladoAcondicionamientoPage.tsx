@@ -338,8 +338,8 @@ export function RotuladoAcondicionamientoPage() {
       ) : !orden ? (
         <Mensaje text="Selecciona una orden." />
       ) : tab === 'rotular' ? (
-        <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]">
-          <div className="flex h-[26rem] min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm md:h-64 lg:h-auto">
+        <div className="grid flex-1 gap-3 md:min-h-0 md:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]">
+          <div className="flex h-[26rem] min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm md:h-auto">
             <TiendasSelector orden={orden} seleccionada={tienda} onSelect={setTienda} />
             <div className="min-h-0 flex-1">
               <ProductosLista
@@ -352,7 +352,7 @@ export function RotuladoAcondicionamientoPage() {
               />
             </div>
           </div>
-          <div className="scrollbar-app min-h-0 lg:overflow-y-auto">
+          <div className="scrollbar-app min-h-0 md:overflow-y-auto">
             {tienda && producto ? (
               <EmbalajeAcondicionamiento key={`${orden.id}:${tienda.id}:${producto.id}`} orden={orden} tienda={tienda} producto={producto} />
             ) : (
