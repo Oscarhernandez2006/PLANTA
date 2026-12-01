@@ -156,7 +156,6 @@ export function EmbalajeDesposte({
   const bodegaSel = bodegasActivas.some((b) => b.id === bodegaId)
     ? bodegaId
     : (bodegasActivas[0]?.id ?? '');
-  const [procesadoPara, setProcesadoPara] = useState('');
   const [imprimir, setImprimir] = useState(true);
   const etiquetasQuery = useEtiquetasRotulado(orden.id, producto.id);
   const etiquetas = etiquetasQuery.data ?? [];
@@ -250,7 +249,6 @@ export function EmbalajeDesposte({
       await guardarEtiqueta.mutateAsync(registro);
       setRegistroPendiente(null);
       setPiezaPendiente(null);
-      setBruto('0.00');
     } catch (err) {
       setRegistroPendiente(registro);
       setAlerta({
@@ -513,8 +511,7 @@ export function EmbalajeDesposte({
           fechaEmpaque: empaque,
           fechaVencimiento: dias > 0 ? vencimiento : undefined,
           ref: ref || undefined,
-          procesadoPara: procesadoPara || undefined,
-          impresa: imprimir,
+                    impresa: imprimir,
           estacion: equipo.hostname ?? undefined,
         },
         !caja,
@@ -688,16 +685,6 @@ export function EmbalajeDesposte({
                 maxLength={30}
                 className="h-9 w-full bg-transparent text-lg font-bold tabular-nums outline-none"
               />
-            </FieldBox>
-            <FieldBox label="Procesado para" className="min-w-48 flex-1">
-              <select
-                value={procesadoPara}
-                onChange={(e) => setProcesadoPara(e.target.value)}
-                className="h-9 w-full bg-transparent text-base outline-none"
-              >
-                <option value="" />
-                <option value={orden.cliente.concepto}>{orden.cliente.concepto}</option>
-              </select>
             </FieldBox>
           </div>
           <div className="flex flex-col gap-1">

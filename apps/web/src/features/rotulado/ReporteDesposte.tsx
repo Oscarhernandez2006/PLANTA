@@ -41,7 +41,6 @@ const COLUMNAS = [
   'Vence',
   'Ref',
   'Bodega',
-  'Procesado para',
   'Estación',
   'Usuario',
   'Impresa',
@@ -201,7 +200,6 @@ export function ReporteDesposte({
                           <td className="px-2 py-1">{fecha(e.fechaVencimiento)}</td>
                           <td className="px-2 py-1">{e.ref || '—'}</td>
                           <td className="px-2 py-1 uppercase">{e.bodega ?? '—'}</td>
-                          <td className="px-2 py-1 uppercase">{e.procesadoPara || '—'}</td>
                           <td className="px-2 py-1 uppercase">{e.estacion || '—'}</td>
                           <td className="px-2 py-1">{e.usuario}</td>
                           <td className="px-2 py-1 text-center">{e.impresa ? 'Sí' : 'No'}</td>
