@@ -54,16 +54,16 @@ export function CostoGanadoPage() {
         cargando={q.isFetching}
         onRefrescar={() => q.refetch()}
       />
-      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-4">
-        <div className="space-y-1">
+      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-3 sm:p-4">
+        <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
           <Label htmlFor="cg-desde">Sacrificio desde</Label>
-          <Input id="cg-desde" type="date" className="h-9 w-40" value={desde} onChange={(e) => setDesde(e.target.value)} />
+          <Input id="cg-desde" type="date" className="h-9 w-full sm:w-40" value={desde} onChange={(e) => setDesde(e.target.value)} />
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
           <Label htmlFor="cg-hasta">Hasta</Label>
-          <Input id="cg-hasta" type="date" className="h-9 w-40" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+          <Input id="cg-hasta" type="date" className="h-9 w-full sm:w-40" value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </div>
-        <div className="relative min-w-72 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-72">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input className="h-9 pl-8" placeholder="Buscar cliente, proveedor, guía o número de orden" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
@@ -199,7 +199,7 @@ function CostoDialog({ lote, onClose }: { lote: LoteCosto; onClose: () => void }
       title={`Costo del ganado · OB ${lote.reference}`}
       description={`${lote.cliente} · ${lote.animales} animales · ${kg(lote.pesoPieKg)} en pie · ${kg(lote.pesoCanalKg)} en canal`}
     >
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-2 sm:p-6">
         <div className="space-y-1">
           <Label>Forma de liquidar</Label>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -218,7 +218,7 @@ function CostoDialog({ lote, onClose }: { lote: LoteCosto; onClose: () => void }
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="cg-valor">{METODO_VALOR[metodo]} ($)</Label>
             <Input id="cg-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ''))} autoFocus />
@@ -230,7 +230,7 @@ function CostoDialog({ lote, onClose }: { lote: LoteCosto; onClose: () => void }
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="cg-prov">Proveedor</Label>
             <Input id="cg-prov" value={proveedor} onChange={(e) => setProveedor(e.target.value)} />

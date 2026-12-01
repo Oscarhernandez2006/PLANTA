@@ -357,7 +357,9 @@ function Resumen({ d }: { d: Resumen }) {
         </div>
       </Grafica>
 
-      <Grafica titulo="Composición de la producción" subtitulo="Cortes con más kilos y su participación" className="xl:col-span-2">        <div className="h-96">
+      <Grafica titulo="Composición de la producción" subtitulo="Cortes con más kilos y su participación" className="xl:col-span-2">
+              <div className="scrollbar-app overflow-x-auto">
+              <div className="h-96 min-w-[32rem]">
           {top.length ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={top} layout="vertical" margin={{ top: 0, right: 110, left: 8, bottom: 0 }}>
@@ -382,6 +384,7 @@ function Resumen({ d }: { d: Resumen }) {
           ) : (
             <SinDatos />
           )}
+        </div>
         </div>
       </Grafica>
     </div>
@@ -639,7 +642,7 @@ function MatrizCortes({ d }: { d: Resumen }) {
   const td = 'border-b border-border px-2 py-1.5 text-right tabular-nums';
 
   return (
-    <Card className="flex shrink-0 flex-col gap-3 overflow-hidden p-4">
+    <Card className="flex shrink-0 flex-col gap-3 overflow-hidden p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Rendimiento de cada corte sobre el peso frío del lote. Se resaltan las diferencias de {UMBRAL_PP} punto o más frente a la mediana de los demás lotes.
@@ -661,7 +664,7 @@ function MatrizCortes({ d }: { d: Resumen }) {
         <table className="w-full border-collapse text-sm">
           <thead className="sticky top-0 z-10">
             <tr>
-              <th className={cn(th, 'sticky left-0 z-20 min-w-64 text-left')}>Corte</th>
+              <th className={cn(th, 'sticky left-0 z-20 min-w-40 text-left sm:min-w-64')}>Corte</th>
               {lotes.map((l) => (
                 <th key={l.id} className={cn(th, 'min-w-24')} title={`${l.cliente} · ${l.fecha}`}>
                   {op(l.opNumber)}

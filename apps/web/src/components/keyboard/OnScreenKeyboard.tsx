@@ -118,11 +118,11 @@ export function OnScreenKeyboard() {
   return (
     <div
       ref={panelRef}
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 p-2 shadow-2xl backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto border-t border-border bg-card/95 p-1 shadow-2xl backdrop-blur sm:p-2"
       // Evita que al tocar el panel se pierda el foco del input destino.
       onMouseDown={(e) => e.preventDefault()}
     >
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto w-full max-w-4xl">
         <div className="mb-1 flex items-center justify-between px-1">
           <span className="text-xs text-muted-foreground">
             Teclado en pantalla

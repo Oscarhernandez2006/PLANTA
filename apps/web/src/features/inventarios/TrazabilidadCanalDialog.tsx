@@ -145,7 +145,7 @@ export function TrazabilidadCanalDialog({
       volver={volver}
       title="Trazabilidad de la canal"
       description={t ? `${barcodeDe(t)} · ${t.ordenBeneficio.cliente}` : undefined}
-      className="mt-0 max-h-[calc(100vh-3rem)] max-w-[min(94vw,88rem)]"
+      className="mt-0 max-h-[calc(100dvh-3rem)] max-w-[min(94vw,88rem)]"
       scrollInterno
       subencabezado={t && <Etapas etapas={etapasCanal(t)} />}
       acciones={
@@ -377,7 +377,7 @@ function InformeCanal({
             />
           </div>
           {t.canal.canalTipo && (
-            <figure className="space-y-6 pt-10">
+            <figure className="scrollbar-app min-w-0 max-w-full space-y-6 overflow-x-auto pt-10">
               {t.canal.piezasAnimal.map((p) => (
                 // El presinto mide ~26 cm: se muestra a escala para que quepa al lado de los datos.
                 <div key={p.id} style={{ zoom: 0.55 }}>
@@ -645,8 +645,8 @@ function Transformacion({
         <Dato label="Fecha de proceso" valor={fecha(tr.processDate)} />
         <Dato label="Estado" valor={tr.cerrada ? 'CERRADA' : 'ACTIVA'} />
       </Grid>
-      <div className="grid items-start gap-3 lg:grid-cols-[1fr_auto_1fr]">
-        <div className="space-y-1">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-1">
           <p className="text-xs font-semibold uppercase text-amber-700">
             Antes · {filtrar ? 'de esta canal entró' : 'entró'} a proceso ({kgs(entraKg)})
           </p>
@@ -659,7 +659,7 @@ function Transformacion({
           )}
         </div>
         <ArrowRight className="mx-auto mt-8 hidden size-6 text-muted-foreground lg:block" />
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <p className="text-xs font-semibold uppercase text-violet-700">
             Después · se convirtió en ({kgs(saleKg)}
             {dif != null && ` · ${dif >= 0 ? '+' : ''}${dif.toFixed(1).replace('.', ',')} %`})
@@ -681,7 +681,7 @@ function Transformacion({
             Etiquetas resultantes ({tr.etiquetas.length})
           </button>
           {verEtiquetas && (
-            <div className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
+            <div className="scrollbar-app mt-1 max-h-64 overflow-auto rounded-md border border-border">
               <table className="w-full whitespace-nowrap text-xs tabular-nums">
                 <tbody className="divide-y divide-border">
                   {tr.etiquetas.map((x) => (
@@ -756,7 +756,7 @@ function ProductosObtenidos({
               key={o.label}
               onClick={() => onSoloCanal(o.v)}
               className={cn(
-                'h-7 rounded-md px-3',
+                'h-9 rounded-md px-3 sm:h-7',
                 soloCanal === o.v ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -780,7 +780,7 @@ function ProductosObtenidos({
         )}{' '}
         Despliega un producto y haz clic en una etiqueta para ver su hoja de vida.
       </p>
-      <div className="max-h-96 overflow-auto rounded-md border border-border">
+      <div className="scrollbar-app max-h-96 overflow-auto rounded-md border border-border">
         <table className="w-full whitespace-nowrap text-sm tabular-nums">
           <thead className="sticky top-0 bg-muted text-left">
             <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:text-muted-foreground">

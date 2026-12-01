@@ -64,7 +64,7 @@ export function ReporteAcondicionamiento({
           {!r.recibido.length ? (
             <p className="py-3 text-sm text-muted-foreground">La orden de traslado no tiene productos.</p>
           ) : (
-            <table className="w-full border-collapse text-sm tabular-nums">
+            <table className="w-full border-collapse whitespace-nowrap text-sm tabular-nums">
               <thead className="sticky top-0 bg-card">
                 <tr>
                   {['Empaques', 'Código', 'Producto', 'Unds', 'Peso (kg)', 'Movimiento'].map((c) => (
@@ -89,12 +89,12 @@ export function ReporteAcondicionamiento({
         </div>
       </FieldBox>
 
-      <FieldBox label={`Productos (${formatOC(r.ocNumber)}):`} className="flex min-h-0 flex-1 flex-col">
+      <FieldBox label={`Productos (${formatOC(r.ocNumber)}):`} className="flex min-h-[18rem] flex-1 flex-col">
         <div className="scrollbar-app min-h-0 flex-1 overflow-auto pt-1">
           {!r.productos.length ? (
             <p className="py-3 text-sm text-muted-foreground">Aún no hay productos etiquetados.</p>
           ) : (
-            <table className="w-full border-collapse text-sm tabular-nums">
+            <table className="w-full border-collapse whitespace-nowrap text-sm tabular-nums">
               <thead className="sticky top-0 bg-card">
                 <tr>
                   {['Unds', 'Código', 'Producto', 'Peso (kg)', 'Movimiento'].map((c) => (
@@ -124,21 +124,21 @@ export function ReporteAcondicionamiento({
         </p>
       )}
 
-      <div className="grid grid-cols-[1fr_auto_1fr_1fr_auto] items-stretch gap-2">
+      <div className="grid grid-cols-2 items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr_1fr_auto]">
         <FieldBox label="Recibido(Kg):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-blue-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums text-blue-700 sm:text-3xl">
             {kg(r.recibidoKg)}
           </div>
         </FieldBox>
-        <div className="flex items-center text-muted-foreground" title="Se transforma en">
+        <div className="hidden items-center text-muted-foreground sm:flex" title="Se transforma en">
           <ArrowRight className="size-6" />
         </div>
         <FieldBox label="Procesado(Kg):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-emerald-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums text-emerald-700 sm:text-3xl">
             {kg(r.procesadoKg)}
           </div>
         </FieldBox>
-        <FieldBox label="Merma(Kg | %):">
+        <FieldBox label="Merma(Kg | %):" className="col-span-2 sm:col-span-1">
           <div
             className={cn(
               'flex h-10 items-center justify-end text-2xl font-bold tabular-nums',
@@ -158,7 +158,7 @@ export function ReporteAcondicionamiento({
                 ? 'Etiqueta productos antes de cerrar'
                 : 'Cerrar la orden de acondicionamiento'
           }
-          className="flex size-16 items-center justify-center self-center rounded-md border-2 border-foreground/70 bg-card hover:bg-muted disabled:opacity-40"
+          className="col-span-2 flex size-16 items-center justify-center self-center justify-self-end rounded-md border-2 border-foreground/70 bg-card hover:bg-muted disabled:opacity-40 sm:col-span-1 sm:justify-self-auto"
         >
           <Lock className="size-9" />
         </button>

@@ -961,7 +961,7 @@ export function PesoEnPiePage() {
         </div>
       </Card>
 
-      <div className="grid h-16 shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:h-16 lg:grid-cols-4">
         <Card className="flex h-16 flex-col justify-center p-2">
           <div className="flex items-center justify-around gap-3">
             <div className="flex flex-col items-center">
@@ -1010,10 +1010,10 @@ export function PesoEnPiePage() {
             </div>
           </div>
         </Card>
-        <div className="col-span-2 flex h-16 items-stretch gap-2">
+        <div className="mt-2 flex h-16 items-stretch gap-2 sm:col-span-2 lg:mt-0">
           <div
             className={cn(
-              'relative flex h-16 w-28 shrink-0 items-center justify-center rounded-sm border-2 px-2',
+              'relative flex h-16 w-20 shrink-0 items-center justify-center rounded-sm border-2 px-2 sm:w-28',
               proximoAnimal
                 ? 'border-emerald-400 bg-emerald-50'
                 : 'border-border bg-card',
@@ -1052,7 +1052,7 @@ export function PesoEnPiePage() {
             onClick={leerBascula}
             disabled={isReadingScale}
             title="Leer báscula"
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-card hover:bg-muted disabled:opacity-50"
+            className="flex h-16 w-12 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-card hover:bg-muted disabled:opacity-50 sm:w-16"
           >
             {isReadingScale ? (
               <LoaderCircle className="size-6 animate-spin" />
@@ -1062,7 +1062,7 @@ export function PesoEnPiePage() {
           </button>
           <Button
             size="lg"
-            className="h-16 shrink-0 px-5"
+            className="h-16 shrink-0 px-3 sm:px-5"
             title="Guardar registro (Enter)"
             onClick={guardar}
             disabled={enRepesaje ? repesar.isPending || !animalRepesar : crear.isPending || guiaCompleta}
@@ -1115,12 +1115,13 @@ export function PesoEnPiePage() {
         </>
       )}
 
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden" data-enter-guardar="off">
+      {/* Alto mínimo: pestañas + encabezado + 5 filas sin scroll interno. */}
+      <Card className="flex min-h-[25rem] flex-1 flex-col overflow-hidden" data-enter-guardar="off">
         <div className="shrink-0 px-4 pt-2">
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
         </div>
         {tab === 'observaciones' ? (
-          <div className="min-h-0 flex-1 overflow-auto p-4">
+          <div className="scrollbar-app min-h-0 flex-1 overflow-auto p-4">
             <p className="mb-2 text-sm text-muted-foreground">
               Esta nota aparece en el encabezado del recibo impreso y aplica a toda la guía, no a un animal en particular. Para observaciones de un animal específico, usa el campo "Observación de este animal" al capturarlo, o edítala directamente en la tabla de Registro de animales.
             </p>
@@ -1399,7 +1400,7 @@ function DetalleGuiaCerradaDialog({ id, onClose }: { id: string | null; onClose:
           <LoaderCircle className="size-4 animate-spin" /> Cargando…
         </div>
       ) : (
-        <div className="min-h-0 space-y-3 overflow-auto p-6 pt-4">
+        <div className="scrollbar-app min-h-0 space-y-3 overflow-auto p-4 pt-4 sm:p-6">
           <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             <ResumenDato label="Pesaje inicial" valor={`${kg(d.pesoInicialKg)} kg`} />
             <ResumenDato label="Pesaje actualizado" valor={`${kg(d.pesoActualKg)} kg`} />
@@ -1412,7 +1413,7 @@ function DetalleGuiaCerradaDialog({ id, onClose }: { id: string | null; onClose:
               valor={d.repesajeAbierto ? `Ronda ${d.repesajeRonda} en curso` : String(d.repesajeRonda)}
             />
           </div>
-          <div className="overflow-x-auto rounded-md border border-border">
+          <div className="scrollbar-app overflow-x-auto rounded-md border border-border">
             <AnimalesRepesajeTable items={d.items} siguienteId={d.siguienteId} />
           </div>
         </div>

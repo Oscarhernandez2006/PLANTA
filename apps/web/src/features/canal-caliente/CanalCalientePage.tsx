@@ -377,7 +377,7 @@ export function CanalCalientePage() {
           <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
             <Button
               variant="outline"
-              className="h-12 px-4 text-base"
+              className="h-10 px-3 text-base sm:h-12 sm:px-4"
               onClick={() => {
                 setUltimoPesadoId(null);
                 setTab('ordenes');
@@ -434,7 +434,7 @@ export function CanalCalientePage() {
             </div>
             <Button
               variant={puedeCerrar ? 'default' : 'outline'}
-              className="h-12 px-5 text-base"
+              className="h-10 px-4 text-base sm:h-12 sm:px-5"
               onClick={() => setConfirmarCierre(true)}
               disabled={!puedeCerrar || cerrar.isPending}
               title={
@@ -451,8 +451,8 @@ export function CanalCalientePage() {
           </div>
 
           {tab === 'pesaje' ? (
-            <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
-              <div ref={scrollRef} className="scrollbar-app flex min-h-0 flex-col overflow-auto rounded-xl border border-border bg-card">
+            <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div ref={scrollRef} className="scrollbar-app flex min-h-[25rem] flex-col overflow-auto rounded-xl border border-border bg-card lg:min-h-0">
                 <CanalesTab
                   date={date}
                   detail={detail.data}
@@ -511,7 +511,7 @@ export function CanalCalientePage() {
               />
             </div>
           ) : (
-            <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
+            <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card">
               <ReporteTab
                 date={date}
                 orden={selectedLote ? { reference: selectedLote.reference, date: selectedLote.date } : null}
@@ -546,7 +546,7 @@ export function CanalCalientePage() {
                 type="button"
                 onClick={cerrarOrden}
                 disabled={cerrar.isPending}
-                className="flex items-center gap-2 rounded-sm border-2 border-foreground/70 bg-foreground px-4 py-2 text-sm font-semibold uppercase text-background hover:opacity-90 disabled:opacity-50"
+                className="flex items-center gap-2 rounded-sm border-2 border-primary bg-primary px-4 py-2 text-sm font-semibold uppercase text-primary-foreground hover:opacity-90 disabled:opacity-50"
               >
                 <Lock className="size-4" />
                 {cerrar.isPending ? 'Cerrando…' : 'Sí, cerrar'}
@@ -653,7 +653,7 @@ function BodegasCliente({
     );
   }
   return (
-    <ul className="my-1 flex max-h-32 flex-col gap-1 overflow-auto">
+    <ul className="scrollbar-app my-1 flex max-h-32 flex-col gap-1 overflow-auto">
       {activas.map((b) => {
         const sel = value === b.nombre;
         return (
@@ -737,7 +737,7 @@ function OrdenesTab({
           {/* Sin filtro = bandeja de pendientes; otro día (últimos 30) = solo ese día. */}
           <FechaFiltro value={fechaFiltro} onChange={onFecha} />
         </div>
-        <div className="relative min-w-60 flex-1">
+        <div className="relative min-w-0 flex-1 basis-full sm:min-w-60 sm:basis-auto">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busqueda}
@@ -746,7 +746,7 @@ function OrdenesTab({
             className="h-11 pl-10 text-base"
           />
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
           {[{ key: null, texto: 'Todas' }, ...ESTADOS].map((e) => {
             const activo = filtroEstado === e.key;
             const n = e.key ? conteo(e.key) : buscadas.length;
@@ -793,7 +793,7 @@ function OrdenesTab({
         </Button>
       </div>
 
-      <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
+      <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto">
         {loading ? (
           <Loading />
         ) : !visibles.length ? (
@@ -804,8 +804,8 @@ function OrdenesTab({
               : 'No hay órdenes abiertas en esta fecha. Cuando una orden empiece en Sacrificio aparecerá aquí.'}
           </div>
         ) : vista === 'lista' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <table className="w-full text-sm">
+          <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+            <table className="w-full min-w-[52rem] text-sm">
               <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
                   <th className="w-28">Orden</th>
@@ -876,7 +876,7 @@ function OrdenesTab({
                   <button
                     onClick={() => onSelect(l.ordenBeneficioId)}
                     className={cn(
-                      'group flex w-full flex-col gap-4 rounded-xl border bg-card p-5 text-left shadow-sm transition-all hover:border-primary/50 hover:shadow-md active:scale-[0.995]',
+                      'group flex w-full flex-col gap-4 rounded-xl border bg-card p-4 text-left sm:p-5 shadow-sm transition-all hover:border-primary/50 hover:shadow-md active:scale-[0.995]',
                       activo ? 'border-primary ring-2 ring-primary/20' : 'border-border',
                     )}
                   >
@@ -895,7 +895,7 @@ function OrdenesTab({
                         {estado.texto}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-4 rounded-lg bg-muted/40 px-4 py-3">
+                    <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 px-3 py-3 sm:gap-4 sm:px-4">
                       <Dato label="Animales">{l.animalesPesados}/{l.animalCount}</Dato>
                       <Dato label="Kg canal">{kg(l.pesoCanalKg ?? 0)}</Dato>
                       <Dato label="Rendimiento">
@@ -1067,7 +1067,7 @@ function CanalesTab({
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {CANAL_PANELS.map(({ pieza, title }) => {
           const activa = objetivo?.pieza === pieza && objetivo.animal.eventoId === animal?.eventoId;
           const pesada = animal?.piezas.find((p) => p.pieza === pieza && p.pesado);
@@ -1676,7 +1676,7 @@ function ReporteTab({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto">
+      <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
         {!hayDatos ? (
           <Empty
             text={
@@ -1686,7 +1686,7 @@ function ReporteTab({
             }
           />
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[48rem] text-sm">
               <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
                   <th>Turno</th>
@@ -1853,11 +1853,11 @@ function FooterBascula({
   const completo = !!detail && !objetivo;
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="scrollbar-app flex min-h-0 flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Animal</div>
-          <div className="text-5xl font-bold tabular-nums leading-tight">{animalNo}</div>
+          <div className="text-4xl font-bold tabular-nums leading-tight sm:text-5xl">{animalNo}</div>
           <div className="text-sm text-muted-foreground">{osNo}</div>
         </div>
         <div className="text-right">
@@ -1892,19 +1892,19 @@ function FooterBascula({
             placeholder="0.0"
             disabled={!objetivo}
             aria-label="Peso en kg"
-            className="w-full min-w-0 bg-transparent text-right text-6xl font-bold tabular-nums text-foreground outline-none"
+            className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums text-foreground outline-none sm:text-6xl"
           />
           <span className="text-2xl font-semibold text-muted-foreground">kg</span>
         </div>
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <Button variant="outline" className="h-16 text-base" onClick={leerBascula} disabled={leyendo || !objetivo}>
+        <Button variant="outline" className="h-14 text-base sm:h-16" onClick={leerBascula} disabled={leyendo || !objetivo}>
           {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
           Leer báscula
         </Button>
         <Button
-          className="h-16 text-base"
+          className="h-14 text-base sm:h-16"
           onClick={etiqueta}
           disabled={imprimiendo || registrar.isPending || (tab !== 'pesaje' && !puedePesar)}
           title="Registrar el peso, guardar la clasificación e imprimir el presinto"

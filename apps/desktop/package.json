@@ -1,6 +1,6 @@
 {
   "name": "@frigorifico/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "App de escritorio (Electron) que envuelve el frontend y valida el equipo por MAC nativa.",
   "main": "main.js",

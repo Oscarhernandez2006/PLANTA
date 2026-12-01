@@ -49,7 +49,7 @@ export function PestanasVista({ vista, onChange }: { vista: VistaRemision; onCha
           aria-selected={vista === v.id}
           title={v.ayuda}
           className={cn(
-            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+            'rounded-md px-3 py-2 text-xs font-medium transition-colors sm:py-1',
             vista === v.id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
           onClick={() => onChange(v.id)}
@@ -94,7 +94,7 @@ export function DescargarRemision({
   return (
     <button
       type="button"
-      className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted disabled:opacity-50"
+      className="inline-flex h-10 items-center gap-1.5 rounded-md border px-3 sm:h-9 text-sm font-medium hover:bg-muted disabled:opacity-50"
       disabled={disabled || descargando}
       onClick={() => {
         setDescargando(true);
@@ -145,7 +145,7 @@ export function VisorRemision({
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-950/70 p-4 backdrop-blur-sm sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-950/70 p-2 backdrop-blur-sm sm:p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -162,7 +162,7 @@ export function VisorRemision({
           </div>
           <div className="flex items-center gap-2">
             <DescargarRemision dcId={dcId} operario={operario} vista={vista} pickingId={pickingId} disabled={!url} />
-            <button type="button" title="Cerrar (Esc)" className="rounded-md p-1 hover:bg-muted" onClick={onClose}>
+            <button type="button" title="Cerrar (Esc)" className="rounded-md p-2.5 hover:bg-muted sm:p-1" onClick={onClose}>
               <X className="h-4 w-4" />
             </button>
           </div>

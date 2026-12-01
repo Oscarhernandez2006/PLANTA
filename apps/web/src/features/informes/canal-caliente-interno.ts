@@ -16,6 +16,7 @@ export interface MediaInterna {
 
 export interface AnimalInterno {
   turno: number;
+  completa: boolean;
   tipo: string;
   vivoKg: number | null;
   izq: MediaInterna | null;
@@ -76,6 +77,7 @@ export function animalesInternos(d: DetalleCanalCaliente): AnimalInterno[] {
       const primera = [...ps].sort((a, b) => a.weighedAt.localeCompare(b.weighedAt))[0];
       return {
         turno,
+        completa: !!completa,
         tipo: ps[0].canalAnimalTipo ? CANAL_ANIMAL_TIPO_LABEL[ps[0].canalAnimalTipo].toUpperCase() : '—',
         vivoKg,
         izq,
@@ -91,8 +93,65 @@ export function animalesInternos(d: DetalleCanalCaliente): AnimalInterno[] {
     });
 }
 
+/** Cómo se presentó la orden: todo canal completa, todo media canal o mezcla. */
+export type ModoCanal = 'completa' | 'medias' | 'mixto';
+
+export function modoCanal(animales: AnimalInterno[]): ModoCanal {
+  const completas = animales.filter((a) => a.completa).length;
+  if (completas === animales.length) return 'completa';
+  return completas === 0 ? 'medias' : 'mixto';
+}
+
+export type ColumnaInterna =
+  | 'turno' | 'tipo' | 'presentacion' | 'vivo' | 'codigo' | 'izqCod' | 'izqKg' | 'derCod' | 'derKg'
+  | 'canal' | 'rend' | 'dif' | 'cava' | 'hora';
+
+const TITULO_COLUMNA: Record<ColumnaInterna, string> = {
+  turno: 'Tur.',
+  tipo: 'Tipo',
+  presentacion: 'Canal',
+  vivo: 'Vivo kg',
+  codigo: 'Código',
+  izqCod: 'Izq. (con cola)',
+  izqKg: 'kg',
+  derCod: 'Der. (sin cola)',
+  derKg: 'kg',
+  canal: 'Canal kg',
+  rend: 'Rend.',
+  dif: 'Dif. I-D',
+  cava: 'Cava',
+  hora: 'Hora / Op.',
+};
+
+const COLUMNAS_NUMERICAS = new Set<ColumnaInterna>(['vivo', 'izqKg', 'derKg', 'canal', 'rend', 'dif']);
+
+/** Columnas del informe según la presentación: sin medias vacías si todo es canal completa. */
+export function columnasInternas(modo: ModoCanal) {
+  const keys: ColumnaInterna[] =
+    modo === 'completa'
+      ? ['turno', 'tipo', 'vivo', 'codigo', 'canal', 'rend', 'cava', 'hora']
+      : modo === 'medias'
+        ? ['turno', 'tipo', 'vivo', 'izqCod', 'izqKg', 'derCod', 'derKg', 'canal', 'rend', 'dif', 'cava', 'hora']
+        : ['turno', 'tipo', 'presentacion', 'vivo', 'izqCod', 'izqKg', 'derCod', 'derKg', 'canal', 'rend', 'dif', 'cava', 'hora'];
+  return keys.map((key) => ({
+    key,
+    titulo: modo === 'mixto' && key === 'izqCod' ? 'Canal / Izq. (con cola)' : TITULO_COLUMNA[key],
+    numerica: COLUMNAS_NUMERICAS.has(key),
+  }));
+}
+
+/** Etiqueta de las piezas pesadas según la presentación. */
+export const PIEZAS_LABEL: Record<ModoCanal, string> = { completa: 'Canales', medias: 'Medias', mixto: 'Piezas' };
+
+/** Criterio de alerta; la diferencia entre medias no aplica si todo es canal completa. */
+export function textoAlerta(modo: ModoCanal) {
+  const rend = `rendimiento fuera de ${RANGO_RENDIMIENTO.min}–${RANGO_RENDIMIENTO.max} %`;
+  return modo === 'completa' ? rend : `${rend} o medias con más de ${DIF_MEDIAS_MAX_KG} kg de diferencia`;
+}
+
 export function resumenInterno(d: DetalleCanalCaliente) {
   const animales = animalesInternos(d);
+  const modo = modoCanal(animales);
   const canal = animales.reduce((s, a) => s + a.canalKg, 0);
   const vivo = animales.reduce((s, a) => s + (a.vivoKg ?? 0), 0);
   const conVivo = animales.filter((a) => a.vivoKg);
@@ -124,6 +183,8 @@ export function resumenInterno(d: DetalleCanalCaliente) {
   const peor = conRend.reduce<AnimalInterno | null>((m, a) => (!m || a.rendimiento! < m.rendimiento! ? a : m), null);
   return {
     animales,
+    modo,
+    piezasLabel: PIEZAS_LABEL[modo],
     piezas: d.piezas.length,
     canal,
     vivo,
@@ -165,24 +226,25 @@ export function encabezadoInterno(d: DetalleCanalCaliente) {
   };
 }
 
-function filaTexto(a: AnimalInterno) {
-  return [
-    a.turno,
-    a.tipo,
-    a.vivoKg != null ? kg(a.vivoKg) : '—',
-    a.izq?.barcode ?? '—',
-    a.izq ? kg(a.izq.pesoKg) : '—',
-    a.der?.barcode ?? '—',
-    a.der ? kg(a.der.pesoKg) : '—',
-    kg(a.canalKg),
-    `${a.alertas.length ? '! ' : ''}${pct(a.rendimiento)}`,
-    a.difKg != null ? kg(a.difKg) : '—',
-    a.cava,
-    `${a.hora} ${a.operario}`,
-  ];
+/** Texto de una celda del informe (PDF). */
+function celdaTexto(a: AnimalInterno, key: ColumnaInterna): string | number {
+  switch (key) {
+    case 'turno': return a.turno;
+    case 'tipo': return a.tipo;
+    case 'presentacion': return a.completa ? 'COMPLETA' : 'MEDIA';
+    case 'vivo': return a.vivoKg != null ? kg(a.vivoKg) : '—';
+    case 'codigo':
+    case 'izqCod': return a.izq?.barcode ?? '—';
+    case 'izqKg': return a.izq && !a.completa ? kg(a.izq.pesoKg) : '—';
+    case 'derCod': return a.der?.barcode ?? '—';
+    case 'derKg': return a.der ? kg(a.der.pesoKg) : '—';
+    case 'canal': return kg(a.canalKg);
+    case 'rend': return `${a.alertas.length ? '! ' : ''}${pct(a.rendimiento)}`;
+    case 'dif': return a.difKg != null ? kg(a.difKg) : '—';
+    case 'cava': return a.cava;
+    case 'hora': return `${a.hora} ${a.operario}`;
+  }
 }
-
-const COLUMNAS = ['Tur.', 'Tipo', 'Vivo kg', 'Izq. (con cola)', 'kg', 'Der. (sin cola)', 'kg', 'Canal kg', 'Rend.', 'Dif. I-D', 'Cava', 'Hora / Op.'];
 
 /** PDF horizontal del informe interno. */
 export async function descargarInternoPdf(d: DetalleCanalCaliente, usuario: string) {
@@ -201,30 +263,39 @@ export async function descargarInternoPdf(d: DetalleCanalCaliente, usuario: stri
   doc.text(enc.sacrificio, pageW - m, m + 4, { align: 'right' });
   doc.text(enc.lote, m, m + 10, { maxWidth: pageW - 2 * m });
 
+  const cols = columnasInternas(r.modo);
+  const columnStyles: Record<number, { halign: 'right'; fontStyle?: 'bold' }> = {};
+  cols.forEach((c, i) => {
+    if (c.numerica) columnStyles[i] = c.key === 'canal' ? { halign: 'right', fontStyle: 'bold' } : { halign: 'right' };
+  });
   autoTable(doc, {
     startY: m + 15,
     margin: { left: m, right: m },
     theme: 'grid',
-    head: [COLUMNAS],
-    body: r.animales.map(filaTexto),
+    head: [cols.map((c) => c.titulo)],
+    body: r.animales.map((a) => cols.map((c) => celdaTexto(a, c.key))),
     styles: { fontSize: 8, cellPadding: 1.2, lineColor: [200, 200, 200], lineWidth: 0.2, textColor: [20, 20, 20] },
     headStyles: { fillColor: [235, 237, 240], textColor: [20, 20, 20], fontStyle: 'bold' },
-    columnStyles: { 2: { halign: 'right' }, 4: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right', fontStyle: 'bold' }, 8: { halign: 'right' }, 9: { halign: 'right' } },
+    columnStyles,
     didParseCell: (c) => {
-      if (c.section === 'body' && r.animales[c.row.index]?.alertas.length && (c.column.index === 8 || c.column.index === 9)) {
+      const key = cols[c.column.index]?.key;
+      if (c.section === 'body' && r.animales[c.row.index]?.alertas.length && (key === 'rend' || key === 'dif')) {
         c.cell.styles.fontStyle = 'bold';
       }
     },
   });
 
   const y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
+  const piezasMin = r.piezasLabel.toLowerCase();
   const lineas = [
-    `Animales ${r.animales.length} · Medias ${r.piezas} · Vivo ${kg(r.vivo)} kg · Canal ${kg(r.canal)} kg · Rendimiento ${pct(r.rendimiento)}`,
-    `Promedio canal ${kg(r.promCanal)} kg · Media con cola ${kg(r.promIzq)} kg · Media sin cola ${kg(r.promDer)} kg`,
+    `Animales ${r.animales.length} · ${r.piezasLabel} ${r.piezas} · Vivo ${kg(r.vivo)} kg · Canal ${kg(r.canal)} kg · Rendimiento ${pct(r.rendimiento)}`,
+    r.modo === 'completa'
+      ? `Promedio canal ${kg(r.promCanal)} kg`
+      : `Promedio canal ${kg(r.promCanal)} kg · Media con cola ${kg(r.promIzq)} kg · Media sin cola ${kg(r.promDer)} kg`,
     `Por tipo: ${r.porTipo.map((t) => `${t.tipo} ${t.n} → ${pct(t.rendimiento)}`).join('   ')}`,
-    `Por cava: ${r.porCava.map((c) => `${c.cava} → ${c.medias} medias · ${kg(c.kg)} kg`).join('   ')}`,
+    `Por cava: ${r.porCava.map((c) => `${c.cava} → ${c.medias} ${piezasMin} · ${kg(c.kg)} kg`).join('   ')}`,
     r.mejor && r.peor ? `Mejor: turno ${r.mejor.turno} (${pct(r.mejor.rendimiento)}) · Más bajo: turno ${r.peor.turno} (${pct(r.peor.rendimiento)})` : '',
-    r.conAlerta ? `! ${r.conAlerta} animal(es) con alerta (rendimiento fuera de ${RANGO_RENDIMIENTO.min}–${RANGO_RENDIMIENTO.max} % o medias con más de ${DIF_MEDIAS_MAX_KG} kg de diferencia)` : 'Sin alertas.',
+    r.conAlerta ? `! ${r.conAlerta} animal(es) con alerta (${textoAlerta(r.modo)})` : 'Sin alertas.',
   ].filter(Boolean);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
@@ -249,10 +320,31 @@ export async function descargarInternoExcel(d: DetalleCanalCaliente) {
   ws.getCell('A1').value = enc.titulo;
   ws.getCell('A1').font = { bold: true, size: 13 };
   ws.getCell('A2').value = `${enc.sacrificio}  ·  ${enc.lote}`;
-  const cols = [
-    ['Turno', 8], ['Tipo', 12], ['Vivo kg', 11], ['Barcode izq.', 13], ['Izq. kg', 10], ['Barcode der.', 13], ['Der. kg', 10],
-    ['Canal kg', 11], ['Rendimiento %', 14], ['Dif. I-D kg', 11], ['Cava', 12], ['Hora', 8], ['Operario', 10], ['Alertas', 26],
-  ] as const;
+  const num = (n: number | null | undefined) => (n == null ? null : Number(n.toFixed(2)));
+  type ColExcel = [titulo: string, ancho: number, valor: (a: AnimalInterno) => string | number | null, formato?: string];
+  const medias = r.modo !== 'completa';
+  const cols: ColExcel[] = [
+    ['Turno', 8, (a) => a.turno],
+    ['Tipo', 12, (a) => a.tipo],
+    ...(r.modo === 'mixto' ? [['Canal', 10, (a: AnimalInterno) => (a.completa ? 'COMPLETA' : 'MEDIA')] as ColExcel] : []),
+    ['Vivo kg', 11, (a) => a.vivoKg, '#,##0.0'],
+    ...(medias
+      ? ([
+          [r.modo === 'mixto' ? 'Barcode canal / izq.' : 'Barcode izq.', 16, (a) => a.izq?.barcode ?? null],
+          ['Izq. kg', 10, (a) => a.izq?.pesoKg ?? null, '#,##0.0'],
+          ['Barcode der.', 13, (a) => a.der?.barcode ?? null],
+          ['Der. kg', 10, (a) => a.der?.pesoKg ?? null, '#,##0.0'],
+        ] as ColExcel[])
+      : ([['Código', 13, (a) => a.izq?.barcode ?? null]] as ColExcel[])),
+    ['Canal kg', 11, (a) => num(a.canalKg), '#,##0.0'],
+    ['Rendimiento %', 14, (a) => num(a.rendimiento), '0.0'],
+    ...(medias ? ([['Dif. I-D kg', 11, (a) => num(a.difKg), '#,##0.0']] as ColExcel[]) : []),
+    ['Cava', 12, (a) => a.cava],
+    ['Hora', 8, (a) => a.hora],
+    ['Operario', 10, (a) => a.operario],
+    ['Alertas', 26, (a) => a.alertas.join(', ')],
+  ];
+  const colRend = cols.findIndex(([t]) => t === 'Rendimiento %') + 1;
   cols.forEach(([, w], i) => (ws.getColumn(i + 1).width = w));
   const head = ws.getRow(4);
   cols.forEach(([t], i) => {
@@ -263,14 +355,11 @@ export async function descargarInternoExcel(d: DetalleCanalCaliente) {
   });
   r.animales.forEach((a, i) => {
     const row = ws.getRow(5 + i);
-    row.values = [
-      a.turno, a.tipo, a.vivoKg, a.izq?.barcode ?? null, a.izq?.pesoKg ?? null, a.der?.barcode ?? null, a.der?.pesoKg ?? null,
-      Number(a.canalKg.toFixed(2)), a.rendimiento != null ? Number(a.rendimiento.toFixed(2)) : null,
-      a.difKg != null ? Number(a.difKg.toFixed(2)) : null, a.cava, a.hora, a.operario, a.alertas.join(', '),
-    ];
-    [3, 5, 7, 8, 10].forEach((c) => (row.getCell(c).numFmt = '#,##0.0'));
-    row.getCell(9).numFmt = '0.0';
-    if (a.alertas.length) row.getCell(9).font = { bold: true };
+    row.values = cols.map(([, , valor]) => valor(a));
+    cols.forEach(([, , , formato], c) => {
+      if (formato) row.getCell(c + 1).numFmt = formato;
+    });
+    if (a.alertas.length) row.getCell(colRend).font = { bold: true };
   });
   ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + r.animales.length, column: cols.length } };
 
@@ -282,24 +371,29 @@ export async function descargarInternoExcel(d: DetalleCanalCaliente) {
     [enc.titulo],
     [],
     ['Animales', r.animales.length],
-    ['Medias', r.piezas],
+    [r.piezasLabel, r.piezas],
     ['Peso vivo (kg)', Number(r.vivo.toFixed(1))],
     ['Canal caliente (kg)', Number(r.canal.toFixed(1))],
     ['Rendimiento %', r.rendimiento != null ? Number(r.rendimiento.toFixed(2)) : null],
     ['Promedio canal (kg)', Number(r.promCanal.toFixed(1))],
-    ['Promedio media con cola (kg)', Number(r.promIzq.toFixed(1))],
-    ['Promedio media sin cola (kg)', Number(r.promDer.toFixed(1))],
+    ...(r.modo === 'completa'
+      ? []
+      : [
+          ['Promedio media con cola (kg)', Number(r.promIzq.toFixed(1))],
+          ['Promedio media sin cola (kg)', Number(r.promDer.toFixed(1))],
+        ]),
     ['Animales con alerta', r.conAlerta],
     [],
     ['Tipo', 'Animales', 'Rendimiento %'],
     ...r.porTipo.map((t) => [t.tipo, t.n, t.rendimiento != null ? Number(t.rendimiento.toFixed(2)) : null]),
     [],
-    ['Cava', 'Medias', 'Kg'],
+    ['Cava', r.piezasLabel, 'Kg'],
     ...r.porCava.map((c) => [c.cava, c.medias, Number(c.kg.toFixed(1))]),
   ];
   filasRes.forEach((f) => rs.addRow(f));
   rs.getCell('A1').font = { bold: true, size: 13 };
-  [13, 16 + r.porTipo.length].forEach((n) => (rs.getRow(n).font = { bold: true }));
+  const filaTipo = r.modo === 'completa' ? 11 : 13;
+  [filaTipo, filaTipo + 2 + r.porTipo.length].forEach((n) => (rs.getRow(n).font = { bold: true }));
 
   const buffer = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

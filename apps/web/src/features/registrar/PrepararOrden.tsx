@@ -71,7 +71,7 @@ export function PrepararOrdenDialog({
     }
   }
 
-  const caja = 'rounded-md border border-border px-4 py-2 text-center';
+  const caja = 'rounded-md border border-border px-2 py-2 text-center sm:px-4';
 
   return (
     <Dialog open onClose={onClose} title="Preparar orden" className="max-w-4xl">
@@ -84,20 +84,20 @@ export function PrepararOrdenDialog({
               {orden.clienteNombre} · {formatOD(orden.odNumber)}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
             <div className={caja}>
               <p className="text-xs font-semibold uppercase text-muted-foreground">Total canales</p>
-              <p className="text-3xl font-bold tabular-nums">{p?.totalCanales ?? '—'}</p>
+              <p className="text-2xl font-bold tabular-nums sm:text-3xl">{p?.totalCanales ?? '—'}</p>
             </div>
             <div className={caja}>
               <p className="text-xs font-semibold uppercase text-muted-foreground">Asignadas</p>
-              <p className="text-3xl font-bold tabular-nums text-sky-700">{p?.asignadas ?? '—'}</p>
+              <p className="text-2xl font-bold tabular-nums text-sky-700 sm:text-3xl">{p?.asignadas ?? '—'}</p>
             </div>
             <div className={caja}>
               <p className="text-xs font-semibold uppercase text-muted-foreground">Disponibles</p>
               <p
                 className={cn(
-                  'text-3xl font-bold tabular-nums',
+                  'text-2xl font-bold tabular-nums sm:text-3xl',
                   p && p.disponibles === 0 ? 'text-muted-foreground' : 'text-emerald-600',
                 )}
               >
@@ -176,7 +176,7 @@ export function PrepararOrdenDialog({
           </Button>
         </div>
 
-        <div className="max-h-[320px] overflow-auto rounded-md border border-border">
+        <div className="scrollbar-app max-h-[320px] overflow-auto rounded-md border border-border">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 bg-muted text-xs font-semibold uppercase">
               <tr>
@@ -230,7 +230,7 @@ export function PrepararOrdenDialog({
                             onError: (err) => setError(mensajeError(err, 'No se pudo quitar.')),
                           });
                         }}
-                        className="rounded p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                        className="rounded p-2.5 text-red-600 hover:bg-red-50 disabled:opacity-40 sm:p-1.5"
                       >
                         <Trash2 className="size-4" />
                       </button>

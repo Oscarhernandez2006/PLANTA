@@ -122,7 +122,7 @@ function RegistrarOrdenProduccionForm() {
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               OP N.º
             </Label>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
               {next.data ? formatOP(next.data.next) : '—'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -136,7 +136,7 @@ function RegistrarOrdenProduccionForm() {
               <Input
                 id="op-fec-registro"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={hoy}
                 disabled
               />
@@ -146,7 +146,7 @@ function RegistrarOrdenProduccionForm() {
               <Input
                 id="op-fec-proceso"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={processDate}
                 min={hoy}
                 onChange={(e) => setProcessDate(e.target.value)}
@@ -158,7 +158,7 @@ function RegistrarOrdenProduccionForm() {
             <Label htmlFor="op-cliente">Cliente</Label>
             <Combobox
               id="op-cliente"
-              className="h-9"
+              className="h-10 sm:h-9"
               options={clienteOptions}
               value={clienteId}
               onChange={elegirCliente}
@@ -173,7 +173,7 @@ function RegistrarOrdenProduccionForm() {
               <Label htmlFor="op-od">Orden de despacho</Label>
               <Select
                 id="op-od"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={dispatchOrderId}
                 disabled={!clienteId}
                 onChange={(e) => setDispatchOrderId(e.target.value)}
@@ -197,7 +197,7 @@ function RegistrarOrdenProduccionForm() {
               <Label htmlFor="op-estado">Estado</Label>
               <Select
                 id="op-estado"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as OrdenDespachoStatus)}
               >
@@ -223,7 +223,7 @@ function RegistrarOrdenProduccionForm() {
             <Button
               type="submit"
               size="lg"
-              className="h-9 px-8"
+              className="h-10 w-full px-8 sm:h-9 sm:w-auto"
               disabled={!clienteId || !dispatchOrderId || !processDate || crear.isPending}
             >
               <Save className="size-5" />

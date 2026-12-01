@@ -139,7 +139,7 @@ export function ReporteDesposte({
             <button
               onClick={() => toggle(g.tiendaId)}
               className={cn(
-                'flex w-full items-center gap-3 px-4 py-3 text-left text-lg font-medium transition-colors',
+                'flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 text-left text-base font-medium transition-colors sm:px-4 sm:text-lg',
                 abierta ? 'bg-sky-100' : 'bg-card hover:bg-muted/50',
               )}
             >
@@ -149,7 +149,7 @@ export function ReporteDesposte({
                 {prefijo}-{g.codigo}
               </span>
               <span className="uppercase">{g.nombre}</span>
-              <span className="ml-auto flex gap-4 text-sm font-semibold tabular-nums text-muted-foreground">
+              <span className="ml-auto flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold tabular-nums text-muted-foreground">
                 <span>{productos} prod.</span>
                 <span>{g.filas.length} pzs</span>
                 <span>{canastillas} canast.</span>

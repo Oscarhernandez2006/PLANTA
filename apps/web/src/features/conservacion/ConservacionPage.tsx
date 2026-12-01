@@ -79,7 +79,7 @@ export function ConservacionPage({ vistaInicial = 'caducidad' }: { vistaInicial?
               type="button"
               onClick={() => setVista(k)}
               className={cn(
-                'h-10 rounded-md px-5 text-sm font-semibold transition-colors',
+                'h-10 rounded-md px-3 text-sm font-semibold transition-colors sm:px-5',
                 vista === k ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -89,8 +89,8 @@ export function ConservacionPage({ vistaInicial = 'caducidad' }: { vistaInicial?
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <section className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <section className="flex max-h-[24rem] min-h-[14rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:max-h-none lg:min-h-0">
           <div className="space-y-2 border-b border-border p-3">
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -212,7 +212,7 @@ function DetalleCliente({
   }, [catalogo.data, lista]);
 
   return (
-    <section className="flex min-h-0 flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-3 lg:min-h-0">
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <Building2 className="size-7 text-primary" />
         <div className="min-w-0 flex-1">
@@ -246,7 +246,7 @@ function DetalleCliente({
         <Indicador icon={Snowflake} titulo="Se pueden congelar" valor={congelables} detalle="Tienen días de congelado" />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex h-[30rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -464,8 +464,8 @@ function PiezasDespostePanel({ clienteId, lista, cargando }: { clienteId: string
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="grid flex-1 gap-3 xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex h-[30rem] flex-col rounded-xl border border-border bg-card shadow-sm xl:h-auto xl:min-h-0">
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -574,7 +574,7 @@ function PiezasDespostePanel({ clienteId, lista, cargando }: { clienteId: string
         </div>
 
         {/* Simulador */}
-        <div className="flex min-h-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+        <div className="flex h-[26rem] flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm xl:h-auto xl:min-h-0">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wide text-primary">Simulador del desposte</h3>
             <p className="text-xs text-muted-foreground">Cuánto debería salir de los productos de la lista con esta cantidad de canales.</p>

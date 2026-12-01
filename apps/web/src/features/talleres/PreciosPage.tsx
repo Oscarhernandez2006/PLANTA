@@ -39,8 +39,8 @@ export function PreciosPage() {
         cargando={listas.isFetching}
         onRefrescar={() => listas.refetch()}
       />
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
-        <Card className="flex min-h-0 flex-col p-3">
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[320px_1fr]">
+        <Card className="flex max-h-80 min-h-0 flex-col p-3 lg:max-h-none">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wide">Listas</h2>
             <Button size="sm" onClick={() => setNueva(true)}>
@@ -110,12 +110,12 @@ function NuevaListaDialog({ listas, onClose, onCreada }: { listas: ListaPreciosR
 
   return (
     <Dialog open onClose={onClose} title="Nueva lista de precios" description="Desde la fecha de vigencia, los lotes usarán estos precios.">
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-2 sm:p-6">
         <div className="space-y-1">
           <Label htmlFor="np-nombre">Nombre</Label>
           <Input id="np-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. LISTA NOVIEMBRE 2026" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="np-desde">Vigente desde</Label>
             <Input id="np-desde" type="date" value={vigenteDesde} onChange={(e) => setVigenteDesde(e.target.value)} />
@@ -256,16 +256,16 @@ function EditorLista({ id, listas, onEliminada }: { id: string; listas: ListaPre
   const conPrecio = lista.precios.filter((p) => p.precioKg > 0).length;
 
   return (
-    <Card className="flex min-h-0 flex-col gap-3 p-4">
+    <Card className="flex min-h-0 flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
+          <div className="w-full space-y-1 sm:w-auto">
             <Label htmlFor="ed-nombre">Nombre</Label>
             <Input
               id="ed-nombre"
               key={`n-${lista.nombre}`}
               defaultValue={lista.nombre}
-              className="h-9 w-72"
+              className="h-9 w-full sm:w-72"
               onBlur={(e) => e.target.value.trim() !== lista.nombre && editar.mutate({ id, nombre: e.target.value.trim() })}
             />
           </div>
@@ -318,7 +318,7 @@ function EditorLista({ id, listas, onEliminada }: { id: string; listas: ListaPre
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-80">
+        <div className="relative w-full sm:w-80">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input className="h-9 pl-8" placeholder="Buscar por código o producto" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
@@ -332,8 +332,8 @@ function EditorLista({ id, listas, onEliminada }: { id: string; listas: ListaPre
         </span>
       </div>
 
-      <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-md border border-border">
-        <table className="w-full border-collapse text-sm">
+      <div className="scrollbar-app max-h-[70vh] min-h-[15rem] flex-1 overflow-auto rounded-md border border-border lg:max-h-none">
+        <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-muted">
             <tr className="text-xs uppercase text-muted-foreground">
               <th className="px-3 py-2 text-left">Código</th>

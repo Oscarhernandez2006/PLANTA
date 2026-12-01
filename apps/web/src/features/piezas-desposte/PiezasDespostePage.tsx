@@ -85,7 +85,7 @@ export function PiezasDespostePage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="max-h-[560px] overflow-auto rounded-md border border-border">
+          <div className="scrollbar-app max-h-[560px] overflow-auto rounded-md border border-border">
             <Table>
               <THead>
                 <TR>
@@ -194,7 +194,7 @@ function PiezasClienteDialog({
           </Button>
         </div>
 
-        <div className="max-h-[460px] overflow-auto rounded-md border border-border">
+        <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md sm:max-h-[460px] border border-border">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-muted text-xs font-semibold uppercase">
               <tr>
@@ -301,7 +301,7 @@ function CamposPiezas({
   setUnds: (v: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-1.5">
         <Label htmlFor="pz-piezas">Piezas x canal</Label>
         <Input

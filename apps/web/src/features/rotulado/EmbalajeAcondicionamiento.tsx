@@ -228,7 +228,7 @@ export function EmbalajeAcondicionamiento({
   const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
 
   return (
-    <div className="grid h-full min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -373,7 +373,7 @@ export function EmbalajeAcondicionamiento({
         </div>
 
         {/* Etiquetas hechas */}
-        <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex min-h-[18rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Etiquetas <span className="tabular-nums text-foreground">({etiquetas.length})</span> ·{' '}
@@ -401,7 +401,7 @@ export function EmbalajeAcondicionamiento({
             )}
           </div>
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto text-sm">
-            <table className="w-full tabular-nums">
+            <table className="w-full whitespace-nowrap tabular-nums">
               <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-9 [&>th]:px-3">
                   <th>Pieza</th>
@@ -475,7 +475,7 @@ export function EmbalajeAcondicionamiento({
               onClick={() => setTecladoNeto(true)}
               inputMode="none"
               title="Se calcula como bruto − tara; también se puede digitar"
-              className="w-full min-w-0 bg-transparent text-right text-5xl font-bold tabular-nums outline-none"
+              className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none sm:text-5xl"
             />
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
             {tecladoNeto && <NumericKeypad value={netoTexto} onChange={setNetoManual} onClose={() => setTecladoNeto(false)} />}

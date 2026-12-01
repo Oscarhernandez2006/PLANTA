@@ -113,7 +113,8 @@ export function GastosProceso({
       ) : gastos.length === 0 ? (
         <p className="text-sm text-muted-foreground">Sin gastos calculados. Revisa las tarifas o digita las cantidades.</p>
       ) : (
-        <table className="w-full border-collapse text-sm">
+        <div className="scrollbar-app overflow-x-auto">
+        <table className="w-full min-w-[28rem] border-collapse text-sm">
           <thead>
             <tr>
               <th className={cn(th, 'text-left')}>Concepto</th>
@@ -145,6 +146,7 @@ export function GastosProceso({
             </tr>
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

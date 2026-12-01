@@ -41,14 +41,14 @@ export function GoodsReceiptsPage() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Select
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as GoodsReceiptStatus | '');
             setPage(1);
           }}
-          className="w-56"
+          className="w-full sm:w-56"
         >
           <option value="">Todos los estados</option>
           {Object.values(GoodsReceiptStatus).map((s) => (
@@ -66,7 +66,7 @@ export function GoodsReceiptsPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <Table>
+        <Table className="whitespace-nowrap">
           <THead>
             <TR>
               <TH>N.º ingreso</TH>
@@ -137,7 +137,7 @@ export function GoodsReceiptsPage() {
       </Card>
 
       {data && data.pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
             Página {data.pagination.page} de {data.pagination.totalPages}
           </p>

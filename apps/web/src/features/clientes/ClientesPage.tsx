@@ -172,7 +172,7 @@ export function ClientesPage() {
             <p className="mt-0.5 text-sm text-muted-foreground">Datos, bodegas, tiendas, productos y órdenes de cada cliente.</p>
           </div>
         </div>
-        <Button size="lg" className="h-11" onClick={() => setAgregando(true)}>
+        <Button size="lg" className="h-11 w-full sm:w-auto" onClick={() => setAgregando(true)}>
           <Plus className="size-5" />
           Agregar nuevo cliente
         </Button>
@@ -209,8 +209,8 @@ export function ClientesPage() {
         <Indicador icon={Power} titulo="Inactivos" valor={conteo.inactivos} detalle="Ocultos en las órdenes" onClick={() => setFiltro('inactivos')} activo={filtro === 'inactivos'} />
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <section className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <section className="flex h-[24rem] min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto">
           <div className="space-y-2 border-b border-border p-3">
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -313,7 +313,7 @@ export function ClientesPage() {
             onElegir={setClienteId}
           />
         ) : (
-          <section className="flex items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground">
+          <section className="flex min-h-[10rem] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted-foreground lg:min-h-0">
             Elige un cliente para ver su ficha.
           </section>
         )}
@@ -404,7 +404,7 @@ function FichaCliente({
   ];
 
   return (
-    <section className="flex min-h-0 flex-col gap-3">
+    <section className="flex min-h-[36rem] flex-col gap-3 lg:min-h-0">
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
         <Building2 className="size-7 text-primary" />
         <div className="min-w-0 flex-1">
@@ -432,16 +432,16 @@ function FichaCliente({
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex min-h-[25rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm lg:min-h-0">
         <div className="flex shrink-0 flex-wrap gap-1 border-b border-border p-2">
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
             {pestanas.map((p) => (
               <button
                 key={p.key}
                 type="button"
                 onClick={() => setPestana(p.key)}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-md px-4 text-sm font-semibold transition-colors',
+                  'flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:h-9 sm:px-4',
                   pestana === p.key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -455,7 +455,7 @@ function FichaCliente({
             ))}
           </div>
         </div>
-        <div className="scrollbar-app min-h-0 flex-1 overflow-auto p-4">
+        <div className="scrollbar-app min-h-0 flex-1 overflow-auto p-3 sm:p-4">
           {pestana === 'datos' && (
             <div className="space-y-5">
               {(!!info?.faltantes.length || !!info?.duplicados.length) && (
@@ -563,8 +563,8 @@ function ProductosPanel({ cliente }: { cliente: ClienteCompleto }) {
           Este cliente no tiene productos configurados. Configúralos en Conservación (puedes copiarlos de otro cliente).
         </p>
       ) : (
-        <div className="overflow-auto rounded-md border border-border">
-          <table className="w-full text-sm">
+        <div className="scrollbar-app overflow-auto rounded-md border border-border">
+          <table className="w-full whitespace-nowrap text-sm">
             <thead className="bg-muted text-left text-xs font-semibold uppercase text-muted-foreground">
               <tr className="[&>th]:h-9 [&>th]:px-3">
                 <th>Código</th>
@@ -611,8 +611,8 @@ function OrdenesPanel({ clienteId }: { clienteId: string }) {
       </div>
     );
   return (
-    <div className="overflow-auto rounded-md border border-border">
-      <table className="w-full text-sm">
+    <div className="scrollbar-app overflow-auto rounded-md border border-border">
+      <table className="w-full whitespace-nowrap text-sm">
         <thead className="bg-muted text-left text-xs font-semibold uppercase text-muted-foreground">
           <tr className="[&>th]:h-9 [&>th]:px-3">
             <th>Orden</th>
@@ -695,7 +695,7 @@ function BodegasPanel({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">Bodegas internas del software donde queda registrado el producto del cliente.</p>
-          <Button className="h-9" onClick={() => abrir('nueva')}>
+          <Button className="h-10 sm:h-9" onClick={() => abrir('nueva')}>
             <Plus className="size-4" />
             Agregar bodega
           </Button>
@@ -715,7 +715,7 @@ function BodegasPanel({
                   <Label htmlFor="bodega-code">Código</Label>
                   <Input
                     id="bodega-code"
-                    className="h-9 font-semibold tabular-nums"
+                    className="h-10 sm:h-9 font-semibold tabular-nums"
                     value={editando ? editando.code : (next.data?.next ?? '—')}
                     disabled
                     title="Consecutivo automático: se asigna al guardar."
@@ -725,7 +725,7 @@ function BodegasPanel({
                   <Label htmlFor="bodega-nombre">Bodega</Label>
                   <Input
                     id="bodega-nombre"
-                    className="h-9 uppercase"
+                    className="h-10 sm:h-9 uppercase"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     maxLength={120}
@@ -740,7 +740,7 @@ function BodegasPanel({
                     <Label htmlFor="bodega-estado">Estado</Label>
                     <Select
                       id="bodega-estado"
-                      className="h-9 w-40"
+                      className="h-10 sm:h-9 w-40"
                       value={active ? 'activo' : 'inactivo'}
                       onChange={(e) => setActive(e.target.value === 'activo')}
                     >
@@ -749,11 +749,11 @@ function BodegasPanel({
                     </Select>
                   </div>
                 )}
-                <Button type="button" variant="outline" className="h-9" onClick={cerrar}>
+                <Button type="button" variant="outline" className="h-10 sm:h-9" onClick={cerrar}>
                   <X className="size-4" />
                   Cancelar
                 </Button>
-                <Button type="submit" className="h-9 px-6" disabled={nombre.trim().length < 2 || guardando}>
+                <Button type="submit" className="h-10 sm:h-9 px-6" disabled={nombre.trim().length < 2 || guardando}>
                   <Save className="size-4" />
                   {guardando ? 'Guardando…' : 'Guardar'}
                 </Button>
@@ -767,7 +767,7 @@ function BodegasPanel({
           </Dialog>
         )}
 
-        <div className="overflow-auto rounded-md border border-border">
+        <div className="scrollbar-app overflow-auto rounded-md border border-border">
           <Table>
             <THead>
               <TR>
@@ -884,7 +884,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              className="h-9"
+              className="h-10 sm:h-9"
               onClick={() => tiendas.refetch()}
               disabled={tiendas.isFetching}
               title="Refrescar"
@@ -892,7 +892,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
               <RefreshCw className={tiendas.isFetching ? 'size-4 animate-spin' : 'size-4'} />
               Refrescar
             </Button>
-            <Button className="h-9" onClick={() => abrir('nueva')}>
+            <Button className="h-10 sm:h-9" onClick={() => abrir('nueva')}>
               <Plus className="size-4" />
               Agregar tienda
             </Button>
@@ -911,13 +911,13 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="tienda-cliente">Cliente</Label>
-                <Input id="tienda-cliente" className="h-9" value={cliente.concepto} disabled />
+                <Input id="tienda-cliente" className="h-10 sm:h-9" value={cliente.concepto} disabled />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="tienda-nombre">Tienda</Label>
                 <Input
                   id="tienda-nombre"
-                  className="h-9 uppercase"
+                  className="h-10 sm:h-9 uppercase"
                   value={valores.nombre}
                   onChange={set('nombre')}
                   maxLength={120}
@@ -928,7 +928,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                 <Label htmlFor="tienda-codigo">Código</Label>
                 <Input
                   id="tienda-codigo"
-                  className="h-9 font-semibold tabular-nums"
+                  className="h-10 sm:h-9 font-semibold tabular-nums"
                   value={
                     editando
                       ? `${prefijo}-${editando.codigo}`
@@ -944,7 +944,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                 <Label htmlFor="tienda-direccion">Dirección</Label>
                 <Input
                   id="tienda-direccion"
-                  className="h-9 uppercase"
+                  className="h-10 sm:h-9 uppercase"
                   value={valores.direccion}
                   onChange={set('direccion')}
                   maxLength={160}
@@ -955,7 +955,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                 <Label htmlFor="tienda-ciudad">Ciudad</Label>
                 <Input
                   id="tienda-ciudad"
-                  className="h-9 uppercase"
+                  className="h-10 sm:h-9 uppercase"
                   value={valores.ciudad}
                   onChange={set('ciudad')}
                   maxLength={80}
@@ -969,7 +969,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                   <Label htmlFor="tienda-estado">Estado</Label>
                   <Select
                     id="tienda-estado"
-                    className="h-9 w-40"
+                    className="h-10 sm:h-9 w-40"
                     value={active ? 'activo' : 'inactivo'}
                     onChange={(e) => setActive(e.target.value === 'activo')}
                   >
@@ -978,13 +978,13 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                   </Select>
                 </div>
               )}
-              <Button type="button" variant="outline" className="h-9" onClick={cerrar}>
+              <Button type="button" variant="outline" className="h-10 sm:h-9" onClick={cerrar}>
                 <X className="size-4" />
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                className="h-9 px-6"
+                className="h-10 sm:h-9 px-6"
                 disabled={valores.nombre.trim().length < 2 || guardando}
               >
                 <Save className="size-4" />
@@ -1000,7 +1000,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
           </Dialog>
         )}
 
-        <div className="overflow-auto rounded-md border border-border">
+        <div className="scrollbar-app overflow-auto rounded-md border border-border">
           <Table>
             <THead>
               <TR>
@@ -1140,11 +1140,11 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
           Clientes de este cliente a donde se despacha. Al cerrar una orden de despacho se elige el destino y sus datos salen en la guía de transporte.
         </p>
         <div className="flex gap-2">
-          <Button variant="outline" className="h-9" onClick={() => puntos.refetch()} disabled={puntos.isFetching}>
+          <Button variant="outline" className="h-10 sm:h-9" onClick={() => puntos.refetch()} disabled={puntos.isFetching}>
             <RefreshCw className={puntos.isFetching ? 'size-4 animate-spin' : 'size-4'} />
             Refrescar
           </Button>
-          <Button className="h-9" onClick={() => abrir('nuevo')}>
+          <Button className="h-10 sm:h-9" onClick={() => abrir('nuevo')}>
             <Plus className="size-4" />
             Agregar punto de envío
           </Button>
@@ -1166,7 +1166,7 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
                   <Label htmlFor={`punto-${c.k}`}>{c.label}</Label>
                   <Input
                     id={`punto-${c.k}`}
-                    className="h-9 uppercase"
+                    className="h-10 sm:h-9 uppercase"
                     value={valores[c.k]}
                     onChange={(e) => setValores((prev) => ({ ...prev, [c.k]: e.target.value }))}
                     maxLength={c.max}
@@ -1182,7 +1182,7 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
                   <Label htmlFor="punto-estado">Estado</Label>
                   <Select
                     id="punto-estado"
-                    className="h-9 w-40"
+                    className="h-10 sm:h-9 w-40"
                     value={active ? 'activo' : 'inactivo'}
                     onChange={(e) => setActive(e.target.value === 'activo')}
                   >
@@ -1191,13 +1191,13 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
                   </Select>
                 </div>
               )}
-              <Button type="button" variant="outline" className="h-9" onClick={cerrar}>
+              <Button type="button" variant="outline" className="h-10 sm:h-9" onClick={cerrar}>
                 <X className="size-4" />
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                className="h-9 px-6"
+                className="h-10 sm:h-9 px-6"
                 disabled={valores.razonSocial.trim().length < 2 || guardando}
               >
                 <Save className="size-4" />
@@ -1213,7 +1213,7 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
         </Dialog>
       )}
 
-      <div className="overflow-auto rounded-md border border-border">
+      <div className="scrollbar-app overflow-auto rounded-md border border-border">
         <Table>
           <THead>
             <TR>
@@ -1354,7 +1354,7 @@ function ClienteFormDialog({
             <Label htmlFor="cli-codigo">Código</Label>
             <Input
               id="cli-codigo"
-              className="h-9 font-semibold tabular-nums"
+              className="h-10 sm:h-9 font-semibold tabular-nums"
               value={cliente ? cliente.code : (next.data?.next ?? '—')}
               disabled
               title={cliente ? 'El código no se puede modificar.' : 'Consecutivo automático: se asigna al guardar.'}
@@ -1372,7 +1372,7 @@ function ClienteFormDialog({
             <Label htmlFor="cli-estado">Estado</Label>
             <Select
               id="cli-estado"
-              className="h-9"
+              className="h-10 sm:h-9"
               value={active ? 'activo' : 'inactivo'}
               onChange={(e) => setActive(e.target.value === 'activo')}
               disabled={!cliente}
@@ -1397,7 +1397,7 @@ function ClienteFormDialog({
           <Button
             type="submit"
             size="lg"
-            className="h-9 px-8"
+            className="h-10 sm:h-9 px-8"
             disabled={valores.concepto.trim().length < 2 || guardando}
           >
             <Save className="size-5" />

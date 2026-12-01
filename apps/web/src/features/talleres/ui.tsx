@@ -51,10 +51,10 @@ export function Encabezado({
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <img src={logoSantaCruz} alt="Santacruz" className="h-14 w-auto" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{titulo}</h1>
+      <div className="flex min-w-0 items-center gap-3">
+        <img src={logoSantaCruz} alt="Santacruz" className="h-10 w-auto shrink-0 sm:h-14" />
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{titulo}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{descripcion}</p>
         </div>
       </div>
@@ -102,17 +102,17 @@ export function Filtros({
   };
 
   return (
-    <Card className="flex shrink-0 flex-col gap-3 p-4">
+    <Card className="flex shrink-0 flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-end gap-3">
         {periodoAlterno ?? (
           <>
-            <div className="space-y-1">
+            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
               <Label htmlFor="tl-desde">Desde</Label>
-              <Input id="tl-desde" type="date" className="h-9 w-40" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
+              <Input id="tl-desde" type="date" className="h-9 w-full sm:w-40" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
               <Label htmlFor="tl-hasta">Hasta</Label>
-              <Input id="tl-hasta" type="date" className="h-9 w-40" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
+              <Input id="tl-hasta" type="date" className="h-9 w-full sm:w-40" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
             </div>
             <div className="flex flex-wrap gap-1">
               {presets.map(([label, fn]) => (
@@ -123,7 +123,7 @@ export function Filtros({
             </div>
           </>
         )}
-        <div className="min-w-64 flex-1 space-y-1">
+        <div className="min-w-full flex-1 space-y-1 sm:min-w-64">
           <Label htmlFor="tl-cliente">Cliente</Label>
           <Combobox
             id="tl-cliente"
@@ -229,7 +229,7 @@ export function Kpi({
         <Icon className="size-3.5" />
         {label}
       </div>
-      <p className={cn('mt-1 text-2xl font-semibold tabular-nums', tone)}>{value}</p>
+      <p className={cn('mt-1 break-words text-lg font-semibold tabular-nums sm:text-2xl', tone)}>{value}</p>
       {detalle && <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{detalle}</p>}
     </Card>
   );

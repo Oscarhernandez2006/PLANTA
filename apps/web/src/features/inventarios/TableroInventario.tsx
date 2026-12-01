@@ -88,7 +88,7 @@ export function TableroInventario({
         </Kpi>
         <Kpi icon={ClipboardList} titulo="Subproductos" valor={`${kg(subproductos.kg)} kg`} sub={`${subproductos.unds} unidades`} />
         <Kpi icon={Truck} titulo="Órdenes abiertas" valor={`${ordenesAbiertas.od + ordenesAbiertas.dc}`} sub="comprometen inventario">
-          <div className="flex gap-1.5 text-xs">
+          <div className="flex flex-wrap gap-1.5 text-xs">
             <Chip className="bg-amber-100 text-amber-800">{ordenesAbiertas.od} OD a proceso</Chip>
             <Chip className="bg-sky-100 text-sky-800">{ordenesAbiertas.dc} DC despacho</Chip>
           </div>
@@ -107,13 +107,13 @@ export function TableroInventario({
         </Kpi>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_27rem]">
-        <div className="flex min-h-0 flex-col gap-3">
+      <div className="grid flex-1 gap-3 xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_27rem]">
+        <div className="flex flex-col gap-3 xl:min-h-0">
           {/* Mapa de cavas */}
           <section className="shrink-0 rounded-xl border border-border bg-card p-4 shadow-sm">
-            <div className="mb-3 flex items-center gap-3">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Mapa de cavas</h2>
-              <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <Leyenda className="bg-emerald-500">Disponible</Leyenda>
                 <Leyenda className="bg-amber-500">A proceso</Leyenda>
                 <Leyenda className="bg-sky-500">En despacho</Leyenda>
@@ -121,7 +121,7 @@ export function TableroInventario({
                   type="button"
                   onClick={() => void refetch()}
                   title="Actualizar"
-                  className="flex size-8 items-center justify-center rounded-md hover:bg-muted"
+                  className="flex size-10 items-center justify-center rounded-md hover:bg-muted sm:size-8"
                 >
                   <RefreshCw className={cn('size-4', isFetching && 'animate-spin')} />
                 </button>
@@ -132,7 +132,7 @@ export function TableroInventario({
                 <TarjetaCava key={c.cava} c={c} nombre={c.cava} maxKg={maxKgCava} umbral={umbrales.diasCanal} onClick={() => onAbrirCava('canal', c.cava)} />
               ))}
             </div>
-            <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {cavasSub.map((c) => (
                 <TarjetaCava key={c.cava} c={c} nombre={nombreSub(c.cava)} maxKg={maxKgCava} umbral={umbrales.diasCanal} subproducto onClick={() => onAbrirCava('subproducto', c.cava)} />
               ))}
@@ -140,10 +140,10 @@ export function TableroInventario({
           </section>
 
           {/* Existencias por cliente */}
-          <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card p-4 shadow-sm">
-            <div className="mb-3 flex items-center gap-3">
+          <section className="flex min-h-[16rem] flex-1 flex-col rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Existencias por cliente (kg)</h2>
-              <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <Leyenda className="bg-primary">Canal</Leyenda>
                 <Leyenda className="bg-teal-400">Producto</Leyenda>
                 <Leyenda className="bg-orange-400">Subproducto</Leyenda>
@@ -152,12 +152,12 @@ export function TableroInventario({
             {!data.clientes.length ? (
               <Vacio texto="No hay existencias en planta." />
             ) : (
-              <ul className="scrollbar-app min-h-0 flex-1 space-y-2 overflow-auto pr-1">
+              <ul className="scrollbar-app max-h-[25rem] min-h-0 flex-1 space-y-2 overflow-auto pr-1 xl:max-h-none">
                 {data.clientes.map((c) => {
                   const total = totalCliente(c);
                   const pct = (n: number) => `${(n / maxCliente) * 100}%`;
                   return (
-                    <li key={c.cliente} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_6rem] items-center gap-3">
+                    <li key={c.cliente} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_6rem] sm:gap-3">
                       <span className="truncate text-sm font-semibold uppercase" title={c.cliente}>
                         {c.cliente}
                       </span>
@@ -179,7 +179,7 @@ export function TableroInventario({
         </div>
 
         {/* Alertas */}
-        <section className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
+        <section className="flex min-h-[20rem] flex-col rounded-xl xl:min-h-0 border border-border bg-card shadow-sm">
           <div className="flex items-center gap-1 border-b border-border p-2">
             {(
               [
@@ -206,7 +206,7 @@ export function TableroInventario({
               {canales.sinCava} {canales.sinCava === 1 ? 'pieza de canal está' : 'piezas de canal están'} en inventario sin cava asignada.
             </p>
           )}
-          <div className="scrollbar-app min-h-0 flex-1 overflow-auto p-3">
+          <div className="scrollbar-app max-h-[25rem] min-h-0 flex-1 overflow-auto p-3 xl:max-h-none">
             {alerta === 'canales' ? (
               !alertas.canalesAntiguas.length ? (
                 <Vacio texto={`Ninguna canal disponible lleva ${umbrales.diasCanal} días o más en cava.`} />
@@ -309,8 +309,8 @@ function Kpi({
         <Icon className={cn('size-4', alerta ? 'text-red-600' : 'text-primary')} />
         {titulo}
       </div>
-      <div className="flex items-baseline gap-2">
-        <span className={cn('text-2xl font-bold tabular-nums', alerta && 'text-red-600')}>{valor}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className={cn('text-xl font-bold sm:text-2xl tabular-nums', alerta && 'text-red-600')}>{valor}</span>
         <span className="text-sm text-muted-foreground">{sub}</span>
       </div>
       {children}

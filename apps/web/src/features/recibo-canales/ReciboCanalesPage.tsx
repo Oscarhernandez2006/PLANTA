@@ -282,9 +282,9 @@ export function ReciboCanalesPage() {
       </div>
 
       {vista === 'recibo' ? (
-        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Izquierda: datos del lote, cava y recibidas */}
-          <div className="flex min-h-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 lg:min-h-0">
             <div className="shrink-0 space-y-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
@@ -309,7 +309,7 @@ export function ReciboCanalesPage() {
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cava</span>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {CAVAS.map((c) => {
                     const info = porCava.get(c);
                     const sel = cava === c;
@@ -324,7 +324,7 @@ export function ReciboCanalesPage() {
                           sel ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border bg-card hover:border-primary/40',
                         )}
                       >
-                        <span className="text-lg font-bold">CAVA {c}</span>
+                        <span className="text-base font-bold sm:text-lg">CAVA {c}</span>
                         <span className={cn('text-xs tabular-nums', sel ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
                           {info ? `${info.n} · ${kg(info.kg)} kg` : 'vacía'}
                         </span>
@@ -335,7 +335,7 @@ export function ReciboCanalesPage() {
               </div>
             </div>
 
-            <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+            <div className="flex h-[25rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-40 lg:flex-1">
               <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3">
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   Recibidas <span className="tabular-nums text-foreground">({items.length})</span>
@@ -365,7 +365,7 @@ export function ReciboCanalesPage() {
                 ) : !items.length ? (
                   <p className="p-6 text-center text-sm text-muted-foreground">Aún no hay canales recibidas.</p>
                 ) : (
-                  <table className="w-full text-sm">
+                  <table className="w-full whitespace-nowrap text-sm">
                     <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       <tr className="[&>th]:h-10 [&>th]:px-4">
                         <th>Pieza</th>
@@ -407,7 +407,7 @@ export function ReciboCanalesPage() {
           </div>
 
           {/* Derecha: báscula */}
-          <div className="flex min-h-0 flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-5 shadow-sm">
+          <div className="scrollbar-app flex flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5 lg:min-h-0">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pieza siguiente</div>
@@ -428,7 +428,7 @@ export function ReciboCanalesPage() {
                   }}
                   inputMode="decimal"
                   aria-label="Peso en kg"
-                  className="w-full min-w-0 bg-transparent text-right text-5xl font-bold tabular-nums outline-none"
+                  className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none sm:text-5xl"
                 />
                 <span className="text-xl font-semibold text-muted-foreground">kg</span>
                 {tecladoPeso && <NumericKeypad value={peso} onChange={setPeso} onClose={() => setTecladoPeso(false)} />}
@@ -477,7 +477,7 @@ export function ReciboCanalesPage() {
           </div>
         </div>
       ) : (
-        <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
+        <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card">
           <TotalesRecibo orden={orden} items={items} />
         </div>
       )}
@@ -602,7 +602,7 @@ function OrdenesRecibo({
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-60">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar RC, cliente o sede" className="h-11 pl-10 text-base" />
         </div>
@@ -646,7 +646,7 @@ function OrdenesRecibo({
             {q || filtro ? 'Ninguna orden coincide con la búsqueda o el filtro.' : 'No hay órdenes de recibo abiertas. Créalas en Registrar → Recibo de canales.'}
           </div>
         ) : vista === 'lista' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
@@ -700,7 +700,7 @@ function OrdenesRecibo({
                       <div className="text-sm text-muted-foreground">{o.cliente.nit ? `NIT ${o.cliente.nit} · ` : ''}Proceso {formatFechaDia(o.processDate.slice(0, 10))}</div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 px-4 py-3">
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 px-3 py-3 sm:gap-4 sm:px-4">
                     <Dato label="Canales">{o.piezas ?? 0}</Dato>
                     <Dato label="Kg">{kg(o.kg ?? 0)}</Dato>
                   </div>

@@ -143,8 +143,8 @@ function Kpi({
         <Icon className={cn('size-4', alerta ? 'text-red-600' : 'text-primary')} />
         {titulo}
       </div>
-      <div className="flex items-baseline gap-2">
-        <span className={cn('text-2xl font-bold tabular-nums', alerta && 'text-red-600')}>{valor}</span>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className={cn('text-xl font-bold sm:text-2xl tabular-nums', alerta && 'text-red-600')}>{valor}</span>
         {sub && <span className="truncate text-sm text-muted-foreground">{sub}</span>}
       </div>
       {children}
@@ -256,7 +256,7 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
     );
 
   return (
-    <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[21rem_minmax(0,1fr)]">
+    <div className="grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[21rem_minmax(0,1fr)]">
       {/* Clientes */}
       <section className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
         <div className="space-y-2 border-b border-border p-3">
@@ -283,7 +283,7 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
         {!visibles.length ? (
           <Vacio text={clientes.length ? 'No hay clientes que coincidan.' : 'Ningún cliente tiene inventario en planta.'} />
         ) : (
-          <ul className="scrollbar-app min-h-0 flex-1 space-y-1.5 overflow-auto p-2">
+          <ul className="scrollbar-app max-h-80 min-h-0 flex-1 space-y-1.5 overflow-auto p-2 lg:max-h-none">
             {visibles.map((c) => {
               const e = extra.get(c.nombre);
               const subKg = e?.subKg ?? 0;
@@ -549,9 +549,9 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
       </div>
 
       {/* Detalle */}
-      <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex h-[34rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+          <div className="scrollbar-app flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -561,7 +561,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
                   setTab(t.key);
                 }}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-md px-4 text-sm font-semibold transition-colors',
+                  'flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors sm:h-9 sm:px-4',
                   activa === t.key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -577,7 +577,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
             ))}
           </div>
           {activa === 'productos' && (
-            <div className="ml-auto flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+            <div className="ml-auto flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
               Agrupar por
               <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
                 {(['producto', 'orden'] as const).map((a) => (
@@ -752,8 +752,8 @@ function ProductosPorProducto({ filas, verTodo, buscar, codigoInicial }: {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-3 px-3 py-2">
-        <div className="relative w-72">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="h-9 pl-8" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar código, producto o barcode" />
         </div>
@@ -763,7 +763,7 @@ function ProductosPorProducto({ filas, verTodo, buscar, codigoInicial }: {
         </p>
       </div>
       <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[40rem] text-sm">
           <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <tr className="[&>th]:h-10 [&>th]:px-3">
               <th className="w-8" />
@@ -1061,8 +1061,8 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-4 px-3 py-2">
-        <div className="relative w-56">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
+        <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="h-9 pl-8 pr-8 uppercase"

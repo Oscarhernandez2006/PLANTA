@@ -148,7 +148,7 @@ function RegistrarOrdenBeneficioForm({
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               OI N.º
             </Label>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
               {nextRef.data ? formatOB(nextRef.data.next) : '—'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -159,14 +159,14 @@ function RegistrarOrdenBeneficioForm({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ob-proceso">Proceso</Label>
-              <Input id="ob-proceso" value="SACRIFICIO" disabled className="h-9" />
+              <Input id="ob-proceso" value="SACRIFICIO" disabled className="h-10 sm:h-9" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ob-fecha-sacrificio">Fecha del sacrificio</Label>
               <Input
                 id="ob-fecha-sacrificio"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={date}
                 disabled
               />
@@ -178,7 +178,7 @@ function RegistrarOrdenBeneficioForm({
               <Label htmlFor="ob-guia">Guía de movilización</Label>
               <Combobox
                 id="ob-guia"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={guia}
                 onChange={setGuia}
                 placeholder={loadingGuias ? 'Cargando…' : 'Busca por guía o cliente…'}
@@ -196,7 +196,7 @@ function RegistrarOrdenBeneficioForm({
                 value={seleccionada?.cliente ?? ''}
                 disabled
                 placeholder="Se completa al elegir la guía"
-                className="h-9"
+                className="h-10 sm:h-9"
               />
             </div>
           </div>
@@ -211,7 +211,7 @@ function RegistrarOrdenBeneficioForm({
             <Label htmlFor="ob-estado">Estado</Label>
             <Select
               id="ob-estado"
-              className="h-9 sm:max-w-xs"
+              className="h-10 sm:h-9 sm:max-w-xs"
               value={status}
               onChange={(e) => setStatus(e.target.value as OrdenBeneficioStatus)}
             >
@@ -242,7 +242,7 @@ function RegistrarOrdenBeneficioForm({
             <Button
               type="submit"
               size="lg"
-              className="h-9 px-8"
+              className="h-10 w-full px-8 sm:h-9 sm:w-auto"
               disabled={!seleccionada || guardando}
             >
               <Save className="size-5" />

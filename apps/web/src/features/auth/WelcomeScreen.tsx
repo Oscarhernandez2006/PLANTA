@@ -14,7 +14,7 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
   const firstName = user?.fullName?.split(' ')[0] ?? '';
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-6 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 overflow-y-auto bg-background px-4 py-6 text-center sm:px-6">
       <div className="flex size-24 animate-pop-in items-center justify-center rounded-full bg-emerald-50">
         <svg
           viewBox="0 0 52 52"
@@ -33,7 +33,7 @@ export function WelcomeScreen({ onDone }: { onDone: () => void }) {
         </svg>
       </div>
       <div className="animate-fade-up space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="break-words text-xl font-semibold tracking-tight sm:text-2xl">
           ¡Bienvenido{firstName ? `, ${firstName}` : ''}!
         </h1>
         <p className="text-sm text-muted-foreground">

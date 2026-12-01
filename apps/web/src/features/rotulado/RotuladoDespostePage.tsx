@@ -265,7 +265,7 @@ export function OrdenesProduccionLista({
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-60">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busqueda}
@@ -315,8 +315,8 @@ export function OrdenesProduccionLista({
             />
           </div>
         ) : vista === 'lista' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <table className="w-full text-sm">
+          <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+            <table className="w-full min-w-[36rem] text-sm">
               <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
                   <th className="w-28">Orden</th>
@@ -357,11 +357,11 @@ export function OrdenesProduccionLista({
                 <button
                   onClick={() => onSelect(o)}
                   className={cn(
-                    'group flex w-full items-center gap-4 rounded-xl border bg-card p-5 text-left shadow-sm transition-all hover:border-primary/50 hover:shadow-md',
+                    'group flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left shadow-sm transition-all hover:border-primary/50 hover:shadow-md sm:gap-4 sm:p-5',
                     o.id === seleccionadaId ? 'border-primary ring-2 ring-primary/20' : 'border-border',
                   )}
                 >
-                  <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-2xl font-bold tabular-nums text-primary">
+                  <span className="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-xl font-bold tabular-nums text-primary sm:px-3 sm:py-1.5 sm:text-2xl">
                     {formatOP(o.opNumber)}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -370,7 +370,7 @@ export function OrdenesProduccionLista({
                       {formatOD(o.dispatchOrder.odNumber)} · Proceso {fecha(o)}
                     </div>
                   </div>
-                  <span className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground group-hover:bg-primary/90">
+                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-2.5 text-base font-semibold text-primary-foreground group-hover:bg-primary/90 sm:px-4">
                     Abrir
                     <ChevronRight className="size-5" />
                   </span>
@@ -474,15 +474,15 @@ export function RotuladoDespostePage() {
       </div>
 
       {tab === 'reimpresion' ? (
-        <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card">
+        <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden">
           <ReimpresionDesposte />
         </div>
       ) : !orden ? (
         <Mensaje text="Selecciona una orden." />
       ) : tab === 'rotular' ? (
         <ConPreparacion orden={orden}>
-          <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="h-[22rem] min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm lg:h-auto">
               <ProductosLista
                 ordenId={orden.id}
                 clienteId={orden.cliente.id}
@@ -490,7 +490,7 @@ export function RotuladoDespostePage() {
                 onSelect={setProducto}
               />
             </div>
-            <div className="min-h-0">
+            <div className="scrollbar-app min-h-0 lg:overflow-y-auto">
               {producto ? (
                 <EmbalajeDesposte
                   key={`${orden.id}:${producto.id}`}

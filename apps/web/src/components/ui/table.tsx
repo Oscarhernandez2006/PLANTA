@@ -5,7 +5,7 @@ export function Table({
   ...props
 }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="relative w-full overflow-auto">
+    <div className="scrollbar-app relative w-full overflow-auto">
       <table
         className={cn('w-full caption-bottom text-sm', className)}
         {...props}

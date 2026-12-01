@@ -214,7 +214,7 @@ export function SacrificioPage() {
       ) : (
         <>
       {/* Encabezado de la orden abierta */}
-      <div className="flex shrink-0 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-sm sm:gap-3">
         <Button variant="outline" className="h-12 px-4 text-base" onClick={() => setTab('ordenes')}>
           <ArrowLeft className="size-5" />
           Órdenes
@@ -228,7 +228,7 @@ export function SacrificioPage() {
       {/* Contenido */}
       <div
         ref={scrollRef}
-        className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card"
+        className="scrollbar-app min-h-[20rem] flex-1 overflow-auto rounded-xl border border-border bg-card"
       >
           <AnimalesTab
             detail={d}
@@ -537,7 +537,7 @@ function OrdenesVista({
           <CalendarDays className="size-5 text-muted-foreground" />
           <FechaFiltro value={fechaFiltro} onChange={onFecha} />
         </div>
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-60">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busqueda}
@@ -546,7 +546,7 @@ function OrdenesVista({
             className="h-11 pl-10 text-base"
           />
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+        <div className="scrollbar-app flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
           {[{ key: null, texto: 'Todas' }, ...ESTADOS].map((e) => {
             const activo = filtroEstado === e.key;
             const n = e.key ? conteo(e.key) : buscadas.length;
@@ -556,7 +556,7 @@ function OrdenesVista({
                 type="button"
                 onClick={() => setFiltroEstado(e.key)}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
+                  'flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors',
                   activo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -702,7 +702,7 @@ function ListaOrdenes({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
       <Table>
         <THead>
           <TR>
@@ -997,7 +997,7 @@ function FooterSacrificio({
   return (
     <div className="flex flex-wrap items-stretch gap-2">
       <FieldBox label="O.S No.:">
-        <div className="flex h-10 min-w-40 items-center text-2xl font-bold tabular-nums">
+        <div className="flex h-10 min-w-28 items-center text-xl font-bold tabular-nums sm:min-w-40 sm:text-2xl">
           {osNo}
         </div>
       </FieldBox>

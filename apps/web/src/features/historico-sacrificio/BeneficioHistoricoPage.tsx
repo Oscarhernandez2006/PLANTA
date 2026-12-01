@@ -241,7 +241,7 @@ export function BeneficioHistoricoPage() {
             </Button>
           ))}
         </div>
-        <div className="relative min-w-64 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="h-9 pl-9"
@@ -255,7 +255,7 @@ export function BeneficioHistoricoPage() {
         </p>
       </Card>
 
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <Card className="flex min-h-[25rem] flex-1 flex-col overflow-hidden">
         <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
@@ -536,7 +536,7 @@ function BeneficioForm({
           {texto('granja', 'Granja', o?.granja)}
           {texto('municipio', 'Municipio', o?.municipio)}
         </div>
-        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
           {numero('novillo', 'Novillo', entero)}
           {numero('novilla', 'Novilla', entero)}
           {numero('vaca', 'Vaca', entero)}
@@ -544,7 +544,7 @@ function BeneficioForm({
           {numero('bufalo', 'Búfalo', entero)}
           {calc('Total reses', String(reses))}
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {numero('pieles', 'Pieles', entero)}
           {numero('pesoPieKg', 'Peso pie', dec)}
           {numero('pesoCalienteKg', 'Peso caliente', dec)}

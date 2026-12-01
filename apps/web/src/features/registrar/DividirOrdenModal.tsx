@@ -227,7 +227,7 @@ export function DividirOrdenModal({
   }
 
   const tarjetaAnimal =
-    'flex select-none flex-col items-start rounded-lg border-2 px-2.5 py-1.5 text-left leading-tight transition-colors touch-none cursor-grab active:cursor-grabbing disabled:opacity-50';
+    'flex min-h-10 select-none flex-col items-start rounded-lg border-2 px-2.5 py-1.5 text-left leading-tight transition-colors touch-none cursor-grab active:cursor-grabbing disabled:opacity-50';
   const zonaResaltada = (d: Destino) =>
     arrastre?.movido && sobre === d && arrastre.origen !== d;
 
@@ -348,7 +348,7 @@ export function DividirOrdenModal({
             <section
               data-destino="libres"
               className={cn(
-                'flex max-h-[55vh] flex-col rounded-lg border-2 bg-muted/30 transition-colors',
+                'flex max-h-[40vh] flex-col rounded-lg border-2 bg-muted/30 transition-colors lg:max-h-[55vh]',
                 zonaResaltada('libres') ? 'border-primary bg-primary/10 ring-2 ring-primary/30' : 'border-border',
               )}
             >
@@ -400,7 +400,7 @@ export function DividirOrdenModal({
                   </div>
                 )}
               </header>
-              <div className="flex min-h-[120px] flex-wrap content-start gap-1.5 overflow-y-auto p-2">
+              <div className="scrollbar-app flex min-h-[120px] flex-wrap content-start gap-1.5 overflow-y-auto p-2">
                 {libresFiltrados.length === 0 ? (
                   <p className="w-full py-6 text-center text-sm text-muted-foreground">
                     {libres.length === 0
@@ -436,7 +436,7 @@ export function DividirOrdenModal({
             </section>
 
             {/* Órdenes (cada una es zona de soltado) */}
-            <section className="flex max-h-[55vh] flex-col gap-2 overflow-y-auto pr-1">
+            <section className="scrollbar-app flex max-h-[45vh] flex-col gap-2 overflow-y-auto pr-1 lg:max-h-[55vh]">
               {grupos.map((g, i) => {
                 const r = resumen(g);
                 return (

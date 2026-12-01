@@ -102,7 +102,7 @@ function RegistrarOrdenDespachoForm() {
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               OD N.º
             </Label>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
               {next.data ? formatOD(next.data.next) : '—'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ function RegistrarOrdenDespachoForm() {
               <Input
                 id="od-fec-registro"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={hoy}
                 disabled
               />
@@ -126,7 +126,7 @@ function RegistrarOrdenDespachoForm() {
               <Input
                 id="od-fec-proceso"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={processDate}
                 min={hoy}
                 onChange={(e) => setProcessDate(e.target.value)}
@@ -138,7 +138,7 @@ function RegistrarOrdenDespachoForm() {
             <Label htmlFor="od-cliente">Cliente</Label>
             <Combobox
               id="od-cliente"
-              className="h-9"
+              className="h-10 sm:h-9"
               options={clienteOptions}
               value={clienteId}
               onChange={setClienteId}
@@ -152,7 +152,7 @@ function RegistrarOrdenDespachoForm() {
             <Label htmlFor="od-estado">Estado</Label>
             <Select
               id="od-estado"
-              className="h-9 sm:max-w-xs"
+              className="h-10 sm:h-9 sm:max-w-xs"
               value={status}
               onChange={(e) => setStatus(e.target.value as OrdenDespachoStatus)}
             >
@@ -177,7 +177,7 @@ function RegistrarOrdenDespachoForm() {
             <Button
               type="submit"
               size="lg"
-              className="h-9 px-8"
+              className="h-10 w-full px-8 sm:h-9 sm:w-auto"
               disabled={!clienteId || !processDate || crear.isPending}
             >
               <Save className="size-5" />

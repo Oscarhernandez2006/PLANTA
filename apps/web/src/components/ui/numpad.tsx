@@ -22,11 +22,11 @@ export function Numpad({
   return (
     <div
       className={cn(
-        'rounded-3xl border border-border bg-gradient-to-b from-muted/50 to-muted/20 p-3 shadow-sm sm:p-4',
+        'w-full max-w-full rounded-3xl border border-border bg-gradient-to-b from-muted/50 to-muted/20 p-2.5 shadow-sm sm:p-4',
         className,
       )}
     >
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {keys.map((k) => (
           <NumKey key={k} onClick={() => onDigit(k)} disabled={disabled}>
             {k}
@@ -76,7 +76,7 @@ function NumKey({
       disabled={disabled}
       aria-label={ariaLabel}
       className={cn(
-        'flex h-16 select-none items-center justify-center rounded-2xl text-2xl font-semibold sm:h-[4.5rem] sm:text-3xl',
+        'flex h-14 min-w-0 select-none items-center justify-center rounded-2xl text-2xl font-semibold min-[400px]:h-16 sm:h-[4.5rem] sm:text-3xl [@media(max-height:560px)]:h-12',
         'border shadow-sm transition-all duration-100',
         'active:scale-[0.96] active:shadow-none disabled:opacity-40',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',

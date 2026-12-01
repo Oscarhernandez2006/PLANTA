@@ -126,7 +126,7 @@ export function OrdenTrasladoPage() {
             </p>
           </div>
         </div>
-        <Button size="lg" className="h-11" onClick={() => setNueva(null)}>
+        <Button size="lg" className="h-11 w-full sm:w-auto" onClick={() => setNueva(null)}>
           <Plus className="size-5" />
           Nueva orden
         </Button>
@@ -147,12 +147,12 @@ export function OrdenTrasladoPage() {
               <k.icon className={cn('size-4', k.tono)} />
               {k.titulo}
             </div>
-            <div className={cn('mt-1 text-3xl font-bold tabular-nums', k.tono)}>{k.valor ?? '—'}</div>
+            <div className={cn('mt-1 text-2xl font-bold tabular-nums sm:text-3xl', k.tono)}>{k.valor ?? '—'}</div>
           </button>
         ))}
       </div>
 
-      <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <section className="flex min-h-[25rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">
           <div className="relative min-w-60 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
@@ -166,7 +166,7 @@ export function OrdenTrasladoPage() {
               className="h-11 pl-10 text-base"
             />
           </div>
-          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1">
             {[undefined, 'activo', 'inactivo', 'facturado', 'anulada'].map((e) => (
               <button
                 key={e ?? 'todas'}
@@ -181,11 +181,11 @@ export function OrdenTrasladoPage() {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+          <label className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
             Proceso
-            <Input type="date" className="h-10 w-40" value={desde} onChange={(e) => (setDesde(e.target.value), setPage(1))} />
+            <Input type="date" className="h-10 w-36 sm:w-40" value={desde} onChange={(e) => (setDesde(e.target.value), setPage(1))} />
             <span>a</span>
-            <Input type="date" className="h-10 w-40" value={hasta} onChange={(e) => (setHasta(e.target.value), setPage(1))} />
+            <Input type="date" className="h-10 w-36 sm:w-40" value={hasta} onChange={(e) => (setHasta(e.target.value), setPage(1))} />
           </label>
           {(desde || hasta) && (
             <Button variant="ghost" className="h-10 px-2" onClick={() => (setDesde(''), setHasta(''))} title="Quitar fechas">
@@ -208,7 +208,7 @@ export function OrdenTrasladoPage() {
               Ninguna orden coincide con los filtros.
             </div>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[60rem] text-sm">
               <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-3">
                   <th className="w-28">Orden</th>
@@ -232,15 +232,15 @@ export function OrdenTrasladoPage() {
         </div>
 
         {pag && pag.totalPages > 1 && (
-          <div className="flex shrink-0 items-center justify-between border-t border-border px-3 py-2 text-sm text-muted-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-sm text-muted-foreground">
             <span>
               {pag.total} orden(es) · página {pag.page} de {pag.totalPages}
             </span>
             <div className="flex gap-2">
-              <Button variant="outline" className="h-9" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              <Button variant="outline" className="h-10 sm:h-9" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                 <ChevronLeft className="size-4" />
               </Button>
-              <Button variant="outline" className="h-9" disabled={page >= pag.totalPages} onClick={() => setPage((p) => p + 1)}>
+              <Button variant="outline" className="h-10 sm:h-9" disabled={page >= pag.totalPages} onClick={() => setPage((p) => p + 1)}>
                 <ChevronRight className="size-4" />
               </Button>
             </div>
@@ -379,24 +379,24 @@ function DetalleOrdenDialog({
         acciones={
           o && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" className="h-9" onClick={() => onDuplicar({ clienteId: o.cliente.id, processDate: manana(today()) })}>
+              <Button variant="outline" className="h-10 sm:h-9" onClick={() => onDuplicar({ clienteId: o.cliente.id, processDate: manana(today()) })}>
                 <Copy className="size-4" />
                 Duplicar
               </Button>
               {puedeEditar && !editando && (
-                <Button variant="outline" className="h-9" onClick={empezarEdicion}>
+                <Button variant="outline" className="h-10 sm:h-9" onClick={empezarEdicion}>
                   <Pencil className="size-4" />
                   Editar
                 </Button>
               )}
               {puedeReabrir && (
-                <Button variant="outline" className="h-9" onClick={() => setPin('reabrir')}>
+                <Button variant="outline" className="h-10 sm:h-9" onClick={() => setPin('reabrir')}>
                   <LockOpen className="size-4" />
                   Reabrir
                 </Button>
               )}
               {puedeAnular && (
-                <Button variant="outline" className="h-9 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setPedirMotivo(true)}>
+                <Button variant="outline" className="h-10 text-red-600 hover:bg-red-50 sm:h-9 hover:text-red-700" onClick={() => setPedirMotivo(true)}>
                   <Ban className="size-4" />
                   Anular
                 </Button>
@@ -513,8 +513,8 @@ function DetalleOrdenDialog({
             <section className="space-y-2">
               <h3 className="text-sm font-bold uppercase tracking-wide text-primary">Productos trasladados ({items.length})</h3>
               {items.length ? (
-                <div className="overflow-auto rounded-lg border border-border">
-                  <table className="w-full text-sm">
+                <div className="scrollbar-app overflow-auto rounded-lg border border-border">
+                  <table className="w-full whitespace-nowrap text-sm">
                     <thead className="bg-muted text-left text-xs font-semibold uppercase text-muted-foreground">
                       <tr className="[&>th]:h-9 [&>th]:px-3">
                         <th>Código de barras</th>
@@ -694,7 +694,7 @@ function RegistrarOrdenTrasladoForm({
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               OT N.º
             </Label>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
               {next.data ? formatOT(next.data.next) : '—'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -708,7 +708,7 @@ function RegistrarOrdenTrasladoForm({
               <Input
                 id="ot-fec-registro"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={hoy}
                 disabled
               />
@@ -718,7 +718,7 @@ function RegistrarOrdenTrasladoForm({
               <Input
                 id="ot-fec-proceso"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={processDate}
                 min={hoy}
                 onChange={(e) => setProcessDate(e.target.value)}
@@ -730,7 +730,7 @@ function RegistrarOrdenTrasladoForm({
             <Label htmlFor="ot-cliente">Cliente</Label>
             <Combobox
               id="ot-cliente"
-              className="h-9"
+              className="h-10 sm:h-9"
               options={clienteOptions}
               value={clienteId}
               onChange={setClienteId}
@@ -744,7 +744,7 @@ function RegistrarOrdenTrasladoForm({
             <Label htmlFor="ot-estado">Estado</Label>
             <Select
               id="ot-estado"
-              className="h-9 sm:max-w-xs"
+              className="h-10 sm:h-9 sm:max-w-xs"
               value={status}
               onChange={(e) => setStatus(e.target.value as OrdenDespachoStatus)}
             >
@@ -769,7 +769,7 @@ function RegistrarOrdenTrasladoForm({
             <Button
               type="submit"
               size="lg"
-              className="h-9 px-8"
+              className="h-10 w-full px-8 sm:h-9 sm:w-auto"
               disabled={!clienteId || !processDate || crear.isPending}
             >
               <Save className="size-5" />

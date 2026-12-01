@@ -93,18 +93,18 @@ export function HistorialTalleresPage() {
         cargando={q.isFetching}
         onRefrescar={() => q.refetch()}
       />
-      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-4">
-        <div className="space-y-1">
+      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-3 sm:p-4">
+        <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
           <Label htmlFor="hi-desde">Desde</Label>
-          <Input id="hi-desde" type="date" className="h-9 w-40" value={desde} onChange={(e) => setDesde(e.target.value)} />
+          <Input id="hi-desde" type="date" className="h-9 w-full sm:w-40" value={desde} onChange={(e) => setDesde(e.target.value)} />
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
           <Label htmlFor="hi-hasta">Hasta</Label>
-          <Input id="hi-hasta" type="date" className="h-9 w-40" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+          <Input id="hi-hasta" type="date" className="h-9 w-full sm:w-40" value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 sm:w-auto">
           <Label htmlFor="hi-modulo">Módulo</Label>
-          <Select id="hi-modulo" className="h-9 w-48" value={modulo} onChange={(e) => setModulo(e.target.value as typeof modulo)}>
+          <Select id="hi-modulo" className="h-9 w-full sm:w-48" value={modulo} onChange={(e) => setModulo(e.target.value as typeof modulo)}>
             <option value="">Todos</option>
             {Object.entries(MODULO).map(([k, v]) => (
               <option key={k} value={k}>
@@ -113,9 +113,9 @@ export function HistorialTalleresPage() {
             ))}
           </Select>
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 sm:w-auto">
           <Label htmlFor="hi-usuario">Usuario</Label>
-          <Select id="hi-usuario" className="h-9 w-56" value={usuario} onChange={(e) => setUsuario(e.target.value)}>
+          <Select id="hi-usuario" className="h-9 w-full sm:w-56" value={usuario} onChange={(e) => setUsuario(e.target.value)}>
             <option value="">Todos</option>
             {usuarios.map((u) => (
               <option key={u} value={u}>
@@ -124,7 +124,7 @@ export function HistorialTalleresPage() {
             ))}
           </Select>
         </div>
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-60">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input className="h-9 pl-8" placeholder="Buscar OP, OB, concepto…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
@@ -134,7 +134,8 @@ export function HistorialTalleresPage() {
       </Card>
 
       <Card className="shrink-0 overflow-hidden">
-        <table className="w-full border-collapse text-sm">
+        <div className="scrollbar-app overflow-x-auto">
+        <table className="w-full min-w-[50rem] border-collapse text-sm">
           <thead>
             <tr>
               <th className={cn(th, 'w-36')}>Fecha</th>
@@ -193,6 +194,7 @@ export function HistorialTalleresPage() {
             })}
           </tbody>
         </table>
+        </div>
         {!eventos.length && <SinDatos texto={q.isLoading ? 'Cargando…' : 'Sin movimientos en el periodo'} />}
       </Card>
     </div>

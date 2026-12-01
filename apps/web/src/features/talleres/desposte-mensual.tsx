@@ -459,7 +459,8 @@ export function ConsolidadoDesposte({ d, mes, cliente }: { d: Resumen; mes: stri
           {porCliente.length > 1 && (
             <Card className="overflow-hidden">
               <h2 className="border-b border-border px-4 py-3 text-sm font-bold uppercase tracking-wide">Por cliente</h2>
-              <table className="w-full border-collapse text-sm">
+              <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-sm">
                 <thead>
                   <tr>
                     <th className={cn(th, 'text-left')}>Cliente</th>
@@ -483,6 +484,7 @@ export function ConsolidadoDesposte({ d, mes, cliente }: { d: Resumen; mes: stri
                   ))}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </>

@@ -141,7 +141,7 @@ export function ReimpresionAcondicionamiento() {
   return (
     <div className="flex h-full flex-col gap-4 p-2 pt-4">
       <div className="flex items-stretch gap-2">
-        <FieldBox label="Código de barras de etiqueta:" className="flex-1">
+        <FieldBox label="Código de barras de etiqueta:" className="min-w-0 flex-1">
           <input
             ref={inputRef}
             autoFocus
@@ -152,7 +152,7 @@ export function ReimpresionAcondicionamiento() {
             }}
             onDoubleClick={keyboard.open}
             placeholder="Escanea o digita el código (empieza por A)"
-            className="h-14 w-full bg-transparent text-2xl font-bold tabular-nums tracking-wider outline-none"
+            className="h-14 w-full min-w-0 bg-transparent text-xl font-bold tabular-nums tracking-wider outline-none sm:text-2xl"
           />
         </FieldBox>
         <div className="flex flex-col gap-2">
@@ -183,7 +183,7 @@ export function ReimpresionAcondicionamiento() {
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 items-stretch gap-3">
+      <div className="flex flex-1 flex-col items-stretch gap-3 lg:min-h-0 lg:flex-row">
         <FieldBox label="Vista:" className="flex min-h-0 flex-1 flex-col">
           {!etiqueta ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
@@ -202,13 +202,13 @@ export function ReimpresionAcondicionamiento() {
           )}
         </FieldBox>
         {etiqueta && (
-          <FieldBox label="Trazabilidad:" className="flex min-h-0 w-[380px] shrink-0 flex-col">
+          <FieldBox label="Trazabilidad:" className="flex min-h-[20rem] w-full shrink-0 flex-col lg:min-h-0 lg:w-[380px]">
             <div className="flex min-h-0 flex-1 flex-col py-2">
               <Trazabilidad e={etiqueta} />
             </div>
           </FieldBox>
         )}
-        <div className="flex flex-col justify-end">
+        <div className="flex justify-end lg:flex-col">
           <button
             onClick={() => void reimprimir()}
             disabled={!etiqueta || imprimiendo}

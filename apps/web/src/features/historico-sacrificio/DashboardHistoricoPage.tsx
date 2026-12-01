@@ -41,7 +41,7 @@ const finDeMes = (iso: string) => {
 
 function Grafica({ titulo, children, className }: { titulo: string; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn('flex flex-col p-4', className)}>
+    <Card className={cn('flex min-w-0 flex-col p-3 sm:p-4', className)}>
       <h2 className="mb-2 text-center text-sm font-bold uppercase tracking-wide text-foreground">{titulo}</h2>
       <div className="min-h-0 flex-1">{children}</div>
     </Card>
@@ -195,7 +195,7 @@ export function DashboardHistoricoPage() {
               </Button>
             ))}
           </div>
-          <div className="min-w-72 flex-1 space-y-1">
+          <div className="w-full min-w-0 flex-1 space-y-1 sm:min-w-72">
             <Label htmlFor="db-firmador">Firmador</Label>
             <Select id="db-firmador" className="h-9" value={firmador} onChange={(e) => setFirmador(e.target.value)}>
               <option value="">Todos los firmadores</option>

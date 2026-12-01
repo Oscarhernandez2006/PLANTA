@@ -176,7 +176,7 @@ export function TarifasHistoricoPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="relative w-72">
+          <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input className="h-10 pl-9" placeholder="Buscar cliente…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
           </div>
@@ -208,7 +208,7 @@ export function TarifasHistoricoPage() {
         Un cambio de tarifa aplica a los registros que se creen o editen desde ahora; los ya guardados conservan su valor.
       </p>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
+      <div className="grid flex-1 grid-cols-1 gap-4 xl:min-h-0 xl:grid-cols-[minmax(0,5fr)_minmax(0,9fr)] [&>*]:min-h-[25rem] xl:[&>*]:min-h-0">
         <Card className="flex min-h-0 flex-col overflow-hidden">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border p-3">
             <div>

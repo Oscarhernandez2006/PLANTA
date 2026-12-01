@@ -28,12 +28,12 @@ import { desplazarFecha, pesoInforme, ResumenInforme } from './resumen-informe';
 import { DescargasDesposte } from './DescargasDesposte';
 import { InformeDespachos } from './InformeDespachos';
 import {
-  DIF_MEDIAS_MAX_KG,
-  RANGO_RENDIMIENTO,
+  columnasInternas,
   descargarInternoExcel,
   descargarInternoPdf,
   encabezadoInterno,
   resumenInterno,
+  textoAlerta,
 } from './canal-caliente-interno';
 import { formatPieza } from '../rotulado/etiqueta-desposte-zpl';
 import { formatOB, type OrdenBeneficioStatus } from '../registrar/orden-beneficio-api';
@@ -209,10 +209,10 @@ export function InformesPage() {
 /** Encabezado de los informes: logo y datos de la empresa (igual que en PDF y Excel). */
 function EncabezadoInforme() {
   return (
-    <div className="flex items-center gap-4 rounded-md border border-border px-4 py-2.5">
-      <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="h-14 w-auto shrink-0" />
-      <div className="flex-1 text-center leading-tight">
-        <p className="text-base font-bold tracking-wide">AGROPECUARIA SANTA CRUZ LTDA</p>
+    <div className="flex items-center gap-3 rounded-md border border-border px-3 py-2.5 sm:gap-4 sm:px-4">
+      <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="h-10 w-auto shrink-0 sm:h-14" />
+      <div className="min-w-0 flex-1 text-center leading-tight">
+        <p className="text-sm font-bold tracking-wide sm:text-base">AGROPECUARIA SANTA CRUZ LTDA</p>
         <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
           NIT. 830.505.537-2 · KM 3 VÍA ORIENTAL TEL. 3766701 · MALAMBO - ATLÁNTICO
         </p>
@@ -624,7 +624,7 @@ function DetalleProduccionDialog({
       <div className="space-y-5">
         <EncabezadoInforme />
         <DescargasDesposte opNumber={orden.opNumber} />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             className="h-9"
@@ -728,219 +728,225 @@ function DetalleProduccionDialog({
               </div>
             )}
 
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th colSpan={5} className={cab}>
-                    Orden de traslado de M.P a sala No. {d.odNumber}
-                  </th>
-                </tr>
-                <tr>
-                  <th className={cn(cab, 'w-20')}>No.</th>
-                  <th className={cn(cab, 'w-32')}>Código</th>
-                  <th className={cab}>Producto</th>
-                  <th className={cn(cab, 'w-40')}>Piezas</th>
-                  <th className={cn(cab, 'w-48')}>Cant.(kg)</th>
-                </tr>
-              </thead>
-              <tbody className="tabular-nums">
-                {d.detalle.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className={cn(cel, 'py-6 text-muted-foreground')}>
-                      La orden de despacho aún no tiene canales pesadas en Canal Fría.
-                    </td>
-                  </tr>
-                ) : (
-                  d.detalle.map((r, i) => (
-                    <tr key={r.codigo} className="even:bg-muted/30">
-                      <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
-                      <td className={cel}>{r.codigo}</td>
-                      <td className={cel}>{r.producto}</td>
-                      <td className={cel}>{r.piezas}</td>
-                      <td className={cn(cel, 'text-right')}>{kg(r.kg)}</td>
-                    </tr>
-                  ))
-                )}
-                <tr className="text-base font-bold">
-                  <td colSpan={3} className={cn(cel, 'text-right uppercase')}>
-                    Totales
-                  </td>
-                  <td className={cel}>{tot.piezas}</td>
-                  <td className={cn(cel, 'text-right')}>{kg(tot.kg)}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th colSpan={10} className={cab}>
-                    Orden de producción (pesaje y etiquetado) No. {d.opNumber}
-                  </th>
-                </tr>
-                <tr>
-                  <th className={cn(cab, 'w-12')}>No.</th>
-                  <th className={cn(cab, 'w-20')}>Código</th>
-                  <th className={cab}>Producto</th>
-                  <th className={cab}>Tienda</th>
-                  <th className={cn(cab, 'w-24')}>Canastillas</th>
-                  <th className={cn(cab, 'w-16')}>Unds</th>
-                  <th className={cn(cab, 'w-28')}>Cant.(kg)</th>
-                  <th className={cn(cab, 'w-24')}>Kg/canal</th>
-                  <th className={cn(cab, 'w-36')}>% part.</th>
-                  <th className={cn(cab, 'w-20')}>RND(%)</th>
-                </tr>
-              </thead>
-              <tbody className="tabular-nums">
-                {d.etiquetado.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className={cn(cel, 'py-6 text-muted-foreground')}>
-                      Aún no hay productos etiquetados en Rotulado Desposte para esta orden.
-                    </td>
-                  </tr>
-                ) : (
-                  an.grupos.map((g) => (
-                    <Fragment key={g.tipo}>
-                      {an.grupos.length > 1 && (
-                        <tr>
-                          <td colSpan={10} className={cn(cel, 'bg-primary/5 text-left text-xs font-bold uppercase tracking-wide text-primary')}>
-                            {g.tipo}
-                          </td>
-                        </tr>
-                      )}
-                      {g.filas.map((r, i) => {
-                        const clave = `${r.codigo}-${r.tiendaCodigo}`;
-                        const abierta = abiertas.has(clave);
-                        const desplegable = r.detalle.length > 0;
-                        return (
-                          <Fragment key={clave}>
-                            <tr
-                              className={cn('even:bg-muted/30', desplegable && 'cursor-pointer hover:bg-muted/50')}
-                              onClick={
-                                desplegable
-                                  ? () =>
-                                      setAbiertas((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(clave)) next.delete(clave);
-                                        else next.add(clave);
-                                        return next;
-                                      })
-                                  : undefined
-                              }
-                            >
-                              <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
-                              <td className={cel}>{r.codigo}</td>
-                              <td className={cn(cel, 'text-left')}>{r.producto}</td>
-                              <td className={cel}>
-                                {r.tiendaCodigo} - {r.tienda}
-                                {r.sobrantes > 0 && (
-                                  <span className="ml-1.5 rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
-                                    {r.sobrantes} SOBRANTE{r.sobrantes > 1 ? 'S' : ''}
-                                  </span>
-                                )}
-                              </td>
-                              <td className={cn(cel, 'font-semibold')}>
-                                <span className="inline-flex items-center justify-center gap-1">
-                                  {desplegable &&
-                                    (abierta ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />)}
-                                  {r.canastillas}
-                                </span>
-                              </td>
-                              <td className={cel}>{r.unds}</td>
-                              <td className={cn(cel, 'text-right font-semibold')}>{kg(r.kg)}</td>
-                              <td className={cn(cel, 'text-right')}>{kg(r.kgCanal)}</td>
-                              <td className={cel}>
-                                <div className="flex items-center gap-2">
-                                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, r.participacion)}%` }} />
-                                  </div>
-                                  <span className="w-12 text-right text-xs">{kg(r.participacion)}</span>
-                                </div>
-                              </td>
-                              <td className={cel}>{kg(r.rendimiento)}</td>
-                            </tr>
-                            {abierta &&
-                              r.detalle.map((c, j) => (
-                                <tr key={`${clave}-${c.canastilla ?? 's'}-${c.piezaDesde}-${j}`} className="bg-muted/10 text-xs">
-                                  <td className={cel} />
-                                  <td className={cel}>{r.codigo}</td>
-                                  <td className={cn(cel, 'text-left')}>
-                                    <span className="text-muted-foreground">
-                                      {c.canastilla != null ? `Canastilla N.º ${c.canastilla} · ` : ''}
-                                      {c.unds > 1
-                                        ? `Piezas #${formatPieza(c.piezaDesde)}–#${formatPieza(c.piezaHasta)}`
-                                        : `Pieza #${formatPieza(c.piezaDesde)}`}
-                                      {' · '}
-                                      {c.empaque}
-                                      {c.sobrantes > 0 && ` · ${c.sobrantes} SOBRANTE${c.sobrantes > 1 ? 'S' : ''}`}
-                                    </span>
-                                  </td>
-                                  <td className={cel}>{r.tiendaCodigo} - {r.tienda}</td>
-                                  <td className={cel}>{c.canastillas}</td>
-                                  <td className={cel}>{c.unds}</td>
-                                  <td className={cn(cel, 'text-right')}>{kg(c.kg)}</td>
-                                  <td className={cel} />
-                                  <td className={cel} />
-                                  <td className={cel}>{kg(c.rendimiento)}</td>
-                                </tr>
-                              ))}
-                          </Fragment>
-                        );
-                      })}
-                      {an.grupos.length > 1 && (
-                        <tr className="bg-muted/40 font-semibold">
-                          <td colSpan={4} className={cn(cel, 'text-right text-xs uppercase')}>
-                            Subtotal {g.tipo.toLowerCase()}
-                          </td>
-                          <td className={cel}>{g.canastillas}</td>
-                          <td className={cel}>{g.unds}</td>
-                          <td className={cn(cel, 'text-right')}>{kg(g.kg)}</td>
-                          <td className={cn(cel, 'text-right')}>{kg(an.canales ? g.kg / an.canales : 0)}</td>
-                          <td className={cel}>{kg(g.participacion)}</td>
-                          <td className={cel}>{kg(g.rendimiento)}</td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  ))
-                )}
-                <tr className="text-base font-bold">
-                  <td colSpan={4} className={cn(cel, 'text-right uppercase')}>
-                    Totales
-                  </td>
-                  <td className={cel}>{te.canastillas} canast.</td>
-                  <td className={cel}>{te.unds}</td>
-                  <td className={cn(cel, 'text-right')}>{kg(te.kg)}</td>
-                  <td className={cn(cel, 'text-right')}>{kg(an.canales ? te.kg / an.canales : 0)}</td>
-                  <td className={cel}>100,00</td>
-                  <td className={cel}>{kg(te.rendimiento)}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            {an.tiendas.length > 1 && (
-              <table className="w-full border-collapse text-sm">
+            <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-sm">
                 <thead>
                   <tr>
-                    <th colSpan={4} className={cab}>Resumen por tienda</th>
+                    <th colSpan={5} className={cab}>
+                      Orden de traslado de M.P a sala No. {d.odNumber}
+                    </th>
                   </tr>
                   <tr>
-                    <th className={cab}>Tienda</th>
-                    <th className={cn(cab, 'w-28')}>Canastillas</th>
-                    <th className={cn(cab, 'w-20')}>Unds</th>
-                    <th className={cn(cab, 'w-32')}>Cant.(kg)</th>
+                    <th className={cn(cab, 'w-20')}>No.</th>
+                    <th className={cn(cab, 'w-32')}>Código</th>
+                    <th className={cab}>Producto</th>
+                    <th className={cn(cab, 'w-40')}>Piezas</th>
+                    <th className={cn(cab, 'w-48')}>Cant.(kg)</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
-                  {an.tiendas.map((t) => (
-                    <tr key={t.tienda} className="even:bg-muted/30">
-                      <td className={cn(cel, 'text-left')}>{t.tienda}</td>
-                      <td className={cel}>{t.canastillas}</td>
-                      <td className={cel}>{t.unds}</td>
-                      <td className={cn(cel, 'text-right')}>{kg(t.kg)}</td>
+                  {d.detalle.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className={cn(cel, 'py-6 text-muted-foreground')}>
+                        La orden de despacho aún no tiene canales pesadas en Canal Fría.
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    d.detalle.map((r, i) => (
+                      <tr key={r.codigo} className="even:bg-muted/30">
+                        <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
+                        <td className={cel}>{r.codigo}</td>
+                        <td className={cel}>{r.producto}</td>
+                        <td className={cel}>{r.piezas}</td>
+                        <td className={cn(cel, 'text-right')}>{kg(r.kg)}</td>
+                      </tr>
+                    ))
+                  )}
+                  <tr className="text-base font-bold">
+                    <td colSpan={3} className={cn(cel, 'text-right uppercase')}>
+                      Totales
+                    </td>
+                    <td className={cel}>{tot.piezas}</td>
+                    <td className={cn(cel, 'text-right')}>{kg(tot.kg)}</td>
+                  </tr>
                 </tbody>
               </table>
+            </div>
+
+            <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[60rem] border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th colSpan={10} className={cab}>
+                      Orden de producción (pesaje y etiquetado) No. {d.opNumber}
+                    </th>
+                  </tr>
+                  <tr>
+                    <th className={cn(cab, 'w-12')}>No.</th>
+                    <th className={cn(cab, 'w-20')}>Código</th>
+                    <th className={cab}>Producto</th>
+                    <th className={cab}>Tienda</th>
+                    <th className={cn(cab, 'w-24')}>Canastillas</th>
+                    <th className={cn(cab, 'w-16')}>Unds</th>
+                    <th className={cn(cab, 'w-28')}>Cant.(kg)</th>
+                    <th className={cn(cab, 'w-24')}>Kg/canal</th>
+                    <th className={cn(cab, 'w-36')}>% part.</th>
+                    <th className={cn(cab, 'w-20')}>RND(%)</th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {d.etiquetado.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className={cn(cel, 'py-6 text-muted-foreground')}>
+                        Aún no hay productos etiquetados en Rotulado Desposte para esta orden.
+                      </td>
+                    </tr>
+                  ) : (
+                    an.grupos.map((g) => (
+                      <Fragment key={g.tipo}>
+                        {an.grupos.length > 1 && (
+                          <tr>
+                            <td colSpan={10} className={cn(cel, 'bg-primary/5 text-left text-xs font-bold uppercase tracking-wide text-primary')}>
+                              {g.tipo}
+                            </td>
+                          </tr>
+                        )}
+                        {g.filas.map((r, i) => {
+                          const clave = `${r.codigo}-${r.tiendaCodigo}`;
+                          const abierta = abiertas.has(clave);
+                          const desplegable = r.detalle.length > 0;
+                          return (
+                            <Fragment key={clave}>
+                              <tr
+                                className={cn('even:bg-muted/30', desplegable && 'cursor-pointer hover:bg-muted/50')}
+                                onClick={
+                                  desplegable
+                                    ? () =>
+                                        setAbiertas((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(clave)) next.delete(clave);
+                                          else next.add(clave);
+                                          return next;
+                                        })
+                                    : undefined
+                                }
+                              >
+                                <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
+                                <td className={cel}>{r.codigo}</td>
+                                <td className={cn(cel, 'text-left')}>{r.producto}</td>
+                                <td className={cel}>
+                                  {r.tiendaCodigo} - {r.tienda}
+                                  {r.sobrantes > 0 && (
+                                    <span className="ml-1.5 rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                                      {r.sobrantes} SOBRANTE{r.sobrantes > 1 ? 'S' : ''}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className={cn(cel, 'font-semibold')}>
+                                  <span className="inline-flex items-center justify-center gap-1">
+                                    {desplegable &&
+                                      (abierta ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />)}
+                                    {r.canastillas}
+                                  </span>
+                                </td>
+                                <td className={cel}>{r.unds}</td>
+                                <td className={cn(cel, 'text-right font-semibold')}>{kg(r.kg)}</td>
+                                <td className={cn(cel, 'text-right')}>{kg(r.kgCanal)}</td>
+                                <td className={cel}>
+                                  <div className="flex items-center gap-2">
+                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, r.participacion)}%` }} />
+                                    </div>
+                                    <span className="w-12 text-right text-xs">{kg(r.participacion)}</span>
+                                  </div>
+                                </td>
+                                <td className={cel}>{kg(r.rendimiento)}</td>
+                              </tr>
+                              {abierta &&
+                                r.detalle.map((c, j) => (
+                                  <tr key={`${clave}-${c.canastilla ?? 's'}-${c.piezaDesde}-${j}`} className="bg-muted/10 text-xs">
+                                    <td className={cel} />
+                                    <td className={cel}>{r.codigo}</td>
+                                    <td className={cn(cel, 'text-left')}>
+                                      <span className="text-muted-foreground">
+                                        {c.canastilla != null ? `Canastilla N.º ${c.canastilla} · ` : ''}
+                                        {c.unds > 1
+                                          ? `Piezas #${formatPieza(c.piezaDesde)}–#${formatPieza(c.piezaHasta)}`
+                                          : `Pieza #${formatPieza(c.piezaDesde)}`}
+                                        {' · '}
+                                        {c.empaque}
+                                        {c.sobrantes > 0 && ` · ${c.sobrantes} SOBRANTE${c.sobrantes > 1 ? 'S' : ''}`}
+                                      </span>
+                                    </td>
+                                    <td className={cel}>{r.tiendaCodigo} - {r.tienda}</td>
+                                    <td className={cel}>{c.canastillas}</td>
+                                    <td className={cel}>{c.unds}</td>
+                                    <td className={cn(cel, 'text-right')}>{kg(c.kg)}</td>
+                                    <td className={cel} />
+                                    <td className={cel} />
+                                    <td className={cel}>{kg(c.rendimiento)}</td>
+                                  </tr>
+                                ))}
+                            </Fragment>
+                          );
+                        })}
+                        {an.grupos.length > 1 && (
+                          <tr className="bg-muted/40 font-semibold">
+                            <td colSpan={4} className={cn(cel, 'text-right text-xs uppercase')}>
+                              Subtotal {g.tipo.toLowerCase()}
+                            </td>
+                            <td className={cel}>{g.canastillas}</td>
+                            <td className={cel}>{g.unds}</td>
+                            <td className={cn(cel, 'text-right')}>{kg(g.kg)}</td>
+                            <td className={cn(cel, 'text-right')}>{kg(an.canales ? g.kg / an.canales : 0)}</td>
+                            <td className={cel}>{kg(g.participacion)}</td>
+                            <td className={cel}>{kg(g.rendimiento)}</td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    ))
+                  )}
+                  <tr className="text-base font-bold">
+                    <td colSpan={4} className={cn(cel, 'text-right uppercase')}>
+                      Totales
+                    </td>
+                    <td className={cel}>{te.canastillas} canast.</td>
+                    <td className={cel}>{te.unds}</td>
+                    <td className={cn(cel, 'text-right')}>{kg(te.kg)}</td>
+                    <td className={cn(cel, 'text-right')}>{kg(an.canales ? te.kg / an.canales : 0)}</td>
+                    <td className={cel}>100,00</td>
+                    <td className={cel}>{kg(te.rendimiento)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {an.tiendas.length > 1 && (
+              <div className="scrollbar-app overflow-x-auto">
+                <table className="w-full min-w-[28rem] border-collapse text-sm">
+                  <thead>
+                    <tr>
+                      <th colSpan={4} className={cab}>Resumen por tienda</th>
+                    </tr>
+                    <tr>
+                      <th className={cab}>Tienda</th>
+                      <th className={cn(cab, 'w-28')}>Canastillas</th>
+                      <th className={cn(cab, 'w-20')}>Unds</th>
+                      <th className={cn(cab, 'w-32')}>Cant.(kg)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {an.tiendas.map((t) => (
+                      <tr key={t.tienda} className="even:bg-muted/30">
+                        <td className={cn(cel, 'text-left')}>{t.tienda}</td>
+                        <td className={cel}>{t.canastillas}</td>
+                        <td className={cel}>{t.unds}</td>
+                        <td className={cn(cel, 'text-right')}>{kg(t.kg)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </>
         )}
@@ -999,6 +1005,7 @@ function DetalleCanalCalienteDialog({
   const piezas = detalle.data?.piezas ?? [];
   const r = detalle.data ? resumenInterno(detalle.data) : null;
   const enc = detalle.data ? encabezadoInterno(detalle.data) : null;
+  const columnas = columnasInternas(r?.modo ?? 'medias');
   const celda = 'border-b border-border px-2.5 py-2';
   const k1 = (n: number) => n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const pc = (n: number | null) => (n == null ? '—' : `${k1(n)} %`);
@@ -1027,7 +1034,7 @@ function DetalleCanalCalienteDialog({
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="max-w-3xl text-sm text-muted-foreground">{enc?.lote ?? clienteConDestino(orden)}</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="h-9" onClick={() => exportar('excel')} disabled={!piezas.length || exportando !== null}>
               <FileSpreadsheet className="size-4 text-emerald-700" />
               {exportando === 'excel' ? 'Generando…' : 'Excel'}
@@ -1053,7 +1060,7 @@ function DetalleCanalCalienteDialog({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             {[
               ['Animales', String(r.animales.length)],
-              ['Medias', String(r.piezas)],
+              [r.piezasLabel, String(r.piezas)],
               ['Peso vivo', `${k1(r.vivo)} kg`],
               ['Canal caliente', `${k1(r.canal)} kg`],
               ['Rendimiento', pc(r.rendimiento)],
@@ -1069,54 +1076,70 @@ function DetalleCanalCalienteDialog({
         )}
 
         <div className="scrollbar-app max-h-[420px] overflow-auto rounded-md border border-border">
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full border-collapse text-sm whitespace-nowrap">
             <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold text-foreground/70">
               <tr>
-                <th className={celda}>Tur.</th>
-                <th className={celda}>Tipo</th>
-                <th className={cn(celda, 'text-right')}>Vivo kg</th>
-                <th className={celda}>Izq. (con cola)</th>
-                <th className={cn(celda, 'text-right')}>kg</th>
-                <th className={celda}>Der. (sin cola)</th>
-                <th className={cn(celda, 'text-right')}>kg</th>
-                <th className={cn(celda, 'text-right')}>Canal kg</th>
-                <th className={cn(celda, 'text-right')}>Rend.</th>
-                <th className={cn(celda, 'text-right')}>Dif. I-D</th>
-                <th className={celda}>Cava</th>
-                <th className={celda}>Hora / Op.</th>
+                {columnas.map((c) => (
+                  <th key={c.key} className={cn(celda, c.numerica && 'text-right')}>{c.titulo}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {detalle.isLoading ? (
                 <tr>
-                  <td colSpan={12} className="py-6 text-center text-muted-foreground">Cargando…</td>
+                  <td colSpan={columnas.length} className="py-6 text-center text-muted-foreground">Cargando…</td>
                 </tr>
               ) : !r || r.animales.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-6 text-center text-muted-foreground">Esta orden no tiene canales pesadas.</td>
+                  <td colSpan={columnas.length} className="py-6 text-center text-muted-foreground">Esta orden no tiene canales pesadas.</td>
                 </tr>
               ) : (
                 r.animales.map((a) => (
                   <tr key={a.turno} className={cn('even:bg-muted/25 hover:bg-muted/50', a.alertas.length && 'bg-amber-50 even:bg-amber-50')} title={a.alertas.join(' · ') || undefined}>
-                    <td className={cn(celda, 'font-semibold tabular-nums')}>{a.turno}</td>
-                    <td className={cn(celda, 'text-xs')}>{a.tipo}</td>
-                    <td className={cn(celda, 'text-right tabular-nums')}>{a.vivoKg != null ? k1(a.vivoKg) : '—'}</td>
-                    <td className={cn(celda, 'font-mono text-xs')}>{a.izq?.barcode ?? '—'}</td>
-                    <td className={cn(celda, 'text-right tabular-nums')}>{a.izq ? k1(a.izq.pesoKg) : '—'}</td>
-                    <td className={cn(celda, 'font-mono text-xs')}>{a.der?.barcode ?? '—'}</td>
-                    <td className={cn(celda, 'text-right tabular-nums')}>{a.der ? k1(a.der.pesoKg) : '—'}</td>
-                    <td className={cn(celda, 'text-right font-semibold tabular-nums')}>{k1(a.canalKg)}</td>
-                    <td className={cn(celda, 'text-right tabular-nums', a.alertas.some((x) => x.startsWith('Rendimiento')) && 'font-bold text-amber-800')}>
-                      {a.alertas.length > 0 && '⚠ '}
-                      {pc(a.rendimiento)}
-                    </td>
-                    <td className={cn(celda, 'text-right tabular-nums', a.alertas.includes('Medias desiguales') && 'font-bold text-amber-800')}>
-                      {a.difKg != null ? k1(a.difKg) : '—'}
-                    </td>
-                    <td className={cn(celda, 'whitespace-nowrap text-xs')}>{a.cava}</td>
-                    <td className={cn(celda, 'whitespace-nowrap text-xs text-muted-foreground')}>
-                      {a.hora} · {a.operario}
-                    </td>
+                    {columnas.map(({ key }) => {
+                      switch (key) {
+                        case 'turno':
+                          return <td key={key} className={cn(celda, 'font-semibold tabular-nums')}>{a.turno}</td>;
+                        case 'tipo':
+                          return <td key={key} className={cn(celda, 'text-xs')}>{a.tipo}</td>;
+                        case 'presentacion':
+                          return <td key={key} className={cn(celda, 'text-xs')}>{a.completa ? 'Completa' : 'Media'}</td>;
+                        case 'vivo':
+                          return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.vivoKg != null ? k1(a.vivoKg) : '—'}</td>;
+                        case 'codigo':
+                        case 'izqCod':
+                          return <td key={key} className={cn(celda, 'font-mono text-xs')}>{a.izq?.barcode ?? '—'}</td>;
+                        case 'izqKg':
+                          return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.izq && !a.completa ? k1(a.izq.pesoKg) : '—'}</td>;
+                        case 'derCod':
+                          return <td key={key} className={cn(celda, 'font-mono text-xs')}>{a.der?.barcode ?? '—'}</td>;
+                        case 'derKg':
+                          return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.der ? k1(a.der.pesoKg) : '—'}</td>;
+                        case 'canal':
+                          return <td key={key} className={cn(celda, 'text-right font-semibold tabular-nums')}>{k1(a.canalKg)}</td>;
+                        case 'rend':
+                          return (
+                            <td key={key} className={cn(celda, 'text-right tabular-nums', a.alertas.some((x) => x.startsWith('Rendimiento')) && 'font-bold text-amber-800')}>
+                              {a.alertas.length > 0 && '⚠ '}
+                              {pc(a.rendimiento)}
+                            </td>
+                          );
+                        case 'dif':
+                          return (
+                            <td key={key} className={cn(celda, 'text-right tabular-nums', a.alertas.includes('Medias desiguales') && 'font-bold text-amber-800')}>
+                              {a.difKg != null ? k1(a.difKg) : '—'}
+                            </td>
+                          );
+                        case 'cava':
+                          return <td key={key} className={cn(celda, 'whitespace-nowrap text-xs')}>{a.cava}</td>;
+                        case 'hora':
+                          return (
+                            <td key={key} className={cn(celda, 'whitespace-nowrap text-xs text-muted-foreground')}>
+                              {a.hora} · {a.operario}
+                            </td>
+                          );
+                      }
+                    })}
                   </tr>
                 ))
               )}
@@ -1139,13 +1162,15 @@ function DetalleCanalCalienteDialog({
               <p className="mb-1.5 font-semibold">Por cava</p>
               {r.porCava.map((c) => (
                 <p key={c.cava} className="flex justify-between tabular-nums">
-                  <span>{c.cava} · {c.medias} medias</span>
+                  <span>{c.cava} · {c.medias} {r.piezasLabel.toLowerCase()}</span>
                   <span className="font-medium">{k1(c.kg)} kg</span>
                 </p>
               ))}
-              <p className="mt-2 text-xs text-muted-foreground">
-                Media con cola {k1(r.promIzq)} kg · sin cola {k1(r.promDer)} kg (promedio)
-              </p>
+              {r.modo !== 'completa' && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Media con cola {k1(r.promIzq)} kg · sin cola {k1(r.promDer)} kg (promedio)
+                </p>
+              )}
             </div>
             <div className="rounded-lg border border-border p-3">
               <p className="mb-1.5 font-semibold">Extremos y alertas</p>
@@ -1157,7 +1182,7 @@ function DetalleCanalCalienteDialog({
                   : 'Sin alertas'}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Alerta si el rendimiento sale de {RANGO_RENDIMIENTO.min}–{RANGO_RENDIMIENTO.max} % o las medias difieren más de {DIF_MEDIAS_MAX_KG} kg.
+                Alerta si el {textoAlerta(r.modo)}.
               </p>
             </div>
           </div>
@@ -1221,7 +1246,7 @@ function DetalleSacrificioDialog({
     >
       <div className="space-y-4">
         <EncabezadoInforme />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             className="h-9"
@@ -1258,47 +1283,49 @@ function DetalleSacrificioDialog({
           <p className="py-10 text-center text-sm text-muted-foreground">Cargando…</p>
         ) : (
           <>
-            <table className="w-full border-collapse text-center text-sm">
-              <tbody>
-                <tr>
-                  <td className={cn(cab, 'text-center text-base')} colSpan={3}>
-                    {tituloSacrificio(d)}
-                  </td>
-                </tr>
-                <tr>
-                  <th className={cn(cab, 'w-1/5 text-center')}>Fecha de proceso</th>
-                  <th className={cn(cab, 'text-center')} colSpan={2}>
-                    Cliente
-                  </th>
-                </tr>
-                <tr>
-                  <td className={cel}>{d.date}</td>
-                  <td className={cel} colSpan={2}>
-                    {clienteTexto(d)}
-                  </td>
-                </tr>
-                <tr>
-                  <th className={cn(cab, 'text-center')} colSpan={3}>
-                    Guías de movilización de animales en pie
-                  </th>
-                </tr>
-                <tr>
-                  <th className={cn(cab, 'text-center')}>No.</th>
-                  <th className={cn(cab, 'text-center')}>Proveedor</th>
-                  <th className={cn(cab, 'text-center')}>Procedencia</th>
-                </tr>
-                {guiasEncabezado(d).map((g) => (
-                  <tr key={g.guia}>
-                    <td className={cn(cel, 'tabular-nums')}>{g.guia}</td>
-                    <td className={cel}>{g.proveedor ?? '—'}</td>
-                    <td className={cel}>{g.procedencia ?? '—'}</td>
+            <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[32rem] border-collapse text-center text-sm">
+                <tbody>
+                  <tr>
+                    <td className={cn(cab, 'text-center text-base')} colSpan={3}>
+                      {tituloSacrificio(d)}
+                    </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                  <tr>
+                    <th className={cn(cab, 'w-1/5 text-center')}>Fecha de proceso</th>
+                    <th className={cn(cab, 'text-center')} colSpan={2}>
+                      Cliente
+                    </th>
+                  </tr>
+                  <tr>
+                    <td className={cel}>{d.date}</td>
+                    <td className={cel} colSpan={2}>
+                      {clienteTexto(d)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th className={cn(cab, 'text-center')} colSpan={3}>
+                      Guías de movilización de animales en pie
+                    </th>
+                  </tr>
+                  <tr>
+                    <th className={cn(cab, 'text-center')}>No.</th>
+                    <th className={cn(cab, 'text-center')}>Proveedor</th>
+                    <th className={cn(cab, 'text-center')}>Procedencia</th>
+                  </tr>
+                  {guiasEncabezado(d).map((g) => (
+                    <tr key={g.guia}>
+                      <td className={cn(cel, 'tabular-nums')}>{g.guia}</td>
+                      <td className={cel}>{g.proveedor ?? '—'}</td>
+                      <td className={cel}>{g.procedencia ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-            <div className="overflow-auto rounded-md border border-border">
-              <table className="w-full border-collapse text-sm">
+            <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md border border-border">
+              <table className="w-full min-w-[56rem] border-collapse text-sm">
                 <thead className="sticky top-0">
                   <tr>
                     <th className={cn(cab, 'text-center')} rowSpan={2}>No.</th>
@@ -1347,63 +1374,67 @@ function DetalleSacrificioDialog({
             {(() => {
               const c = conteoAnimales(d);
               return (
-                <table className="w-full border-collapse text-center text-sm">
-                  <thead>
-                    <tr>
-                      <th className={cn(cab, 'text-center')} colSpan={8}>Animales</th>
-                    </tr>
-                    <tr>
-                      <th className={cn(cab, 'text-center')} colSpan={2}>Sexo</th>
-                      <th className={cn(cab, 'text-center')} colSpan={6}>Tipo</th>
-                    </tr>
-                    <tr>
-                      {['Hembras', 'Machos', ...TIPOS_ANIMAL.map(([, t]) => t)].map((h) => (
-                        <th key={h} className={cn(cab, 'text-center')}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="text-base font-bold tabular-nums">
-                      <td className={cel}>{c.hembras}</td>
-                      <td className={cel}>{c.machos}</td>
-                      {TIPOS_ANIMAL.map(([t]) => (
-                        <td key={t} className={cel}>
-                          {c.tipos[t]}
-                        </td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
+                <div className="scrollbar-app overflow-x-auto">
+                  <table className="w-full min-w-[40rem] border-collapse text-center text-sm">
+                    <thead>
+                      <tr>
+                        <th className={cn(cab, 'text-center')} colSpan={8}>Animales</th>
+                      </tr>
+                      <tr>
+                        <th className={cn(cab, 'text-center')} colSpan={2}>Sexo</th>
+                        <th className={cn(cab, 'text-center')} colSpan={6}>Tipo</th>
+                      </tr>
+                      <tr>
+                        {['Hembras', 'Machos', ...TIPOS_ANIMAL.map(([, t]) => t)].map((h) => (
+                          <th key={h} className={cn(cab, 'text-center')}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="text-base font-bold tabular-nums">
+                        <td className={cel}>{c.hembras}</td>
+                        <td className={cel}>{c.machos}</td>
+                        {TIPOS_ANIMAL.map(([t]) => (
+                          <td key={t} className={cel}>
+                            {c.tipos[t]}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               );
             })()}
 
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th className={cn(cab, 'text-center')} colSpan={7}>Totales</th>
-                </tr>
-                <tr>
-                  {['Animales', 'PEP(kg)', 'PIEL(kg)', 'SEBO(kg)', 'PEC(kg)', 'PROM(kg)', 'RND(%)'].map((c) => (
-                    <th key={c} className={cn(cab, 'text-center')}>
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="text-center text-base font-bold tabular-nums">
-                  <td className={cel}>{d.totales.animales}</td>
-                  <td className={cel}>{num(d.totales.pepKg)}</td>
-                  <td className={cel}>{num(d.totales.pielKg)}</td>
-                  <td className={cel}>{num(d.totales.seboKg)}</td>
-                  <td className={cel}>{num(d.totales.pecKg)}</td>
-                  <td className={cel}>{num(d.totales.promedioKg)}</td>
-                  <td className={cel}>{num(d.totales.rendimiento)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[40rem] border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className={cn(cab, 'text-center')} colSpan={7}>Totales</th>
+                  </tr>
+                  <tr>
+                    {['Animales', 'PEP(kg)', 'PIEL(kg)', 'SEBO(kg)', 'PEC(kg)', 'PROM(kg)', 'RND(%)'].map((c) => (
+                      <th key={c} className={cn(cab, 'text-center')}>
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="text-center text-base font-bold tabular-nums">
+                    <td className={cel}>{d.totales.animales}</td>
+                    <td className={cel}>{num(d.totales.pepKg)}</td>
+                    <td className={cel}>{num(d.totales.pielKg)}</td>
+                    <td className={cel}>{num(d.totales.seboKg)}</td>
+                    <td className={cel}>{num(d.totales.pecKg)}</td>
+                    <td className={cel}>{num(d.totales.promedioKg)}</td>
+                    <td className={cel}>{num(d.totales.rendimiento)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <p className="text-xs font-semibold text-muted-foreground">{LEYENDA_SACRIFICIO}</p>
           </>
         )}
@@ -1470,7 +1501,7 @@ function DetalleProcesoDialog({
     >
       <div className="space-y-5">
         <EncabezadoInforme />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             className="h-9"
@@ -1531,7 +1562,7 @@ function DetalleProcesoDialog({
                   <tbody>
                     {b.datos.map(([k, v]) => (
                       <tr key={k}>
-                        <td className={cn(cel, 'w-44 bg-muted/40 font-medium')}>{k}</td>
+                        <td className={cn(cel, 'w-32 bg-muted/40 font-medium sm:w-44')}>{k}</td>
                         <td className={cn(cel, 'tabular-nums')}>{v}</td>
                       </tr>
                     ))}
@@ -1541,31 +1572,33 @@ function DetalleProcesoDialog({
             </div>
 
             {/* Personal */}
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr>
-                  {personal(d).map(([k]) => (
-                    <th key={k} className={cn(cab, 'text-center')}>
-                      Personal {k}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="text-center">
-                  {personal(d).map(([k, v]) => (
-                    <td key={k} className={cel}>
-                      {v}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
+            <div className="scrollbar-app overflow-x-auto">
+              <table className="w-full min-w-[36rem] border-collapse text-sm">
+                <thead>
+                  <tr>
+                    {personal(d).map(([k]) => (
+                      <th key={k} className={cn(cab, 'text-center')}>
+                        Personal {k}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="text-center">
+                    {personal(d).map(([k, v]) => (
+                      <td key={k} className={cel}>
+                        {v}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
             {/* Proceso por animal */}
             <div>
               <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wide">Proceso por animal</h3>
-              <div className="overflow-auto rounded-md border border-border">
+              <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md border border-border">
                 <table className="w-full border-collapse text-xs">
                   <thead className="sticky top-0">
                     <tr>
@@ -1615,29 +1648,31 @@ function DetalleProcesoDialog({
                   No hay subproductos registrados en esta orden.
                 </p>
               ) : (
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr>
-                      {COLUMNAS_SUBPRODUCTOS.map((c) => (
-                        <th key={c} className={cn(cab, 'text-center')}>
-                          {c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {filasSubproductos(d).map((s) => (
-                      <tr key={s.codigo + s.producto} className="even:bg-muted/30">
-                        <td className={cn(cel, 'text-center')}>{s.codigo}</td>
-                        <td className={cel}>{s.producto}</td>
-                        <td className={cn(cel, 'text-center')}>{s.unidad}</td>
-                        <td className={cn(cel, 'text-center')}>{s.animales}</td>
-                        <td className={cn(cel, 'text-center')}>{s.unidades ?? '—'}</td>
-                        <td className={cn(cel, 'text-right')}>{numProceso(s.kg, 2)}</td>
+                <div className="scrollbar-app overflow-x-auto">
+                  <table className="w-full min-w-[36rem] border-collapse text-sm">
+                    <thead>
+                      <tr>
+                        {COLUMNAS_SUBPRODUCTOS.map((c) => (
+                          <th key={c} className={cn(cab, 'text-center')}>
+                            {c}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {filasSubproductos(d).map((s) => (
+                        <tr key={s.codigo + s.producto} className="even:bg-muted/30">
+                          <td className={cn(cel, 'text-center')}>{s.codigo}</td>
+                          <td className={cel}>{s.producto}</td>
+                          <td className={cn(cel, 'text-center')}>{s.unidad}</td>
+                          <td className={cn(cel, 'text-center')}>{s.animales}</td>
+                          <td className={cn(cel, 'text-center')}>{s.unidades ?? '—'}</td>
+                          <td className={cn(cel, 'text-right')}>{numProceso(s.kg, 2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
 

@@ -218,7 +218,7 @@ export function ProductosPage() {
             <p className="mt-0.5 text-sm text-muted-foreground">Catálogo de productos usado en Orden de Proceso y en los recibos.</p>
           </div>
         </div>
-        <Button size="lg" className="h-10" onClick={() => setAgregando(true)}>
+        <Button size="lg" className="h-10 w-full sm:w-auto" onClick={() => setAgregando(true)}>
           <Plus className="size-5" />
           Agregar nuevo producto
         </Button>
@@ -231,7 +231,7 @@ export function ProductosPage() {
         <Indicador icon={Boxes} titulo="Con inventario" valor={conStock.length} detalle={`${kg(kgStock)} kg disponibles en planta`} />
       </div>
 
-      <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+      <section className="flex min-h-[25rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -306,7 +306,7 @@ export function ProductosPage() {
         </div>
 
         <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[44rem] text-sm">
             <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <tr className="[&>th]:h-10 [&>th]:px-3">
                 <Th campo="codigo" className="w-28">Código</Th>
@@ -458,7 +458,7 @@ function FichaProductoDialog({
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              className="h-9"
+              className="h-10 sm:h-9"
               disabled={actualizar.isPending}
               onClick={() => actualizar.mutate({ id: p.id, active: !p.active })}
               title={p.active ? 'Ocultarlo de las órdenes sin perder su historial' : 'Volver a usarlo en las órdenes'}
@@ -466,7 +466,7 @@ function FichaProductoDialog({
               <Power className="size-4" />
               {p.active ? 'Desactivar' : 'Activar'}
             </Button>
-            <Button variant="outline" className="h-9" onClick={() => onEditar(p)}>
+            <Button variant="outline" className="h-10 sm:h-9" onClick={() => onEditar(p)}>
               <Pencil className="size-4" />
               Editar
             </Button>
@@ -557,8 +557,8 @@ function Seccion({ titulo, vacio, children }: { titulo: string; vacio: string; c
 
 function TablaFicha({ columnas, filas }: { columnas: string[]; filas: React.ReactNode[][] }) {
   return (
-    <div className="overflow-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
+    <div className="scrollbar-app overflow-auto rounded-lg border border-border">
+      <table className="w-full whitespace-nowrap text-sm">
         <thead className="bg-muted text-left text-xs font-semibold uppercase text-muted-foreground">
           <tr className="[&>th]:px-3 [&>th]:py-2">
             {columnas.map((c) => (
@@ -592,7 +592,7 @@ function CategoriaSelect({
   categorias: string[];
 }) {
   return (
-    <Select id={id} className="h-9" value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select id={id} className="h-10 sm:h-9" value={value} onChange={(e) => onChange(e.target.value)}>
       {categorias.map((c, i) => (
         <option key={c} value={c}>
           {String(i).padStart(2, '0')} - {c}
@@ -660,7 +660,7 @@ function AgregarProductoDialog({
           <Label htmlFor="add-codigo">Código</Label>
           <Input
             id="add-codigo"
-            className="h-9 font-semibold tabular-nums"
+            className="h-10 sm:h-9 font-semibold tabular-nums"
             value={next.data?.next ?? '—'}
             disabled
             title="Consecutivo automático: se asigna al guardar."
@@ -673,7 +673,7 @@ function AgregarProductoDialog({
           <Label htmlFor="add-nombre">Descripción del producto</Label>
           <Input
             id="add-nombre"
-            className="h-9 uppercase"
+            className="h-10 sm:h-9 uppercase"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Descripción del producto"
@@ -685,7 +685,7 @@ function AgregarProductoDialog({
           <Button
             type="submit"
             size="lg"
-            className="h-9 px-8"
+            className="h-10 sm:h-9 px-8"
             disabled={!nombre.trim() || crear.isPending}
           >
             <Save className="size-5" />
@@ -744,7 +744,7 @@ function EditarProductoDialog({
           <Label htmlFor="edit-codigo">Código</Label>
           <Input
             id="edit-codigo"
-            className="h-9 font-semibold tabular-nums"
+            className="h-10 sm:h-9 font-semibold tabular-nums"
             value={producto.codigo}
             disabled
             title="El código no se puede modificar."
@@ -754,7 +754,7 @@ function EditarProductoDialog({
           <Label htmlFor="edit-nombre">Descripción del producto</Label>
           <Input
             id="edit-nombre"
-            className="h-9 uppercase"
+            className="h-10 sm:h-9 uppercase"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             maxLength={120}
@@ -764,7 +764,7 @@ function EditarProductoDialog({
           <Label htmlFor="edit-estado">Estado</Label>
           <Select
             id="edit-estado"
-            className="h-9 sm:max-w-xs"
+            className="h-10 sm:h-9 sm:max-w-xs"
             value={active ? 'activo' : 'inactivo'}
             onChange={(e) => setActive(e.target.value === 'activo')}
           >
@@ -777,7 +777,7 @@ function EditarProductoDialog({
           <Button
             type="submit"
             size="lg"
-            className="h-9 px-8"
+            className="h-10 sm:h-9 px-8"
             disabled={!nombre.trim() || actualizar.isPending}
           >
             <Save className="size-5" />

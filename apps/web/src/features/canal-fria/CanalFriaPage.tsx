@@ -117,7 +117,7 @@ export function RegistroTab({
             Escanea el código de barras de una canal para agregarla.
           </p>
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
           <table className="min-w-full text-sm">
             <thead className="sticky top-0 bg-card text-left text-xs font-semibold uppercase text-muted-foreground">
               <tr className="border-b border-border">
@@ -196,21 +196,21 @@ export function RegistroTab({
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-[0.7fr_1fr_1fr_1.3fr]">
         <FieldBox label="Piezas (Pza):">
-          <div className="flex h-10 items-center justify-center text-3xl font-bold tabular-nums">
+          <div className="flex h-10 items-center justify-center text-2xl font-bold tabular-nums sm:text-3xl">
             {base.length}
           </div>
         </FieldBox>
         <FieldBox label="Canal Caliente (C.C. [kg]):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-red-600">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-red-600">
             {num(caliente)}
           </div>
         </FieldBox>
         <FieldBox label="Despacho (D.C. [kg]):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-emerald-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-emerald-700">
             {num(despacho)}
           </div>
         </FieldBox>
-        <FieldBox label="Diferencia (kg) | (%):">
+        <FieldBox label="Diferencia (kg) | (%):" className="col-span-2 md:col-span-1">
           <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap font-bold tabular-nums text-blue-700">
             <span className="text-2xl">{num(diferencia, 2)}</span>
             <span className="text-lg text-blue-400">|</span>
@@ -255,27 +255,27 @@ export function TotalesTab({ items }: { items: ItemDespacho[] }) {
     <div className="flex min-w-0 flex-col gap-4 p-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <FieldBox label="Piezas:">
-          <div className="flex h-10 items-center justify-center text-3xl font-bold tabular-nums">
+          <div className="flex h-10 items-center justify-center text-2xl font-bold tabular-nums sm:text-3xl">
             {total.piezas}
           </div>
         </FieldBox>
         <FieldBox label="Caliente (kg):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-red-600">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-red-600">
             {num(total.caliente)}
           </div>
         </FieldBox>
         <FieldBox label="Frío (kg):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-emerald-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-emerald-700">
             {num(total.frio)}
           </div>
         </FieldBox>
         <FieldBox label="Merma (kg):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-blue-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-blue-700">
             {num(total.merma, 2)}
           </div>
         </FieldBox>
         <FieldBox label="Merma (%):">
-          <div className="flex h-10 items-center justify-end text-3xl font-bold tabular-nums text-blue-700">
+          <div className="flex h-10 items-center justify-end text-2xl font-bold tabular-nums sm:text-3xl text-blue-700">
             {num(total.pct, 2)}
           </div>
         </FieldBox>
@@ -287,7 +287,7 @@ export function TotalesTab({ items }: { items: ItemDespacho[] }) {
         </p>
       )}
 
-      <div className="overflow-auto rounded-sm border-2 border-border">
+      <div className="scrollbar-app overflow-auto rounded-sm border-2 border-border">
         <table className="min-w-full border-collapse text-sm">
           <thead className="bg-muted text-xs font-semibold uppercase">
             <tr>
@@ -514,7 +514,7 @@ export function CanalFriaPage() {
 
       {tab === 'ordenes' ? (
         <>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 text-sm">
           <Button variant={historico ? 'outline' : 'default'} onClick={() => setHistorico(false)}>Activas</Button>
           <Button variant={historico ? 'default' : 'outline'} onClick={() => setHistorico(true)}>Cerradas · reportes</Button>
           {historico && <span className="text-muted-foreground">Últimas 100 órdenes cerradas</span>}
@@ -536,7 +536,7 @@ export function CanalFriaPage() {
         <>
           {/* Encabezado de la orden abierta */}
           <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-            <Button variant="outline" className="h-12 px-4 text-base" onClick={() => setTab('ordenes')}>
+            <Button variant="outline" className="h-10 px-3 text-base sm:h-12 sm:px-4" onClick={() => setTab('ordenes')}>
               <ArrowLeft className="size-5" />
               Órdenes
             </Button>
@@ -576,7 +576,7 @@ export function CanalFriaPage() {
             {orden && <ReporteMerma items={items} orden={formatOD(orden.odNumber)} cliente={orden.cliente.concepto} proceso="Canal caliente a frío" errorCarga={itemsQuery.isError} />}
             {orden?.status === 'activo' && <Button
               variant="outline"
-              className="h-12 px-5 text-base"
+              className="h-10 px-4 text-base sm:h-12 sm:px-5"
               onClick={() => setConfirmarCierre(true)}
               disabled={!items.length || cerrar.isPending}
               title={items.length ? 'Cerrar la orden de despacho' : 'La orden no tiene canales'}
@@ -587,7 +587,7 @@ export function CanalFriaPage() {
           </div>
 
           {tab === 'despacho' ? (
-            <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_400px]">
               <TablaDespacho
                 items={items}
                 loading={itemsQuery.isLoading}
@@ -616,7 +616,7 @@ export function CanalFriaPage() {
               />
             </div>
           ) : (
-            <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
+            <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card">
               <TotalesFria items={items} />
             </div>
           )}
@@ -723,7 +723,7 @@ function OrdenesFria({
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-60">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busqueda}
@@ -786,7 +786,7 @@ function OrdenesFria({
               : historico ? 'No hay órdenes cerradas.' : 'No hay órdenes de despacho activas. Créalas en Administrativo → Orden de Despacho.'}
           </div>
         ) : vista === 'lista' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
@@ -846,7 +846,7 @@ function OrdenesFria({
                       <div className="text-sm text-muted-foreground">{TIPO_ORDEN_DESPACHO}</div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-4 rounded-lg bg-muted/40 px-4 py-3">
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 px-3 py-3 sm:gap-4 sm:px-4">
                     <Dato label="Canales">{o.piezas ?? 0}</Dato>
                     <Dato label="Kg frío">{num(o.frioKg ?? 0)}</Dato>
                     <Dato label="Merma">{merma(o)}</Dato>
@@ -882,7 +882,7 @@ export function TablaDespacho({
   const filas = [...items].sort((a, b) => b.despachadoAt.localeCompare(a.despachadoAt));
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-border bg-card">
-      <div className="flex items-baseline justify-between px-4 pb-2 pt-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-3">
         <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Canales despachadas <span className="tabular-nums text-foreground">({items.length})</span>
         </h3>
@@ -899,7 +899,7 @@ export function TablaDespacho({
         </div>
       ) : (
         <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-sm">
+          <table className="w-full whitespace-nowrap text-sm">
             <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <tr className="[&>th]:h-10 [&>th]:px-4">
                 <th>Gancho</th>
@@ -1016,7 +1016,7 @@ export function PanelFria({
         inputMode="decimal"
         disabled={!orden}
         aria-label={`${pesoLabel} (kg)`}
-        className="w-full min-w-0 bg-transparent text-right text-5xl font-bold tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none sm:text-5xl"
       />
       <span className="text-xl font-semibold text-muted-foreground">kg</span>
     </div>
@@ -1038,7 +1038,7 @@ export function PanelFria({
             <X className="size-5" />
           </Button>
         </div>
-        <div className="grid grid-cols-3 gap-3 rounded-lg bg-muted/50 px-4 py-3">
+        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 px-3 py-3 sm:gap-3 sm:px-4">
           <Dato label="Caliente">{num(seleccionado.pesoKg)}</Dato>
           <Dato label="Peso actual">{seleccionado.despachoKg !== null ? num(seleccionado.despachoKg) : '—'}</Dato>
           <Dato label="Merma">{m ? `${num(m.pct, 1)} %` : '—'}</Dato>
@@ -1188,7 +1188,7 @@ export function TotalesFria({ items, pesoLabel = 'Frío' }: { items: ItemDespach
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-lg border border-border">
+      <div className="scrollbar-app overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <tr className="[&>th]:h-10 [&>th]:px-4">

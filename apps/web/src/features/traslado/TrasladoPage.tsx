@@ -103,7 +103,7 @@ function TablaProductos({ items, movimiento }: { items: ItemTraslado[]; movimien
   );
   if (!filas.length) return <Mensaje text="Aún no hay productos registrados en esta orden." />;
   return (
-    <table className="w-full text-sm tabular-nums">
+    <table className="w-full min-w-[44rem] text-sm tabular-nums">
       <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <tr className="[&>th]:h-10 [&>th]:px-3">
           <th className="w-36">Código de barras</th>
@@ -233,7 +233,7 @@ export function ListaOrdenes<O extends OrdenRegistro>({
         </Button>
       </div>
 
-      <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
+      <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto">
         {cargando ? (
           <div className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" /> Cargando…
@@ -287,18 +287,18 @@ export function ListaOrdenes<O extends OrdenRegistro>({
                 <button
                   onClick={() => onElegir(o)}
                   className={cn(
-                    'group flex w-full items-center gap-3 rounded-xl border bg-card p-5 text-left shadow-sm transition-all hover:border-primary/50 hover:shadow-md active:scale-[0.995]',
+                    'group flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left sm:p-5 shadow-sm transition-all hover:border-primary/50 hover:shadow-md active:scale-[0.995]',
                     o.id === seleccionadaId ? 'border-primary ring-2 ring-primary/20' : 'border-border',
                   )}
                 >
-                  <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-2xl font-bold tabular-nums text-primary">{config.numero(o)}</span>
+                  <span className="rounded-lg bg-primary/10 px-2 py-1.5 text-xl font-bold tabular-nums text-primary sm:px-3 sm:text-2xl">{config.numero(o)}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-lg font-bold uppercase">{o.cliente.concepto}</div>
                     <div className="text-sm text-muted-foreground">
                       {config.tipoTexto} · Proceso {formatFechaDia(o.processDate)}
                     </div>
                   </div>
-                  <span className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-primary-foreground group-hover:bg-primary/90">
+                  <span className="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-2.5 text-base font-semibold sm:px-4 text-primary-foreground group-hover:bg-primary/90">
                     Abrir
                     <ChevronRight className="size-5" />
                   </span>
@@ -627,14 +627,14 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             }}
             inputMode="none"
             aria-label="Peso bruto del arrume en kg"
-            className="w-full min-w-0 bg-transparent text-right text-5xl font-bold tabular-nums text-foreground outline-none"
+            className="w-full min-w-0 bg-transparent text-right text-4xl font-bold sm:text-5xl tabular-nums text-foreground outline-none"
           />
           <span className="text-2xl font-semibold text-muted-foreground">kg</span>
           {tecladoPeso && <NumericKeypad value={peso} onChange={setPeso} onClose={() => setTecladoPeso(false)} />}
         </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tara por canastilla (kg)</span>
           <div className="mt-1 grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
@@ -712,7 +712,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         <>
           {/* Encabezado de la orden abierta */}
           <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-            <Button variant="outline" className="h-12 px-4 text-base" onClick={() => setVista('ordenes')}>
+            <Button variant="outline" className="h-12 px-3 text-base sm:px-4" onClick={() => setVista('ordenes')}>
               <ArrowLeft className="size-5" />
               Órdenes
             </Button>
@@ -751,27 +751,27 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             </Button>
           </div>
 
-          <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_440px]">
+          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_440px]">
             {/* Productos registrados */}
-            <div className="flex min-h-0 flex-col rounded-xl border border-border bg-card">
+            <div className="flex min-h-[28rem] flex-col rounded-xl border border-border bg-card lg:min-h-0">
               <h3 className="shrink-0 px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                 Productos <span className="tabular-nums text-foreground">({lista.length} registro(s) · {agrupar(lista).length} referencia(s))</span>
               </h3>
               <div className="scrollbar-app m-4 mt-2 min-h-0 flex-1 overflow-auto rounded-lg border border-border">
                 <TablaProductos items={lista} />
               </div>
-              <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-border p-3 xl:grid-cols-6">
+              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border p-3 sm:grid-cols-3 xl:grid-cols-6">
                 {indicadores.map((c) => (
                   <div key={c.label} className="rounded-lg bg-muted/40 px-3 py-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</p>
-                    <p className={cn('text-right text-xl font-bold tabular-nums', c.color)}>{c.valor}</p>
+                    <p className={cn('text-right text-lg font-bold tabular-nums sm:text-xl', c.color)}>{c.valor}</p>
                   </div>
                 ))}
               </div>
             </div>
 
             {/* Arrume: peso en la báscula y canastillas pistoleadas */}
-            <div className="scrollbar-app flex min-h-0 flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-5 shadow-sm">
+            <div className="scrollbar-app flex flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:min-h-0">
               {arrumeQ.isLoading ? (
                 <Mensaje text="Cargando…" />
               ) : !arrume ? (
@@ -826,7 +826,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                     </>
                   ) : (
                     <>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         <Dato label="Bruto" valor={kg(arrume.pesoBrutoKg)} />
                         <Dato
                           label={`Tara (${arrume.canastillas}×${arrume.taraCanastillaKg}${arrume.taraEstibaKg ? ` + ${arrume.taraEstibaKg}` : ''})`}

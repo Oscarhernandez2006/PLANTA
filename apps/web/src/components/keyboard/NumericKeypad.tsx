@@ -73,7 +73,7 @@ export function NumericKeypad({
       onPointerDown={(e) => e.preventDefault()}
       style={pos ?? { visibility: 'hidden' }}
       className={cn(
-        'fixed z-50 w-64 rounded-lg border-2 border-border bg-background p-2 shadow-xl',
+        'fixed z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border-2 border-border bg-background p-2 shadow-xl',
         className,
       )}
     >

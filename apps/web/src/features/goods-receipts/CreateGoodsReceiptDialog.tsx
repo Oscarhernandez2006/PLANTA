@@ -144,7 +144,7 @@ export function CreateGoodsReceiptDialog({
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Label>Ítems ({items.length})</Label>
             <Button
               type="button"
@@ -160,7 +160,7 @@ export function CreateGoodsReceiptDialog({
             {items.map((it, i) => (
               <div
                 key={i}
-                className="grid grid-cols-1 items-end gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-[1.2fr_1fr_1fr_0.9fr_auto]"
+                className="grid grid-cols-1 items-end gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2 md:grid-cols-[1.2fr_1fr_1fr_0.9fr_auto]"
               >
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">
@@ -258,7 +258,7 @@ export function CreateGoodsReceiptDialog({
           </p>
         )}
 
-        <div className="flex items-center justify-between border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">
             Total:{' '}
             <span className="font-semibold text-foreground">

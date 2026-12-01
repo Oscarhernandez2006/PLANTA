@@ -396,7 +396,7 @@ export function ParametrosEstacionPage() {
           </div>
           <Estado resultado={resBas} />
           {deteccion && deteccion.length > 0 && (
-            <div className="overflow-hidden rounded-md border border-border">
+            <div className="scrollbar-app overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-left text-xs uppercase text-muted-foreground">
                   <tr>

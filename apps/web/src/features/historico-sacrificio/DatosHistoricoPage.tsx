@@ -259,7 +259,7 @@ export function DatosHistoricoPage() {
         <StatValue icon={RotateCcw} label="Total retomas" value={pesos(totalRetomas)} />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-3 [&>*]:max-h-[28rem] lg:[&>*]:max-h-none">
         <Tabla
           titulo="Reses por firmador"
           icon={Users}

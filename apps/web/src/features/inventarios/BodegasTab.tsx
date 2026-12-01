@@ -144,7 +144,7 @@ export function Caja({ titulo, valor, detalle, className }: { titulo: string; va
   return (
     <div className="rounded-xl bg-muted/50 px-4 py-3">
       <p className="text-xs font-semibold uppercase text-muted-foreground">{titulo}</p>
-      <p className={cn('text-2xl font-bold tabular-nums', className)}>{valor}</p>
+      <p className={cn('text-xl font-bold tabular-nums sm:text-2xl', className)}>{valor}</p>
       {detalle && <p className="text-xs text-muted-foreground">{detalle}</p>}
     </div>
   );

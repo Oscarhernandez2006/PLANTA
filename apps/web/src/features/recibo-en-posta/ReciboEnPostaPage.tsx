@@ -352,9 +352,9 @@ export function ReciboEnPostaPage() {
       </div>
 
       {vista === 'recibo' ? (
-        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[17rem_minmax(0,1fr)_360px]">
+        <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[14rem_minmax(0,1fr)_320px] xl:grid-cols-[17rem_minmax(0,1fr)_360px]">
           {/* Productos */}
-          <div className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
+          <div className="flex h-[22rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-0">
             <div className="p-3">
               <KeyboardField>
                 <input
@@ -410,9 +410,9 @@ export function ReciboEnPostaPage() {
           </div>
 
           {/* Datos del producto y recibidos */}
-          <div className="flex min-h-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 lg:min-h-0">
             <div className="shrink-0 space-y-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-              <div className="flex items-baseline gap-3">
+              <div className="flex min-w-0 items-baseline gap-3">
                 <span className="rounded-md bg-muted px-2 py-0.5 text-sm font-bold tabular-nums text-muted-foreground">
                   {producto?.codigo ?? '—'}
                 </span>
@@ -459,7 +459,7 @@ export function ReciboEnPostaPage() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-[1fr_6rem_1fr] gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_1fr]">
                 <label className="flex flex-col gap-1">
                   <Etiqueta>Sacrificio</Etiqueta>
                   <input
@@ -501,7 +501,7 @@ export function ReciboEnPostaPage() {
               </div>
             </div>
 
-            <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+            <div className="flex h-[25rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-40 lg:flex-1">
               <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3">
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   Recibido <span className="tabular-nums text-foreground">({items.length})</span>
@@ -531,7 +531,7 @@ export function ReciboEnPostaPage() {
                 ) : !items.length ? (
                   <p className="p-6 text-center text-sm text-muted-foreground">Aún no hay producto recibido.</p>
                 ) : (
-                  <table className="w-full text-sm">
+                  <table className="w-full whitespace-nowrap text-sm">
                     <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       <tr className="[&>th]:h-10 [&>th]:px-3">
                         <th>Registro</th>
@@ -578,7 +578,7 @@ export function ReciboEnPostaPage() {
           </div>
 
           {/* Pesaje */}
-          <div className="flex min-h-0 flex-col gap-3 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm">
+          <div className="scrollbar-app flex flex-col gap-3 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm lg:min-h-0">
             <div>
               <Etiqueta>Registro siguiente</Etiqueta>
               <div className="font-mono text-3xl font-bold leading-tight">{formatPiezaPosta(orden.receiptNumber, siguiente)}</div>
@@ -637,7 +637,7 @@ export function ReciboEnPostaPage() {
                   }}
                   inputMode="decimal"
                   aria-label="Peso bruto en kg"
-                  className="w-full min-w-0 bg-transparent text-right text-5xl font-bold tabular-nums outline-none"
+                  className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums outline-none sm:text-5xl"
                 />
                 <span className="text-xl font-semibold text-muted-foreground">kg</span>
                 {teclado === 'bruto' && <NumericKeypad value={bruto} onChange={setBruto} onClose={() => setTeclado(null)} />}
@@ -697,7 +697,7 @@ export function ReciboEnPostaPage() {
           </div>
         </div>
       ) : (
-        <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
+        <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card">
           <TotalesPosta orden={orden} items={items} />
         </div>
       )}
@@ -823,7 +823,7 @@ function OrdenesPosta({
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-60">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar RP, cliente o sede" className="h-11 pl-10 text-base" />
         </div>
@@ -867,7 +867,7 @@ function OrdenesPosta({
             {q || filtro ? 'Ninguna orden coincide con la búsqueda o el filtro.' : 'No hay órdenes de recibo en posta abiertas. Créalas en Registrar → Orden recibo en posta.'}
           </div>
         ) : vista === 'lista' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="scrollbar-app overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-10 [&>th]:px-4">
@@ -923,7 +923,7 @@ function OrdenesPosta({
                       <div className="text-sm text-muted-foreground">{o.cliente.nit ? `NIT ${o.cliente.nit} · ` : ''}Proceso {formatFechaDia(o.processDate.slice(0, 10))}</div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-4 rounded-lg bg-muted/40 px-4 py-3">
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 px-3 py-3 sm:gap-4 sm:px-4">
                     <Dato label="Referencias">{o.referencias ?? 0}</Dato>
                     <Dato label="Piezas">{o.piezas ?? 0}</Dato>
                     <Dato label="Kg netos">{kg(o.kg ?? 0)}</Dato>

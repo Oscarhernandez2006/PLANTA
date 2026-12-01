@@ -48,8 +48,8 @@ export function TarifasPage() {
         cargando={tarifas.isFetching}
         onRefrescar={() => tarifas.refetch()}
       />
-      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-4">
-        <div className="min-w-80 flex-1 space-y-1">
+      <Card className="flex shrink-0 flex-wrap items-end gap-3 p-3 sm:p-4">
+        <div className="min-w-full flex-1 space-y-1 sm:min-w-80">
           <Label htmlFor="tf-cliente">Aplicar a</Label>
           <Combobox
             id="tf-cliente"
@@ -98,7 +98,8 @@ function TablaTarifas({ tarifas, clienteId, clienteNombre }: { tarifas: Tarifa[]
         {grupos.map(([cat, filas]) => (
           <Card key={cat} className="overflow-hidden">
             <h2 className="border-b border-border bg-muted/40 px-4 py-2.5 text-sm font-bold uppercase tracking-wide">{CATEGORIA_LABEL[cat]}</h2>
-            <table className="w-full border-collapse text-sm">
+            <div className="scrollbar-app overflow-x-auto">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
               <thead>
                 <tr>
                   <th className={cn(th, 'text-left')}>Concepto</th>
@@ -147,6 +148,7 @@ function TablaTarifas({ tarifas, clienteId, clienteNombre }: { tarifas: Tarifa[]
                 ))}
               </tbody>
             </table>
+            </div>
           </Card>
         ))}
       </div>
@@ -189,8 +191,8 @@ function TarifaDialog({ tarifa, clienteId, clienteNombre, onClose }: { tarifa: T
       title={tarifa ? `Cambiar ${tarifa.concepto}` : 'Nuevo concepto'}
       description={`${clienteNombre ? `Tarifa propia de ${clienteNombre}` : 'Tarifa general'}. El valor anterior queda en el historial.`}
     >
-      <div className="space-y-4 p-6">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-4 p-2 sm:p-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="tf-cat">Categoría</Label>
             <Select id="tf-cat" value={categoria} disabled={!!tarifa} onChange={(e) => setCategoria(e.target.value as CategoriaTarifa)}>
@@ -216,7 +218,7 @@ function TarifaDialog({ tarifa, clienteId, clienteNombre, onClose }: { tarifa: T
           <Label htmlFor="tf-concepto">Concepto</Label>
           <Input id="tf-concepto" value={concepto} disabled={!!tarifa} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej. TERMOFORMADO 2X2" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="tf-valor">Valor ($)</Label>
             <Input id="tf-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ''))} />
@@ -244,8 +246,8 @@ function HistorialDialog({ tarifa, clienteId, onClose }: { tarifa: Tarifa; clien
   const q = useHistorialTarifa(tarifa.concepto, clienteId);
   return (
     <Dialog open onClose={onClose} title={`Historial · ${tarifa.concepto}`} description={clienteId ? 'Tarifa propia del cliente' : 'Tarifa general'}>
-      <div className="p-6">
-        <table className="w-full border-collapse text-sm">
+      <div className="scrollbar-app overflow-x-auto p-2 sm:p-6">
+        <table className="w-full min-w-[32rem] border-collapse text-sm">
           <thead>
             <tr className="text-xs uppercase text-muted-foreground">
               <th className="px-2 py-1 text-left">Vigente desde</th>
@@ -318,13 +320,13 @@ function ReglasCorte({ clienteId, clienteNombre }: { clienteId: string; clienteN
   }
 
   return (
-    <Card className="flex shrink-0 flex-col gap-3 p-4">
+    <Card className="flex shrink-0 flex-col gap-3 p-3 sm:p-4">
       <p className="text-sm text-muted-foreground">
         <strong>Retoma</strong> resta del peso frío para el TCA. <strong>Piking</strong> y <strong>Congelación</strong> se cobran con sus tarifas
         sobre los kilos del corte (o los kilos habituales que indiques). {clienteNombre ? `Al guardar, ${clienteNombre} queda con sus propias reglas.` : 'Estas reglas generales aplican a los clientes sin reglas propias.'}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-80">
+        <div className="relative w-full sm:w-80">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input className="h-9 pl-8" placeholder="Buscar corte" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
@@ -343,7 +345,7 @@ function ReglasCorte({ clienteId, clienteNombre }: { clienteId: string; clienteN
         </p>
       )}
       <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md border border-border">
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full min-w-[40rem] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-muted">
             <tr className="text-xs uppercase text-muted-foreground">
               <th className="px-3 py-2 text-left">Código</th>

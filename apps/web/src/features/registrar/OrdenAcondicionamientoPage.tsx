@@ -120,7 +120,7 @@ function RegistrarOrdenAcondicionamientoForm() {
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
               OC N.º
             </Label>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-primary">
+            <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
               {next.data ? formatOC(next.data.next) : '—'}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -134,7 +134,7 @@ function RegistrarOrdenAcondicionamientoForm() {
               <Input
                 id="oc-fec-registro"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={registrationDate}
                 onChange={(e) => setRegistrationDate(e.target.value)}
               />
@@ -144,7 +144,7 @@ function RegistrarOrdenAcondicionamientoForm() {
               <Input
                 id="oc-fec-proceso"
                 type="date"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={processDate}
                 onChange={(e) => setProcessDate(e.target.value)}
               />
@@ -155,7 +155,7 @@ function RegistrarOrdenAcondicionamientoForm() {
             <Label htmlFor="oc-cliente">Cliente</Label>
             <Combobox
               id="oc-cliente"
-              className="h-9"
+              className="h-10 sm:h-9"
               options={clienteOptions}
               value={clienteId}
               onChange={elegirCliente}
@@ -170,7 +170,7 @@ function RegistrarOrdenAcondicionamientoForm() {
               <Label htmlFor="oc-ot">Orden de traslado (cerrada)</Label>
               <Select
                 id="oc-ot"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={transferOrderId}
                 disabled={!clienteId}
                 onChange={(e) => setTransferOrderId(e.target.value)}
@@ -193,7 +193,7 @@ function RegistrarOrdenAcondicionamientoForm() {
               <Label htmlFor="oc-proceso">Proceso</Label>
               <Select
                 id="oc-proceso"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={proceso}
                 onChange={(e) => setProceso(e.target.value as 'inyectado' | 'porcionado')}
               >
@@ -205,7 +205,7 @@ function RegistrarOrdenAcondicionamientoForm() {
               <Label htmlFor="oc-estado">Estado</Label>
               <Select
                 id="oc-estado"
-                className="h-9"
+                className="h-10 sm:h-9"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as OrdenDespachoStatus)}
               >
@@ -231,7 +231,7 @@ function RegistrarOrdenAcondicionamientoForm() {
             <Button
               type="submit"
               size="lg"
-              className="h-9 px-8"
+              className="h-10 w-full px-8 sm:h-9 sm:w-auto"
               disabled={!clienteId || !transferOrderId || !processDate || crear.isPending}
             >
               <Save className="size-5" />

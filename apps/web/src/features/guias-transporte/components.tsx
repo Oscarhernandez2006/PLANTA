@@ -297,7 +297,7 @@ function CamionesTiendas({
               type="button"
               onClick={() => setActivo(k)}
               className={cn(
-                'flex items-center gap-2 rounded-lg border-2 px-3 py-1.5 text-left text-sm transition-colors',
+                'flex min-h-10 items-center gap-2 rounded-lg border-2 px-3 py-1.5 text-left text-sm transition-colors',
                 k === sel ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40',
                 !camionValido(x) || !n ? 'border-dashed' : '',
               )}
@@ -388,7 +388,7 @@ function CamionesTiendas({
           <Store className="size-4 text-primary" /> Tiendas y su camión
         </p>
         <div className="scrollbar-app max-h-[40vh] overflow-auto rounded-lg border border-border">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[36rem] text-sm">
             <thead className="sticky top-0 bg-muted text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Remisión</th>
@@ -419,7 +419,7 @@ function CamionesTiendas({
                           title={`Camión ${k + 1}`}
                           onClick={() => setAsignacion({ ...asignacion, [t.pickingId]: k })}
                           className={cn(
-                            'h-7 min-w-9 rounded-md border px-2 text-xs font-semibold transition-colors',
+                            'h-9 min-w-10 rounded-md border px-2 text-xs font-semibold transition-colors sm:h-7 sm:min-w-9',
                             asignacion[t.pickingId] === k
                               ? 'border-primary bg-primary text-primary-foreground'
                               : 'border-border text-muted-foreground hover:border-primary/50',
@@ -607,7 +607,7 @@ export function CierreDespachoDialog({
                 </p>
               ) : (
                 <div className="scrollbar-app max-h-[45vh] overflow-auto rounded-lg border border-border">
-                  <table className="w-full text-sm">
+                  <table className="w-full min-w-[48rem] text-sm">
                     <thead className="sticky top-0 bg-muted text-left text-xs uppercase text-muted-foreground">
                       <tr>
                         <th className="w-10 px-3 py-2" />
@@ -666,7 +666,7 @@ export function CierreDespachoDialog({
                 Si no eliges un punto de envío, el despacho sale a nombre de {cliente.concepto}.
               </p>
             </div>
-            <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
               <Button variant="outline" onClick={onClose}>
                 Cancelar
               </Button>
@@ -743,7 +743,7 @@ export function CierreDespachoDialog({
             )}
               </>
             )}
-            <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
               <Button variant="outline" onClick={() => setPaso(1)} disabled={ocupado}>
                 Atrás
               </Button>

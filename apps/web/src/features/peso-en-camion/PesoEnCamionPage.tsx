@@ -488,10 +488,10 @@ export function PesoEnCamionPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="lg"
-            className="h-12 px-6 text-base [&_svg]:size-6"
+            className="h-10 px-4 text-base sm:h-12 sm:px-6 [&_svg]:size-6"
             title="Guardar toda la información"
             onClick={guardar}
             disabled={saving}
@@ -506,17 +506,17 @@ export function PesoEnCamionPage() {
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Nueva guía / limpiar"
             onClick={limpiar}
           >
             <Eraser className="size-5" />
           </Button>
-          <span className="mx-1 h-10 w-px bg-border" />
+          <span className="mx-1 hidden h-10 w-px bg-border sm:block" />
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Editar guía seleccionada"
             onClick={editar}
             disabled={!selectedGuia}
@@ -526,7 +526,7 @@ export function PesoEnCamionPage() {
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Imprimir recibo (PDF)"
             onClick={imprimir}
             disabled={!selectedGuia && !editingId}
@@ -536,7 +536,7 @@ export function PesoEnCamionPage() {
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Cerrar guía seleccionada"
             onClick={cerrar}
             disabled={!selectedGuia || closeGuia.isPending}
@@ -546,7 +546,7 @@ export function PesoEnCamionPage() {
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7 text-red-600 hover:bg-red-50 hover:text-red-700"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7 text-red-600 hover:bg-red-50 hover:text-red-700"
             title="Borrar guía seleccionada"
             onClick={borrar}
             disabled={!selectedGuia || deleteGuia.isPending}
@@ -560,7 +560,7 @@ export function PesoEnCamionPage() {
           <Button
             variant="outline"
             size="icon"
-            className="size-12 [&_svg]:size-7"
+            className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Refrescar guías abiertas"
             onClick={() => abiertas.refetch()}
             disabled={abiertas.isFetching}
@@ -573,7 +573,7 @@ export function PesoEnCamionPage() {
       </div>
 
       {/* Avisos flotantes: no empujan el formulario ni la tabla */}
-      <div className="pointer-events-none fixed left-1/2 top-24 z-50 flex w-[30rem] max-w-[calc(100vw-3rem)] -translate-x-1/2 flex-col gap-2">
+      <div className="pointer-events-none fixed left-1/2 top-20 z-50 flex w-[30rem] max-w-[calc(100vw-1.5rem)] sm:top-24 -translate-x-1/2 flex-col gap-2">
         {saveError && (
           <div className="pointer-events-auto flex items-start gap-3 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-700 shadow-lg animate-in fade-in-0 slide-in-from-top-2">
             <span className="flex-1">{saveError}</span>
@@ -757,14 +757,15 @@ export function PesoEnCamionPage() {
       </div>
 
       {/* Guías abiertas / Observaciones */}
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Alto mínimo: pestañas + buscador + encabezado + 5 filas sin scroll interno. */}
+      <Card className="flex min-h-[25rem] flex-1 flex-col overflow-hidden">
         <div className="shrink-0 px-4 pt-2">
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
         </div>
 
         {tab === 'guias' ? (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex shrink-0 items-center gap-3 px-4 py-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 sm:gap-3">
               <div className="relative w-full max-w-md">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -780,7 +781,7 @@ export function PesoEnCamionPage() {
               </span>
             </div>
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto border-t border-border">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[56rem] text-sm">
             <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
               <tr className="border-b border-border text-left text-[0.8rem] font-semibold text-foreground/70 [&>th]:h-10 [&>th]:px-3 [&>th]:whitespace-nowrap">
                 <th className="w-10" />

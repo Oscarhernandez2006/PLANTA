@@ -31,7 +31,7 @@ export function ProductosTab({
             key={c.value}
             onClick={() => setCategoria(c.value)}
             className={cn(
-              'h-9 rounded-md border text-sm font-semibold uppercase tracking-wide transition-colors',
+              'h-9 truncate rounded-md border px-1 text-sm font-semibold uppercase tracking-wide transition-colors',
               categoria === c.value
                 ? 'border-emerald-600 bg-emerald-600 text-white'
                 : 'border-input bg-card text-foreground hover:bg-muted/60',

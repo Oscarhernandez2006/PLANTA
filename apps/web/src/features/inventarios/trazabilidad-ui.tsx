@@ -114,7 +114,7 @@ export function Dato({ label, valor, ancho, resaltar }: { label: string; valor: 
 
 export function Tabla({ columnas, filas }: { columnas: string[]; filas: ReactNode[][] }) {
   return (
-    <div className="overflow-auto rounded-md border border-border">
+    <div className="scrollbar-app overflow-auto rounded-md border border-border">
       <table className="w-full whitespace-nowrap text-sm tabular-nums">
         <thead className="bg-muted text-left">
           <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:text-muted-foreground">
@@ -147,7 +147,7 @@ export interface Etapa {
 /** Barra de etapas: verde si ocurrió, gris si no tiene información; al tocarla baja hasta el paso. */
 export function Etapas({ etapas }: { etapas: Etapa[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 px-6 py-2.5">
+    <div className="flex flex-wrap items-center gap-1 px-3 py-2.5 sm:px-6">
       {etapas.map((e, i) => (
         <div key={e.id} className="flex items-center gap-1">
           {i > 0 && <span className={cn('h-0.5 w-3', e.hecho ? 'bg-emerald-500' : 'bg-border')} />}
@@ -188,7 +188,7 @@ export function Resumen({
   vista?: ReactNode;
 }) {
   return (
-    <div className="grid items-start gap-4 rounded-xl border border-border bg-muted/30 p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid items-start gap-4 rounded-xl border border-border bg-muted/30 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-lg px-3 py-1.5 text-sm font-bold tracking-wide', estado.className)}>{estado.label}</span>
@@ -209,7 +209,7 @@ export function Resumen({
           ))}
         </div>
       </div>
-      {vista && <div className="flex justify-center self-center pt-6">{vista}</div>}
+      {vista && <div className="scrollbar-app flex min-w-0 max-w-full justify-center-safe self-center overflow-x-auto pt-6">{vista}</div>}
     </div>
   );
 }
@@ -232,7 +232,7 @@ export function Acciones({
     window.setTimeout(() => setAviso(null), 3500);
   };
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {codigo && (
         <Button
           variant="outline"

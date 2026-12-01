@@ -145,7 +145,7 @@ export function TrazabilidadEtiquetaDialog({
       volver={volver}
       title="Trazabilidad de la etiqueta"
       description={t ? `${t.etiqueta.codigo ?? '—'} · ${t.etiqueta.productoCodigo} ${t.etiqueta.productoNombre}` : undefined}
-      className="mt-0 max-h-[calc(100vh-3rem)] max-w-[min(94vw,88rem)]"
+      className="mt-0 max-h-[calc(100dvh-3rem)] max-w-[min(94vw,88rem)]"
       scrollInterno
       subencabezado={t && !isLoading && <Etapas etapas={etapasEtiqueta(t, primerAnimal.data)} />}
       acciones={t && !isLoading && <Acciones codigo={t.etiqueta.codigo} onReimprimir={t.etiqueta.anulada ? undefined : reimprimir} onPdf={(m) => pdfEtiqueta(m, t)} />}
@@ -661,12 +661,12 @@ function LoteCanales({
             {a.canalTipo ? ` · ${CANAL_TIPO_LABEL[a.canalTipo]}` : ''}
           </p>
         </div>
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center justify-center gap-2 sm:gap-3">
           <button type="button" className={btn} onClick={() => ir(-1)} disabled={animales.length < 2} aria-label="Animal anterior">
             <ChevronLeft className="size-5" />
           </button>
           {a.canalTipo ? (
-            <div className="flex min-w-0 flex-wrap justify-center gap-4">
+            <div className="scrollbar-app flex min-w-0 flex-wrap justify-center-safe gap-4 overflow-x-auto">
               {a.piezasAnimal.map((p) => (
                 // El presinto mide ~26 cm: se muestra a escala para que quepan los dos lado a lado.
                 <div key={p.id} style={{ zoom: 0.46 }}>
@@ -714,7 +714,7 @@ function Canales({
   }, [actual]);
 
   return (
-    <div ref={caja} className="relative max-h-[18rem] overflow-auto rounded-md border border-border">
+    <div ref={caja} className="scrollbar-app relative max-h-[18rem] overflow-auto rounded-md border border-border">
       <table className="w-full whitespace-nowrap text-sm tabular-nums">
         <thead className="sticky top-0 z-10 bg-muted text-left">
           <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:text-muted-foreground">

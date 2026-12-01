@@ -213,7 +213,7 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
       onClose={onClose}
       title=""
       className={cn(
-        'mt-0 h-[calc(100vh-3rem)] max-h-[calc(100vh-3rem)] [&>div:first-child]:items-center [&>div:first-child]:px-4 [&>div:first-child]:py-2.5 [&_[data-dialog-body]]:p-3',
+        'mt-0 h-[calc(100dvh-3rem)] max-h-[calc(100dvh-3rem)] [&>div:first-child]:items-center [&>div:first-child]:px-4 [&>div:first-child]:py-2.5 [&_[data-dialog-body]]:p-3',
         varias ? 'max-w-[min(96vw,76rem)]' : 'max-w-[min(96vw,56rem)]',
       )}
       scrollInterno
@@ -225,8 +225,8 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
       }
     >
       {varias ? (
-        <div className="flex h-full min-h-[20rem] gap-3">
-          <nav aria-label="Remisiones" className="scrollbar-app w-64 shrink-0 space-y-3 overflow-auto">
+        <div className="flex h-full min-h-[20rem] flex-col gap-3 lg:flex-row">
+          <nav aria-label="Remisiones" className="scrollbar-app max-h-48 w-full shrink-0 space-y-3 overflow-auto lg:max-h-none lg:w-64">
             <p className="px-1 text-xs text-muted-foreground">
               {formatDC(orden.dcNumber)} · <b className="text-foreground">{orden.remisiones} remisiones</b> en{' '}
               {orden.guias.length} guía{orden.guias.length === 1 ? '' : 's'}
@@ -270,7 +270,7 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
               ))
             )}
           </nav>
-          <MarcoPdf url={url} error={error || remisiones.isError} className="h-full min-w-0 flex-1 overflow-hidden rounded-md border" />
+          <MarcoPdf url={url} error={error || remisiones.isError} className="min-h-[20rem] min-w-0 flex-1 overflow-hidden rounded-md border lg:h-full" />
         </div>
       ) : (
         <MarcoPdf url={url} error={error} className="h-full min-h-[20rem] overflow-hidden rounded-md border" />

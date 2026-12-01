@@ -112,7 +112,7 @@ export function PermisosPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_1fr]">
           {/* Usuarios */}
-          <Card className="flex max-h-[calc(100vh-12rem)] flex-col overflow-hidden">
+          <Card className="flex max-h-[24rem] flex-col overflow-hidden lg:max-h-[calc(100dvh-12rem)]">
             <div className="border-b border-border p-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -125,7 +125,7 @@ export function PermisosPage() {
                 />
               </div>
             </div>
-            <ul className="min-h-0 flex-1 divide-y divide-border overflow-auto">
+            <ul className="scrollbar-app min-h-0 flex-1 divide-y divide-border overflow-auto">
               {usuarios.isLoading ? (
                 <li className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
                   <LoaderCircle className="size-4 animate-spin" /> Cargando…

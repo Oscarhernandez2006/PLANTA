@@ -190,8 +190,8 @@ function LoteDetalle({
   return (
     <Card className="flex flex-col overflow-hidden">
       {/* Cabecera del lote */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-3 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" onClick={onBack}>
             <ArrowLeft className="size-4" /> Cambiar lote
           </Button>
@@ -210,7 +210,7 @@ function LoteDetalle({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {data.subproductoDestino === 'firmante' && <SalidaPanel data={data} />}
           <Button
             variant="outline"
@@ -265,8 +265,8 @@ function ResumenPanel({ data }: { data: SubLoteDetail }) {
         Resumen por producto (lotes {data.references.join(', ')} · {data.cliente}) — suma
         de todos los animales, para verificar que la información sea real.
       </div>
-      <div className="overflow-auto">
-        <table className="w-full text-sm">
+      <div className="scrollbar-app overflow-auto">
+        <table className="w-full whitespace-nowrap text-sm">
           <thead>
             <tr className="border-y border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-5 py-2">Código</th>
@@ -307,8 +307,8 @@ function ResumenPanel({ data }: { data: SubLoteDetail }) {
       <div className="border-t border-border px-5 py-3 text-sm font-semibold">
         Totalizado por categoría
       </div>
-      <div className="overflow-auto pb-4">
-        <table className="w-full text-sm">
+      <div className="scrollbar-app overflow-auto pb-4">
+        <table className="w-full whitespace-nowrap text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-5 py-2">Categoría</th>
@@ -542,9 +542,9 @@ function ChecklistView({
     ) ?? null;
 
   return (
-    <div className="grid border-t border-border md:grid-cols-[3fr_1fr]">
+    <div className="grid border-t border-border lg:grid-cols-[3fr_1fr]">
       {/* Izquierda: ítems del lote, divididos en 3 columnas por categoría */}
-      <div className="md:border-r md:border-border">
+      <div className="lg:border-r lg:border-border">
         <div className="px-4 py-2 text-sm font-semibold">
           Por registrar ({pendientes.length})
         </div>
@@ -620,7 +620,7 @@ function ChecklistView({
                       <span>Revisión</span>
                     </span>
                   </div>
-                  <ul className="max-h-[420px] divide-y divide-border overflow-auto overscroll-contain sm:max-h-none sm:min-h-0 sm:flex-1">
+                  <ul className="scrollbar-app max-h-[420px] divide-y divide-border overflow-auto overscroll-contain sm:max-h-none sm:min-h-0 sm:flex-1">
                     {filas.map((ai) => {
                       const key = `${ai.animal.eventoId}:${ai.item.tipo}`;
                       const activo = key === selectedKey;

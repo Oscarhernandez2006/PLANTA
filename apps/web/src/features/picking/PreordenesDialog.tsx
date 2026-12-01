@@ -191,17 +191,17 @@ function Lista({
 
   if (picking.isLoading)
     return (
-      <div className="flex items-center gap-2 p-6 text-muted-foreground">
+      <div className="flex items-center gap-2 p-3 text-muted-foreground sm:p-6">
         <LoaderCircle className="size-5 animate-spin" /> Cargando…
       </div>
     );
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-1 sm:p-6">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Avance de la orden</p>
-          <p className="text-3xl font-bold tabular-nums">{p?.porcentaje == null ? '—' : `${p.porcentaje.toLocaleString('es-CO')}%`}</p>
+          <p className="text-2xl font-bold tabular-nums sm:text-3xl">{p?.porcentaje == null ? '—' : `${p.porcentaje.toLocaleString('es-CO')}%`}</p>
           {!!p?.kgPedidos && <p className="text-xs text-muted-foreground">{kg(p.kgPedidos)} kg pedidos</p>}
         </div>
         <input
@@ -237,9 +237,9 @@ function Lista({
             return (
               <div
                 key={pre.id}
-                className={cn('flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0', completa && 'bg-emerald-50')}
+                className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-3 last:border-b-0 sm:flex-nowrap sm:px-4', completa && 'bg-emerald-50')}
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                   <p className="truncate font-semibold uppercase">{pre.nombre}</p>
                   <p className="text-xs text-muted-foreground">
                     {pre.ocNumero ? `OC ${pre.ocNumero} · ` : 'Sin orden de compra · '}
@@ -251,7 +251,7 @@ function Lista({
                       <UserRound className="size-3.5" /> {pre.asignado.nombre}
                       <button
                         type="button"
-                        className="ml-1 rounded px-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="ml-1 rounded px-1.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 sm:py-0"
                         disabled={liberar.isPending}
                         onClick={() => soltar(pre)}
                       >
@@ -268,7 +268,7 @@ function Lista({
                     </div>
                   )}
                 </div>
-                <div className="w-24 text-right">
+                <div className="mr-auto w-24 text-left sm:mr-0 sm:text-right">
                   <p className={cn('text-xl font-bold tabular-nums', completa && 'text-emerald-700')}>
                     {pre.porcentaje == null ? '—' : `${pct.toLocaleString('es-CO')}%`}
                   </p>
@@ -347,12 +347,12 @@ function Mapeo({
   }
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-1 sm:p-6">
       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
         Estos PLU del cliente aún no tienen producto. Elige el equivalente: queda guardado y la próxima vez se importa solo.
       </p>
       <div className="scrollbar-app max-h-[50vh] overflow-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[36rem] text-sm">
           <thead className="sticky top-0 z-10 bg-muted text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="w-28 px-3 py-2 text-left">PLU</th>
@@ -379,7 +379,7 @@ function Mapeo({
         </table>
       </div>
       {error && <MensajeError texto={error} />}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" className="h-12 px-5" onClick={onVolver}>
           <ArrowLeft className="size-5" /> Cancelar
         </Button>
@@ -481,13 +481,13 @@ function Editar({
 
   if (!cargada)
     return (
-      <div className="flex items-center gap-2 p-6 text-muted-foreground">
+      <div className="flex items-center gap-2 p-3 text-muted-foreground sm:p-6">
         <LoaderCircle className="size-5 animate-spin" /> Cargando…
       </div>
     );
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-1 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-[180px_120px_minmax(0,1fr)]">
         <Campo label="N.º orden de compra" value={ocNumero} onChange={(v) => setOcNumero(v.slice(0, 40))} placeholder="Ej. 4501234" />
         <Campo label="Cód. tienda" value={tiendaCodigo} onChange={(v) => setTiendaCodigo(v.slice(0, 20))} placeholder="Opcional" />
@@ -507,7 +507,7 @@ function Editar({
       </div>
 
       <div className="scrollbar-app max-h-[40vh] overflow-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[36rem] text-sm">
           <thead className="sticky top-0 bg-muted text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left">Producto</th>
@@ -588,7 +588,7 @@ function Editar({
       )}
       {error && <MensajeError texto={error} />}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" className="h-12 px-5" onClick={onVolver}>
           <ArrowLeft className="size-5" /> Volver
         </Button>

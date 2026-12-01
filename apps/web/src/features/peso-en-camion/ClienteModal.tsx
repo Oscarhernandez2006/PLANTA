@@ -124,7 +124,7 @@ export function ClienteModal({
               <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
             )}
           </div>
-          <div className="max-h-64 overflow-auto rounded-lg border border-border">
+          <div className="scrollbar-app max-h-64 overflow-auto rounded-lg border border-border">
             <Table>
               <THead className="sticky top-0 bg-muted/40">
                 <TR>

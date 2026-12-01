@@ -107,9 +107,9 @@ export function LoginPage() {
   }, [step, cedula, pin, submitting, checking]);
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-dvh overflow-y-auto bg-background">
       {/* Panel de marca — visible en pantallas medianas y grandes */}
-      <div className="relative hidden w-1/2 overflow-hidden bg-sidebar lg:block">
+      <div className="relative hidden min-h-dvh w-1/2 overflow-hidden bg-sidebar lg:block">
         {/* Carrusel de fondo */}
         <PhotoCarousel className="absolute inset-0" />
         {/* Overlay sutil para resaltar los logos */}
@@ -139,24 +139,24 @@ export function LoginPage() {
       </div>
 
       {/* Panel de acceso */}
-      <div className="flex w-full flex-col items-center justify-center gap-6 bg-muted/40 px-5 py-6 lg:w-1/2">
+      <div className="flex min-w-0 w-full flex-col items-center justify-center gap-4 bg-muted/40 px-3 py-4 sm:gap-6 sm:px-5 sm:py-6 lg:w-1/2">
         {/* Marca fuera de la tarjeta, como encabezado de la pantalla */}
-        <div className="flex items-center gap-3">
+        <div className="flex max-w-full items-center gap-3">
           <div className="brillo-diamante shrink-0 rounded-full">
             <img
               src={logoSantaCruz}
               alt="Agropecuaria Santa Cruz"
-              className="h-[4.5rem] object-contain"
+              className="h-14 object-contain sm:h-[4.5rem]"
             />
           </div>
-          <div className="font-['Montserrat'] text-[#1F2937]">
-            <p className="texto-diamante text-5xl font-extrabold leading-[0.9] tracking-tight">SIGPRO</p>
-            <p className="mt-1.5 whitespace-nowrap text-[0.72rem] font-bold uppercase tracking-wide">
+          <div className="min-w-0 font-['Montserrat'] text-[#1F2937]">
+            <p className="texto-diamante text-4xl font-extrabold leading-[0.9] tracking-tight sm:text-5xl">SIGPRO</p>
+            <p className="mt-1.5 text-[0.62rem] font-bold uppercase tracking-wide sm:whitespace-nowrap sm:text-[0.72rem]">
               Sistema de gestión de producción
             </p>
           </div>
         </div>
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card px-8 py-7 shadow-xl shadow-slate-900/5">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card px-4 py-5 shadow-xl shadow-slate-900/5 sm:px-8 sm:py-7">
           {step === 'pin' && (
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -168,7 +168,7 @@ export function LoginPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-9 shrink-0"
+                className="h-10 shrink-0 sm:h-9"
                 disabled={submitting}
                 onClick={() => {
                   setStep('cedula');
@@ -201,14 +201,14 @@ export function LoginPage() {
           )}
 
           <Numpad
-            className={step === 'pin' ? 'mt-4' : 'mt-6'}
+            className={step === 'pin' ? 'mt-4' : 'mt-4 sm:mt-6'}
             onDigit={handleDigit}
             onBackspace={handleBackspace}
             onClear={handleClear}
             disabled={submitting}
           />
 
-          <div className={step === 'pin' ? 'mt-4' : 'mt-6'}>
+          <div className={step === 'pin' ? 'mt-4' : 'mt-4 sm:mt-6'}>
             {step === 'cedula' ? (
               <Button
                 size="lg"
@@ -250,11 +250,11 @@ const DESHABILITADO = 'disabled:bg-muted disabled:text-muted-foreground disabled
 
 function CedulaDisplay({ value }: { value: string }) {
   return (
-    <div className="flex h-16 items-center justify-center rounded-xl border border-border bg-card px-4 text-3xl font-semibold tracking-[0.2em] tabular-nums">
+    <div className="flex h-14 min-w-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-card px-3 text-2xl font-semibold tracking-[0.12em] tabular-nums sm:h-16 sm:px-4 sm:text-3xl sm:tracking-[0.2em]">
       {value ? (
         value
       ) : (
-        <span className="text-2xl tracking-normal text-muted-foreground/50">
+        <span className="truncate text-xl tracking-normal text-muted-foreground/50 sm:text-2xl">
           Número de cédula
         </span>
       )}
@@ -265,7 +265,7 @@ function CedulaDisplay({ value }: { value: string }) {
 function PinDisplay({ length }: { length: number }) {
   const dots = Math.max(length, MIN_PIN);
   return (
-    <div className="flex items-center justify-center gap-3">
+    <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
       {Array.from({ length: dots }).map((_, i) => (
         <span
           key={i}

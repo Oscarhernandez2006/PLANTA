@@ -102,7 +102,7 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Buscar módulo por nombre o por lo que hace…"
-          className="h-14 w-full rounded-xl border border-border bg-card pl-12 pr-12 text-lg shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-12 w-full rounded-xl border border-border bg-card pl-12 pr-12 text-base shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-14 sm:text-lg"
         />
         {texto && (
           <button
@@ -116,9 +116,14 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        {/* Áreas de trabajo */}
-        <nav className={cn('scrollbar-app w-64 shrink-0 space-y-1 overflow-y-auto pr-1', q && 'opacity-40')}>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row md:gap-4">
+        {/* Áreas de trabajo: fila deslizable en celular, columna en pantallas medianas en adelante. */}
+        <nav
+          className={cn(
+            'scrollbar-app flex shrink-0 gap-1 overflow-x-auto pb-1 md:block md:w-64 md:space-y-1 md:overflow-y-auto md:overflow-x-visible md:pb-0 md:pr-1',
+            q && 'opacity-40',
+          )}
+        >
           {secciones.map((s) => {
             const activa = !q && s.title === seccion;
             const Icono = s.icon;
@@ -131,12 +136,12 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
                   setSeccion(s.title);
                 }}
                 className={cn(
-                  'flex h-14 w-full items-center gap-3 rounded-xl px-3 text-left text-[0.95rem] font-semibold transition-colors',
+                  'flex h-12 w-auto shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[0.95rem] font-semibold transition-colors md:h-14 md:w-full',
                   activa ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-accent',
                 )}
               >
                 <Icono className={cn('size-5 shrink-0', !activa && 'text-muted-foreground')} />
-                <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                <span className="min-w-0 flex-1 whitespace-nowrap md:truncate">{s.title}</span>
                 <span
                   className={cn(
                     'rounded-full px-2 text-xs tabular-nums',
@@ -195,7 +200,7 @@ function Fila({
       disabled={item.proximamente}
       title={item.proximamente ? 'Módulo en construcción: próximamente' : undefined}
       className={cn(
-        'group flex min-h-20 w-full items-center gap-4 rounded-xl border px-4 py-3 text-left transition-colors',
+        'group flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors sm:min-h-20 sm:gap-4 sm:px-4',
         item.proximamente
           ? 'cursor-not-allowed border-dashed border-border bg-muted/20 opacity-70'
           : 'hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10',

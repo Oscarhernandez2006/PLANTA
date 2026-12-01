@@ -317,7 +317,8 @@ function Resumen({ d }: { d: Resumen }) {
       </Grafica>
 
       <Grafica titulo="Por tipo de proceso">
-        <div className={alto}>
+        <div className="scrollbar-app overflow-x-auto">
+        <div className={cn(alto, 'min-w-[28rem]')}>
           {d.tipos.length ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={d.tipos} layout="vertical" margin={{ top: 0, right: 90, left: 8, bottom: 0 }}>
@@ -336,10 +337,12 @@ function Resumen({ d }: { d: Resumen }) {
             <SinDatos />
           )}
         </div>
+        </div>
       </Grafica>
 
       <Grafica titulo="Productos acondicionados" subtitulo="Productos con más kilos y su participación en la salida">
-        <div className={alto}>
+        <div className="scrollbar-app overflow-x-auto">
+        <div className={cn(alto, 'min-w-[28rem]')}>
           {top.length ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={top} layout="vertical" margin={{ top: 0, right: 64, left: 8, bottom: 0 }}>
@@ -356,6 +359,7 @@ function Resumen({ d }: { d: Resumen }) {
             <SinDatos />
           )}
         </div>
+        </div>
       </Grafica>
     </div>
   );
@@ -369,7 +373,7 @@ function TablaProcesos({ d, margen, setMargen }: { d: Resumen; margen: number; s
 
   return (
     <Card className="shrink-0 overflow-hidden">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-3 py-3 sm:px-4">
         <p className="text-sm text-muted-foreground">Toca un proceso para ver su costo por producto, el precio sugerido y los servicios cobrados.</p>
         <div className="flex items-center gap-2">
           <Label htmlFor="ac-margen" className="whitespace-nowrap">Margen objetivo</Label>

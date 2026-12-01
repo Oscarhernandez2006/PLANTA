@@ -545,7 +545,7 @@ export function EmbalajeDesposte({
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
   return (
-    <div className="grid h-full min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-3 xl:h-full xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_340px]">
       {alerta && (
         <div key={alerta.id} className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4">
           <div
@@ -742,7 +742,7 @@ export function EmbalajeDesposte({
         )}
 
         {/* Etiquetas hechas */}
-        <div className="flex min-h-40 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex min-h-[18rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Etiquetas <span className="tabular-nums text-foreground">({etiquetas.length})</span>
@@ -775,7 +775,7 @@ export function EmbalajeDesposte({
             )}
           </div>
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto text-sm">
-            <table className="w-full tabular-nums">
+            <table className="w-full whitespace-nowrap tabular-nums">
               <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="[&>th]:h-9 [&>th]:px-3">
                   <th>Pieza</th>
@@ -908,7 +908,7 @@ export function EmbalajeDesposte({
             }
             className="mt-1 flex items-baseline justify-end gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3"
           >
-            <span className="text-5xl font-bold tabular-nums">{netoTexto}</span>
+            <span className="text-4xl font-bold tabular-nums sm:text-5xl">{netoTexto}</span>
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
           </div>
         </div>
@@ -1031,7 +1031,7 @@ export function EmbalajeDesposte({
                       setPidiendoSobrante(false);
                       void etiquetarEn(t.tiendaId, t.codigo, true, !alVacio);
                     }}
-                    className="flex h-14 items-center justify-between rounded-md border-2 border-border bg-card px-4 text-left text-lg font-semibold uppercase hover:bg-muted disabled:opacity-40"
+                    className="flex min-h-14 items-center justify-between gap-3 rounded-md border-2 border-border bg-card px-4 py-2 text-left text-base font-semibold uppercase hover:bg-muted disabled:opacity-40 sm:text-lg"
                   >
                     <span>
                       <span className="tabular-nums">{prefijo}-{t.codigo}</span> · {t.nombre}

@@ -72,8 +72,8 @@ export function InventariosPage() {
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <Warehouse className="size-8 text-primary" />
-        <div>
+        <Warehouse className="size-8 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold">Inventarios</h1>
           <p className="text-sm text-muted-foreground">
             {vista === 'tablero'
@@ -83,7 +83,7 @@ export function InventariosPage() {
                 : 'Existencias por cava de canales y subproductos, y por bodega de cada cliente.'}
           </p>
         </div>
-        <div role="radiogroup" className="ml-auto flex items-center gap-1 rounded-lg bg-muted p-1">
+        <div role="radiogroup" className="flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:ml-auto sm:w-auto">
           {(
             [
               { key: 'tablero', label: 'Tablero' },
@@ -100,7 +100,7 @@ export function InventariosPage() {
                 setVista(v.key);
               }}
               className={cn(
-                'flex h-10 items-center rounded-md px-4 text-sm font-semibold transition-colors',
+                'flex h-10 flex-1 items-center justify-center rounded-md px-3 text-sm font-semibold transition-colors sm:flex-none sm:px-4',
                 vista === v.key
                   ? 'bg-card text-primary shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',
@@ -155,13 +155,13 @@ export function InventariosPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="min-h-[25rem] flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             {tab === 'bodegas' ? (
               <BodegasTab />
             ) : tab.startsWith('cava-') ? (
               <CavaTab key={tab} cava={tab.replace('cava-', '')} />
             ) : (
-              <div className="h-full overflow-auto">
+              <div className="scrollbar-app h-full overflow-auto">
                 <CavaSubproductoTab key={tab} cava={tab.replace('sub-', '')} />
               </div>
             )}
@@ -247,7 +247,7 @@ function CavaTab({ cava }: { cava: string }) {
             { value: 'orden', label: 'En orden / proceso' },
           ]}
         />
-        <div className="ml-auto text-right text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground sm:ml-auto sm:text-right">
           <span className="font-semibold text-foreground">{filtradas.length}</span> canal(es) ·{' '}
           <span className="font-semibold text-foreground">{filtradas.reduce((sum, r) => sum + r.pesoKg, 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</span>
         </div>
@@ -255,7 +255,7 @@ function CavaTab({ cava }: { cava: string }) {
       {!filtradas.length ? (
         <Empty text="No hay canales con estos filtros." />
       ) : (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
     <table className="w-full whitespace-nowrap text-sm">
       <thead className="sticky top-0 z-10 bg-muted text-left">
         <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-semibold">

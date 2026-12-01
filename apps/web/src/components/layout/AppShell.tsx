@@ -66,16 +66,16 @@ export function AppShell() {
 
   const Icono = itemActual?.icon;
   const barraBtn =
-    'flex h-11 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors hover:bg-accent active:bg-accent';
+    'flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-accent active:bg-accent sm:px-3.5';
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <header className="flex h-20 shrink-0 items-center gap-2 border-b border-border bg-card px-3 text-foreground shadow-sm">
-        <div className="mr-3 flex shrink-0 items-center gap-2.5">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <header className="flex h-16 shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 text-foreground shadow-sm sm:h-20 sm:gap-2 sm:px-3">
+        <div className="mr-1 flex shrink-0 items-center gap-2.5 sm:mr-3">
           <div className="brillo-diamante shrink-0 rounded-full">
-            <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="size-16 object-contain" />
+            <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="size-11 object-contain sm:size-16" />
           </div>
-          <span className="texto-diamante font-['Montserrat'] text-[2rem] font-extrabold leading-none tracking-tight">
+          <span className="texto-diamante hidden font-['Montserrat'] text-2xl font-extrabold leading-none tracking-tight sm:inline lg:text-[2rem]">
             SIGPRO
           </span>
         </div>
@@ -83,10 +83,11 @@ export function AppShell() {
           type="button"
           onClick={() => setMenuAbierto((v) => !v)}
           aria-expanded={menuAbierto}
+          aria-label={menuAbierto ? 'Cerrar menú' : 'Menú'}
           className={cn(barraBtn, 'border border-border', menuAbierto && 'bg-accent')}
         >
           {menuAbierto ? <X className="size-5" /> : <LayoutGrid className="size-5" />}
-          {menuAbierto ? 'Cerrar' : 'Menú'}
+          <span className="hidden sm:inline">{menuAbierto ? 'Cerrar' : 'Menú'}</span>
         </button>
         <button
           type="button"
@@ -99,13 +100,13 @@ export function AppShell() {
         </button>
 
         {Icono && (
-          <div className="ml-2 flex min-w-0 items-center gap-2.5 border-l border-border pl-4">
-            <Icono className="size-5 shrink-0 text-muted-foreground" />
-            <span className="truncate text-lg font-semibold">{itemActual?.label}</span>
+          <div className="ml-1 flex min-w-0 items-center gap-2 border-l border-border pl-2 sm:ml-2 sm:gap-2.5 sm:pl-4">
+            <Icono className="hidden size-5 shrink-0 text-muted-foreground sm:block" />
+            <span className="truncate text-sm font-semibold sm:text-lg">{itemActual?.label}</span>
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
           <div className="hidden max-w-60 lg:block">
             <AvisoActualizacion estado={actualizacion} />
           </div>
@@ -114,7 +115,7 @@ export function AppShell() {
             <span className="max-w-40 truncate">{estacion}</span>
             {versionApp && <span>· v{versionApp}</span>}
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="hidden items-center gap-2.5 sm:flex">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
               {user ? initials(user.fullName) : '—'}
             </div>
@@ -123,7 +124,7 @@ export function AppShell() {
               <p className="truncate text-xs text-muted-foreground">{area}</p>
             </div>
           </div>
-          <button type="button" onClick={logout} className={cn(barraBtn, 'text-muted-foreground hover:text-foreground')}>
+          <button type="button" onClick={logout} aria-label="Salir" className={cn(barraBtn, 'text-muted-foreground hover:text-foreground')}>
             <LogOut className="size-5" />
             <span className="hidden sm:inline">Salir</span>
           </button>
@@ -132,11 +133,11 @@ export function AppShell() {
 
       <div className="relative flex flex-1 flex-col overflow-hidden">
         {menuAbierto && (
-          <div className="absolute inset-0 z-40 bg-background px-4 py-5 sm:px-6">
+          <div className="absolute inset-0 z-40 bg-background px-3 py-4 sm:px-6 sm:py-5">
             <MenuModulos actual={moduloActual} onElegir={(ruta) => (ruta === moduloActual ? setMenuAbierto(false) : navigate(ruta))} />
           </div>
         )}
-        <main className="scrollbar-app flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <main className="scrollbar-app flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5">
           <div className="mx-auto flex h-full w-full max-w-[1800px] flex-col">
             {/* Entrar por URL a un módulo sin permiso lleva al inicio. */}
             {sinAcceso ? (

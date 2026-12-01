@@ -106,7 +106,8 @@ export function ResultadosPage() {
       </div>
 
       <Card className="shrink-0 overflow-hidden">
-        <table className="w-full border-collapse text-sm">
+        <div className="scrollbar-app overflow-x-auto">
+        <table className="w-full min-w-[56rem] border-collapse text-sm">
           <thead>
             <tr>
               <th className={cn(th, 'text-left')}>Proceso</th>
@@ -139,6 +140,7 @@ export function ResultadosPage() {
             ))}
           </tbody>
         </table>
+        </div>
         {!d.filas.length && <SinDatos texto="Sin procesos valorizados en el periodo" />}
       </Card>
 

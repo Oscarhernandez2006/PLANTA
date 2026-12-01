@@ -102,13 +102,13 @@ export function GuiasTransportePage() {
             Vehículo y conductor de cada despacho. Las órdenes DC se amarran a la guía al cerrarlas.
           </p>
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 sm:w-auto">
           <Label htmlFor="guias-buscar">Buscar</Label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="guias-buscar"
-              className="h-10 w-56 pl-8"
+              className="h-10 w-full pl-8 sm:w-56"
               placeholder="GM, placa o conductor"
               value={buscar}
               onChange={(e) => setBuscar(e.target.value)}
@@ -142,9 +142,9 @@ export function GuiasTransportePage() {
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="scrollbar-app min-h-0 overflow-auto rounded-xl border border-border bg-card">
-          <Table>
+      <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="scrollbar-app min-h-[25rem] overflow-auto rounded-xl border border-border bg-card lg:min-h-0">
+          <Table className="whitespace-nowrap">
             <THead>
               <TR>
                 <TH>Guía</TH>
@@ -204,7 +204,7 @@ export function GuiasTransportePage() {
           </Table>
         </div>
 
-        <aside className="flex min-h-0 flex-col rounded-xl border border-border bg-card p-4">
+        <aside className="flex min-h-[16rem] flex-col rounded-xl border border-border bg-card p-4 lg:min-h-0">
           {!elegida ? (
             <p className="m-auto text-center text-sm text-muted-foreground">
               Selecciona una guía para ver sus órdenes de despacho y descargar las remisiones.
@@ -212,8 +212,8 @@ export function GuiasTransportePage() {
           ) : (
             <>
               <div className="shrink-0 space-y-1 border-b border-border pb-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl font-bold text-primary">{formatGM(elegida.numero)}</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <span className="text-xl font-bold text-primary sm:text-2xl">{formatGM(elegida.numero)}</span>
                   <span className="text-sm text-muted-foreground">{formatFechaDia(elegida.fecha)}</span>
                 </div>
                 <p className="text-sm">
