@@ -10,6 +10,10 @@ export type TipoPesaje = 'individual' | 'promediado';
 export interface PesoEnPie {
   id: string;
   reference: number;
+  /** Turno semanal (consecutivo de lunes a domingo, como en Sacrificio). */
+  turno: number;
+  /** Marca del animal: año (2) + semana ISO (2) + turno (4), ej. 26490046. */
+  codigo: string;
   bpReference: number;
   bcReference: number | null;
   date: string;
@@ -104,6 +108,8 @@ export function useBpPreview(bcReference: number | null) {
         await api.get<{
           bpReference: number;
           nextAnimal: number;
+          nextTurno: number;
+          nextCodigo: string;
           existing: boolean;
         }>(
           '/peso-en-pie/bp-preview',
@@ -144,6 +150,10 @@ export function useRegistrarPromediado() {
           bpReference: number;
           desde: number;
           hasta: number;
+          turnoDesde: number;
+          turnoHasta: number;
+          codigoDesde: string | null;
+          codigoHasta: string | null;
         }>('/peso-en-pie/promediado', input)
       ).data,
     onSuccess: () => {
@@ -216,6 +226,8 @@ export interface GuiaCerrada {
 export interface AnimalRepesaje {
   id: string;
   reference: number;
+  turno: number;
+  codigo: string;
   bpReference: number;
   tipoAnimal: string | null;
   corral: string | null;
@@ -295,6 +307,8 @@ export function useRepesarAnimal() {
         await api.post<{
           repesado: {
             reference: number;
+            turno: number;
+            codigo: string | null;
             pesoAnteriorKg: number;
             pesoNuevoKg: number;
             mermaKg: number;

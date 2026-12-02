@@ -87,7 +87,7 @@ export function TallerDespostePage() {
     <div className="scrollbar-app flex h-full flex-col gap-4 overflow-y-auto pr-1">
       <Encabezado
         titulo="Taller de desposte"
-        descripcion="Rendimiento de canales a cortes por orden de producción, con datos de Canal Fría y Rotulado Desposte."
+        descripcion="Rendimiento de canales a cortes por orden de producción, con datos de Canal Fría y Desposte Etiquetado."
         cargando={q.isFetching}
         onRefrescar={() => q.refetch()}
       />

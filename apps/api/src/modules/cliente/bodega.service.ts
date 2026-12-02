@@ -10,8 +10,16 @@ const bodegaSelect = {
   active: true,
 } as const;
 
-function duplicado(err: unknown, nombre?: string) {
+function duplicado(err: unknown, nombre?: string, code?: number) {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    const campos = String((err.meta as { target?: unknown } | undefined)?.target ?? '');
+    if (campos.includes('code')) {
+      return new ConflictException(
+        code != null
+          ? `El código ${code} ya lo tiene otra bodega; usa otro.`
+          : 'Otro usuario registró una bodega al mismo tiempo; intenta de nuevo.',
+      );
+    }
     return new ConflictException(`Ya existe la bodega ${nombre} para este cliente.`);
   }
   return null;
@@ -42,12 +50,19 @@ export class BodegaService {
   async create(clienteId: string, dto: CreateBodegaDto) {
     await this.list(clienteId);
     try {
-      return await this.prisma.bodega.create({
-        data: { clienteId, nombre: dto.nombre },
-        select: bodegaSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        // Serializa los consecutivos para que dos usuarios no tomen el mismo.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('bodega:code'))`;
+        // Con códigos manuales la secuencia de la BD ya no sirve: se usa max + 1.
+        const code =
+          dto.code ?? ((await tx.bodega.aggregate({ _max: { code: true } }))._max.code ?? 0) + 1;
+        return tx.bodega.create({
+          data: { clienteId, nombre: dto.nombre, code },
+          select: bodegaSelect,
+        });
       });
     } catch (err) {
-      throw duplicado(err, dto.nombre) ?? err;
+      throw duplicado(err, dto.nombre, dto.code) ?? err;
     }
   }
 

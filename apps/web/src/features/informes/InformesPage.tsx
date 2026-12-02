@@ -90,16 +90,23 @@ import {
 } from './produccion-export';
 
 const INFORMES = [
-  { key: 'canal-caliente', label: 'Canal caliente', descripcion: 'Pesaje y órdenes de proceso', disponible: true },
-  { key: 'produccion', label: 'Producción', descripcion: 'Órdenes, piezas y rotulado', disponible: true },
   { key: 'sacrificio', label: 'Sacrificio', descripcion: 'Guías y animales sacrificados', disponible: true },
+  { key: 'canal-caliente', label: 'Canal caliente', descripcion: 'Pesaje y órdenes de proceso', disponible: true },
   { key: 'proceso-general', label: 'Proceso general', descripcion: 'Trazabilidad por orden de beneficio', disponible: true },
+  { key: 'produccion', label: 'Producción', descripcion: 'Órdenes, piezas y rotulado', disponible: true },
   { key: 'despachos', label: 'Despachos', descripcion: 'Guías de transporte / remisiones', disponible: true },
-  { key: 'canal-fria', label: 'Canal fría', descripcion: 'Próximamente', disponible: false },
-  { key: 'productos', label: 'Productos', descripcion: 'Próximamente', disponible: false },
 ] as const;
 
 type InformeKey = (typeof INFORMES)[number]['key'];
+
+/** Cada área del menú tiene su módulo de informes con sus propios tipos. */
+const GRUPOS_INFORME = {
+  beneficio: { titulo: 'Informe Beneficio', informes: ['sacrificio', 'canal-caliente', 'proceso-general'] },
+  desposte: { titulo: 'Informe Desposte', informes: ['produccion'] },
+  logistica: { titulo: 'Informes Logística', informes: ['despachos'] },
+} as const satisfies Record<string, { titulo: string; informes: readonly InformeKey[] }>;
+
+export type GrupoInforme = keyof typeof GRUPOS_INFORME;
 
 type RangoInforme = { desde: string; hasta: string };
 const PeriodoInforme = createContext<{
@@ -118,8 +125,10 @@ function rangoReciente(dias: number): RangoInforme {
   return { desde: desplazarFecha(hasta, 1 - dias), hasta };
 }
 
-export function InformesPage() {
-  const [seleccionado, setSeleccionado] = useState<InformeKey>('canal-caliente');
+export function InformesPage({ grupo }: { grupo: GrupoInforme }) {
+  const config = GRUPOS_INFORME[grupo];
+  const informes = INFORMES.filter((i) => (config.informes as readonly InformeKey[]).includes(i.key));
+  const [seleccionado, setSeleccionado] = useState<InformeKey>(informes[0].key);
   const [periodo, setPeriodo] = useState('30');
   const [rango, setRango] = useState(() => rangoReciente(30));
   const actual = INFORMES.find((i) => i.key === seleccionado);
@@ -134,7 +143,7 @@ export function InformesPage() {
         <div className="flex items-center gap-3">
         <FileBarChart className="size-9 shrink-0 text-primary" />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Informes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{config.titulo}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">Consulta, analiza y exporta la información operativa de planta.</p>
         </div>
         </div>
@@ -160,7 +169,7 @@ export function InformesPage() {
         <nav aria-label="Tipos de informe" className="order-1 min-w-0 lg:col-start-1 lg:row-start-2 lg:self-stretch lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-2 lg:shadow-sm">
           <p className="px-2 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase lg:pt-2">Tipos de informe</p>
           <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/50 p-1 sm:grid-cols-3 lg:grid-cols-1 lg:bg-transparent lg:p-0">
-            {INFORMES.map((i) => (
+            {informes.map((i) => (
               <button
                 key={i.key}
                 type="button"
@@ -798,7 +807,7 @@ function DetalleProduccionDialog({
                   {d.etiquetado.length === 0 ? (
                     <tr>
                       <td colSpan={10} className={cn(cel, 'py-6 text-muted-foreground')}>
-                        Aún no hay productos etiquetados en Rotulado Desposte para esta orden.
+                        Aún no hay productos etiquetados en Desposte Etiquetado para esta orden.
                       </td>
                     </tr>
                   ) : (
@@ -1309,7 +1318,7 @@ function DetalleSacrificioDialog({
                     </th>
                   </tr>
                   <tr>
-                    <th className={cn(cab, 'text-center')}>No.</th>
+                    <th className={cn(cab, 'text-center')}>Guía de movilización</th>
                     <th className={cn(cab, 'text-center')}>Proveedor</th>
                     <th className={cn(cab, 'text-center')}>Procedencia</th>
                   </tr>
@@ -1351,7 +1360,6 @@ function DetalleSacrificioDialog({
                   {filas.map((f) => (
                     <tr key={f.turno} className="even:bg-muted/30">
                       <td className={cel}>{f.no}</td>
-                      <td className={cel}>{f.guia}</td>
                       <td className={cel}>{f.ref}</td>
                       <td className={cel}>{f.tipo}</td>
                       <td className={cel}>{f.codigo}</td>

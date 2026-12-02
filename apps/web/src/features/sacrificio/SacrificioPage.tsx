@@ -356,7 +356,7 @@ function DevolverTurnoDialog({
 }: {
   open: boolean;
   evento: SacrificioDetail['eventos'][number] | null;
-  /** Turno del día del animal a devolver. */
+  /** Turno semanal del animal a devolver. */
   turno: string | null;
   pending: boolean;
   onClose: () => void;

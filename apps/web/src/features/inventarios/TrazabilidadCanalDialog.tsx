@@ -392,6 +392,20 @@ function InformeCanal({
                 kgs(p.pesoKg),
               ])}
             />
+            {t.canal.ediciones.length > 0 && (
+              <Tabla
+                columnas={['Edición', 'Peso antes', 'Peso después', 'Destino antes', 'Destino después', 'Fecha y hora', 'Editado por']}
+                filas={t.canal.ediciones.map((x, i) => [
+                  `Edición ${i + 1}`,
+                  kgs(x.pesoAnteriorKg),
+                  kgs(x.pesoNuevoKg),
+                  x.destinoAnterior || '—',
+                  x.destinoNuevo || '—',
+                  fechaHora(x.at),
+                  x.por ?? '—',
+                ])}
+              />
+            )}
           </div>
           {t.canal.canalTipo && (
             <figure className="scrollbar-app min-w-0 max-w-full space-y-6 overflow-x-auto pt-10">

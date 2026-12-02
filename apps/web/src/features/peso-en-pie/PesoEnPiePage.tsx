@@ -63,6 +63,9 @@ import {
   type PesoCamionGuia,
 } from '../peso-en-camion/api';
 
+/** Kg que el total en pie puede pasar del neto de báscula camión (igual que en la API). */
+const TOLERANCIA_PIE_KG = 30;
+
 function num(s: string) {
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;
@@ -282,12 +285,13 @@ export function PesoEnPiePage() {
   // Consecutivo del próximo animal dentro de la guía (A01, A02…): visible
   // antes de pesar para que el operario marque el animal antes de la báscula.
   // En repesaje es el siguiente animal en el orden original.
+  // Marca: año (2) + semana ISO (2) + turno semanal (4), ej. 26490046.
   const proximoAnimal = enRepesaje
     ? animalRepesar
-      ? formatAnimalCorto(animalRepesar.reference)
+      ? animalRepesar.codigo
       : null
     : guiaSeleccionada && !guiaCompleta && bpPreview.data
-      ? formatAnimalCorto(bpPreview.data.nextAnimal)
+      ? bpPreview.data.nextCodigo
       : null;
   const camposFaltantes = [
     !guiaSeleccionada && 'Guía de movilización',
@@ -386,7 +390,7 @@ export function PesoEnPiePage() {
       entrarRepesaje(detalle);
       const primero = detalle.items[0];
       avisar(
-        `Repesaje iniciado (ronda ${detalle.repesajeRonda}). Repesa en el mismo orden${primero ? `, empezando por ${formatAnimalCorto(primero.reference)}` : ''}.`,
+        `Repesaje iniciado (ronda ${detalle.repesajeRonda}). Repesa en el mismo orden${primero ? `, empezando por ${formatAnimalCorto(primero.turno)}` : ''}.`,
       );
     } catch (error) {
       setConfirmarRepesaje(null);
@@ -459,7 +463,7 @@ export function PesoEnPiePage() {
       return;
     }
     if (pesoNum <= 0) {
-      setSaveError(`Falta el peso del animal ${formatAnimalCorto(animalRepesar.reference)}.`);
+      setSaveError(`Falta el peso del animal ${formatAnimalCorto(animalRepesar.turno)}.`);
       return;
     }
     setSaveError(null);
@@ -479,7 +483,7 @@ export function PesoEnPiePage() {
         );
       } else {
         avisar(
-          `Animal ${formatAnimalCorto(r.reference)} repesado: ${kg(r.pesoNuevoKg)} kg (antes ${kg(r.pesoAnteriorKg)} kg, merma ${kg(r.mermaKg)} kg).`,
+          `Animal ${r.codigo ?? formatAnimalCorto(r.turno)} repesado: ${kg(r.pesoNuevoKg)} kg (antes ${kg(r.pesoAnteriorKg)} kg, merma ${kg(r.mermaKg)} kg).`,
         );
       }
     } catch (error) {
@@ -503,9 +507,9 @@ export function PesoEnPiePage() {
       setSaveError(`Esta guía ya tiene registrados sus ${animalesObjetivo} animales.`);
       return;
     }
-    if (netoCamion != null && totalKg + pesoNum > netoCamion + 1e-6) {
+    if (netoCamion != null && totalKg + pesoNum > netoCamion + TOLERANCIA_PIE_KG + 1e-6) {
       setSaveError(
-        `El total en pie (${kg(totalKg + pesoNum)} kg) superaría el neto de báscula camión (${kg(netoCamion)} kg). Disponible: ${kg(Math.max(netoCamion - totalKg, 0))} kg.`,
+        `El total en pie (${kg(totalKg + pesoNum)} kg) superaría el neto de báscula camión (${kg(netoCamion)} kg) más la tolerancia de ${TOLERANCIA_PIE_KG} kg. Disponible: ${kg(Math.max(netoCamion + TOLERANCIA_PIE_KG - totalKg, 0))} kg.`,
       );
       return;
     }
@@ -534,7 +538,7 @@ export function PesoEnPiePage() {
       limpiarCaptura();
       const siguiente = animalesRegistrados + 1;
       setNotice(
-        `Animal A${String(created.reference).padStart(2, '0')} (${formatBP(created.bpReference)}) guardado. ${siguiente} de ${animalesObjetivo} animales de la guía.`,
+        `Animal ${created.codigo} (${formatBP(created.bpReference)}) guardado. ${siguiente} de ${animalesObjetivo} animales de la guía.`,
       );
       window.setTimeout(() => setNotice(null), 3500);
     } catch (error) {
@@ -619,7 +623,7 @@ export function PesoEnPiePage() {
       setPromediado(null);
       setPeso('');
       avisar(
-        `Pesaje promediado: ${r.creados} animales (${formatAnimalCorto(r.desde)} a ${formatAnimalCorto(r.hasta)}) con ${kg2(r.pesoKg)} kg cada uno.`,
+        `Pesaje promediado: ${r.creados} animales (${r.codigoDesde ?? formatAnimalCorto(r.turnoDesde)} a ${r.codigoHasta ?? formatAnimalCorto(r.turnoHasta)}) con ${kg2(r.pesoKg)} kg cada uno.`,
         5000,
       );
     } catch (error) {
@@ -657,7 +661,7 @@ export function PesoEnPiePage() {
         .slice()
         .sort((a, b) => a.reference - b.reference)
         .map((r) => ({
-          registro: formatAnimal(r.bpReference, r.reference),
+          registro: formatAnimal(r.bpReference, r.turno),
           animal: r.animalNo ?? String(r.reference),
           tipo: r.tipoAnimal ?? '',
           cantidad: r.pesoTotalKg ?? 0,
@@ -673,7 +677,7 @@ export function PesoEnPiePage() {
   // Papelera: borra el animal seleccionado (registrado por error).
   async function borrarAnimal() {
     if (!animalSel) return;
-    const nombre = formatAnimal(animalSel.bpReference, animalSel.reference);
+    const nombre = formatAnimal(animalSel.bpReference, animalSel.turno);
     if (
       !window.confirm(
         `¿Seguro que querés borrar el animal ${nombre} (${kg(animalSel.pesoTotalKg)} kg)? Esta acción no se puede deshacer.`,
@@ -703,7 +707,7 @@ export function PesoEnPiePage() {
       }),
     });
     setEditandoAnimal(null);
-    avisar(`Animal ${formatAnimal(r.bpReference, r.reference)} actualizado.`);
+    avisar(`Animal ${formatAnimal(r.bpReference, r.turno)} actualizado.`);
   }
 
   async function cerrarGuia() {
@@ -1013,23 +1017,28 @@ export function PesoEnPiePage() {
         <div className="mt-2 flex h-16 items-stretch gap-2 sm:col-span-2 lg:mt-0">
           <div
             className={cn(
-              'relative flex h-16 w-20 shrink-0 items-center justify-center rounded-sm border-2 px-2 sm:w-28',
-              proximoAnimal
-                ? 'border-emerald-400 bg-emerald-50'
-                : 'border-border bg-card',
+              'relative flex h-16 w-40 shrink-0 items-center justify-center rounded-sm border-2 px-2 sm:w-48',
+              'border-border bg-card',
             )}
-            title="Consecutivo que se asignará al guardar este animal"
+            title="Marca del animal: año + semana + turno semanal que se asignará al guardar"
           >
             <span className="absolute -top-3 left-3 bg-background px-1.5 text-sm font-medium">
               Animal:
             </span>
             <span
               className={cn(
-                'text-3xl font-bold tabular-nums',
-                proximoAnimal ? 'text-emerald-700' : 'text-muted-foreground/40',
+                'text-2xl font-bold tabular-nums sm:text-3xl',
+                proximoAnimal ? 'text-foreground' : 'text-muted-foreground/40',
               )}
             >
-              {proximoAnimal ?? '—'}
+              {proximoAnimal ? (
+                <>
+                  <span className="text-red-600">{proximoAnimal.slice(0, 4)}</span>
+                  {proximoAnimal.slice(4)}
+                </>
+              ) : (
+                '—'
+              )}
             </span>
           </div>
           <div
@@ -1459,7 +1468,7 @@ function AnimalesRepesajeTable({
           return (
             <TR key={a.id} className={cn(modoRepesaje && esSiguiente && 'bg-emerald-50')}>
               <TD className="whitespace-nowrap font-medium tabular-nums">
-                {formatAnimal(a.bpReference, a.reference)}
+                {formatAnimal(a.bpReference, a.turno)}
               </TD>
               <TD className="whitespace-nowrap">{a.tipoAnimal ?? '—'}</TD>
               <TD className="whitespace-nowrap">{a.corral ? `Corral ${a.corral}` : '—'}</TD>
@@ -1678,7 +1687,7 @@ function EditarAnimalDialog({
     <Dialog
       open
       onClose={onClose}
-      title={`Editar animal ${formatAnimal(reporte.bpReference, reporte.reference)}`}
+      title={`Editar animal ${formatAnimal(reporte.bpReference, reporte.turno)}`}
       description={`Guía ${reporte.guia ?? '—'} · ${reporte.date}`}
       className="max-w-lg"
     >
@@ -1803,7 +1812,7 @@ function AnimalRow({
     >
       <TD className="tabular-nums">{index + 1}</TD>
       <TD className="whitespace-nowrap tabular-nums">
-        {formatAnimal(reporte.bpReference, reporte.reference)}
+        {formatAnimal(reporte.bpReference, reporte.turno)}
       </TD>
       <TD className="whitespace-nowrap">{reporte.tipoAnimal ?? '—'}</TD>
       <TD className="whitespace-nowrap">{reporte.corral ? `Corral ${reporte.corral}` : '—'}</TD>

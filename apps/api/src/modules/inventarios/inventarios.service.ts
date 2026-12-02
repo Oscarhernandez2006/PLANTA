@@ -1404,6 +1404,7 @@ export class InventariosService {
           },
         },
         trasladosCava: { orderBy: { createdAt: 'asc' } },
+        ediciones: { orderBy: { editedAt: 'asc' } },
         despacho: {
           include: {
             dispatchOrder: {
@@ -1510,6 +1511,7 @@ export class InventariosService {
     const ids = new Set<string>([orden.createdById, e.operatorId, p.operatorId]);
     if (e.pielOperatorId) ids.add(e.pielOperatorId);
     e.pielEdiciones.forEach((x) => ids.add(x.editedById));
+    p.ediciones.forEach((x) => ids.add(x.editedById));
     if (orden.subproductoRetiroById) ids.add(orden.subproductoRetiroById);
     if (camion) ids.add(camion.createdById);
     if (pie) {
@@ -1638,6 +1640,14 @@ export class InventariosService {
         bodega: p.bodega,
         destino: p.destino,
         observaciones: p.observaciones,
+        ediciones: p.ediciones.map((x) => ({
+          pesoAnteriorKg: Number(x.pesoAnteriorKg),
+          pesoNuevoKg: Number(x.pesoNuevoKg),
+          destinoAnterior: x.destinoAnterior,
+          destinoNuevo: x.destinoNuevo,
+          at: x.editedAt.toISOString(),
+          por: quien(x.editedById),
+        })),
         piezasAnimal: e.canalPiezas
           .sort((a, b) => ordenPieza[a.pieza] - ordenPieza[b.pieza])
           .map((x) => ({

@@ -35,7 +35,9 @@ const DESCRIPCION: Record<string, string> = {
   '/recibo-canal': 'Órdenes para recibir canales externas',
   '/recibo-posta': 'Órdenes para recibir en posta',
   '/clientes': 'Clientes, tiendas, bodegas y puntos de envío',
-  '/informes': 'Informes de sacrificio, despacho y producción',
+  '/informes/beneficio': 'Informes de sacrificio, canal caliente y proceso general',
+  '/informes/desposte': 'Informe de producción del desposte',
+  '/informes/logistica': 'Informe de despachos',
   '/talleres/desposte': 'Rendimiento y resultado del desposte',
   '/talleres/acondicionamiento': 'Rendimiento del acondicionamiento',
   '/talleres/resultados': 'Utilidad y resultados del mes',
@@ -83,8 +85,13 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
 
   const todos = grupos.flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.title })));
 
+  // Grupo de un solo módulo con el mismo nombre (p. ej. Clientes): abre el módulo directo.
+  const directo = (g: NavGroup) => (g.items.length === 1 && g.items[0].label === g.title ? g.items[0] : null);
+  const conSubmodulos = grupos.filter((g) => !directo(g));
+
   const [seccion, setSeccion] = useState<string>(
-    () => grupos.find((g) => g.items.some((i) => i.to === actual))?.title ?? grupos[0]?.title ?? '',
+    () =>
+      conSubmodulos.find((g) => g.items.some((i) => i.to === actual))?.title ?? conSubmodulos[0]?.title ?? '',
   );
 
   const q = normalizar(texto.trim());
@@ -92,7 +99,12 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
     ? todos.filter((i) => normalizar(`${i.label} ${i.grupo} ${DESCRIPCION[i.to] ?? ''}`).includes(q))
     : (grupos.find((g) => g.title === seccion)?.items.map((i) => ({ ...i, grupo: seccion })) ?? []);
 
-  const secciones = grupos.map((g) => ({ title: g.title, icon: g.items[0].icon, total: g.items.length }));
+  const secciones = grupos.map((g) => ({
+    title: g.title,
+    icon: g.items[0].icon,
+    total: g.items.length,
+    directo: directo(g),
+  }));
 
   return (
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col">
@@ -133,7 +145,8 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
                 type="button"
                 onClick={() => {
                   setTexto('');
-                  setSeccion(s.title);
+                  if (s.directo) onElegir(s.directo.to);
+                  else setSeccion(s.title);
                 }}
                 className={cn(
                   'flex h-12 w-auto shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[0.95rem] font-semibold transition-colors md:h-14 md:w-full',
@@ -142,14 +155,18 @@ export function MenuModulos({ onElegir, actual }: { onElegir: (ruta: string) => 
               >
                 <Icono className={cn('size-5 shrink-0', !activa && 'text-muted-foreground')} />
                 <span className="min-w-0 flex-1 whitespace-nowrap md:truncate">{s.title}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-2 text-xs tabular-nums',
-                    activa ? 'bg-white/20' : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {s.total}
-                </span>
+                {s.directo ? (
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <span
+                    className={cn(
+                      'rounded-full px-2 text-xs tabular-nums',
+                      activa ? 'bg-white/20' : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {s.total}
+                  </span>
+                )}
               </button>
             );
           })}

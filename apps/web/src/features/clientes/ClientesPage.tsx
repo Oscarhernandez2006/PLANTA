@@ -42,7 +42,6 @@ import {
   useCrearBodega,
   useCrearCliente,
   useCrearTienda,
-  useNextBodegaCode,
   useNextClienteCode,
   useNextTiendaCode,
   useOrdenesCliente,
@@ -654,12 +653,12 @@ function BodegasPanel({
   stock: Map<string, BodegaResumen>;
 }) {
   const bodegas = useBodegas(cliente.id);
-  const next = useNextBodegaCode();
   const crear = useCrearBodega(cliente.id);
   const actualizar = useActualizarBodega(cliente.id);
   // null = formulario cerrado; 'nueva' = registrando; Bodega = editando.
   const [form, setForm] = useState<Bodega | 'nueva' | null>(null);
   const [nombre, setNombre] = useState('');
+  const [codigo, setCodigo] = useState('');
   const [active, setActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const guardando = crear.isPending || actualizar.isPending;
@@ -669,9 +668,9 @@ function BodegasPanel({
   function abrir(b: Bodega | 'nueva') {
     setForm(b);
     setNombre(b === 'nueva' ? '' : b.nombre);
+    setCodigo(b === 'nueva' ? '' : String(b.code));
     setActive(b === 'nueva' ? true : b.active);
     setError(null);
-    if (b === 'nueva') void next.refetch();
   }
 
   function cerrar() {
@@ -682,9 +681,15 @@ function BodegasPanel({
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const code = Number(codigo);
+    if (!editando && (!Number.isInteger(code) || code < 1)) {
+      setError('El código debe ser un número entero mayor que 0.');
+      return;
+    }
     try {
-      if (editando) await actualizar.mutateAsync({ id: editando.id, nombre: nombre.trim(), active });
-      else await crear.mutateAsync({ nombre: nombre.trim() });
+      if (editando) {
+        await actualizar.mutateAsync({ id: editando.id, nombre: nombre.trim(), active });
+      } else await crear.mutateAsync({ nombre: nombre.trim(), code });
       cerrar();
     } catch (err) {
       setError(mensajeError(err, 'No se pudo guardar la bodega.'));
@@ -716,9 +721,11 @@ function BodegasPanel({
                   <Input
                     id="bodega-code"
                     className="h-10 sm:h-9 font-semibold tabular-nums"
-                    value={editando ? editando.code : (next.data?.next ?? '—')}
-                    disabled
-                    title="Consecutivo automático: se asigna al guardar."
+                    inputMode="numeric"
+                    value={codigo}
+                    onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    disabled={!!editando}
+                    title={editando ? 'El código no se puede cambiar después de crear la bodega.' : undefined}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -729,7 +736,6 @@ function BodegasPanel({
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     maxLength={120}
-                    placeholder={cliente.concepto}
                     autoFocus
                   />
                 </div>
@@ -753,7 +759,7 @@ function BodegasPanel({
                   <X className="size-4" />
                   Cancelar
                 </Button>
-                <Button type="submit" className="h-10 sm:h-9 px-6" disabled={nombre.trim().length < 2 || guardando}>
+                <Button type="submit" className="h-10 sm:h-9 px-6" disabled={nombre.trim().length < 2 || (!editando && !codigo.trim()) || guardando}>
                   <Save className="size-4" />
                   {guardando ? 'Guardando…' : 'Guardar'}
                 </Button>

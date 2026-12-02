@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CanalPiezaTipo } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { consecutivoBasesSemana } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
 import { agruparCanales } from '../../common/canales-traslado';
@@ -666,12 +667,8 @@ export class InformesService {
             select: { guia: true, proveedor: true, procedencia: true, referenciaLote: true },
           })
         : [],
-      // Consecutivo (turno) del día: animales de las órdenes previas del mismo día.
-      this.prisma.ordenBeneficio.findMany({
-        where: { plantId: ctx.plantId, deletedAt: null, date: orden.date },
-        orderBy: { reference: 'asc' },
-        select: { id: true, animalCount: true },
-      }),
+      // Turno semanal: animales de las órdenes previas de la misma semana.
+      consecutivoBasesSemana(this.prisma, ctx.plantId, [orden.date]),
       this.prisma.cliente.findUnique({
         where: { concepto: orden.cliente },
         select: { nit: true },
@@ -724,11 +721,7 @@ export class InformesService {
     );
     const pieDeSecuencia = (seq: number) =>
       piePorSecuencia.size ? piePorSecuencia.get(seq) : piePorReferencia.get(desfase + seq);
-    let base = 0;
-    for (const o of delDia) {
-      if (o.id === orden.id) break;
-      base += o.animalCount;
-    }
+    const base = delDia.get(orden.id) ?? 0;
     const finca = camiones[0]?.procedencia ?? animalesPie[0]?.procedencia ?? null;
     const r1 = (n: number) => Math.round(n * 100) / 100;
     const unicos = (vals: (string | null)[]) =>
@@ -755,7 +748,7 @@ export class InformesService {
       return {
         sequence: e.sequence,
         turno,
-        // Gancho = lote de la orden + turno del día (p. ej. 3-29).
+        // Gancho = lote de la orden + turno semanal (p. ej. 3-29).
         gancho: `${orden.reference}-${turno}`,
         guia: guia ?? pie?.guia ?? (guias.join(', ') || null),
         referencia: camionPorGuia.get(guia ?? pie?.guia ?? '')?.referenciaLote ?? null,
@@ -898,11 +891,7 @@ export class InformesService {
             },
           })
         : null,
-      this.prisma.ordenBeneficio.findMany({
-        where: { plantId: ctx.plantId, deletedAt: null, date: orden.date },
-        orderBy: { reference: 'asc' },
-        select: { id: true, animalCount: true },
-      }),
+      consecutivoBasesSemana(this.prisma, ctx.plantId, [orden.date]),
       this.prisma.cliente.findUnique({ where: { concepto: orden.cliente }, select: { nit: true } }),
     ]);
 
@@ -931,11 +920,7 @@ export class InformesService {
     const n = (d: { toString(): string } | null | undefined) => (d == null ? null : Number(d));
     const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-    let base = 0;
-    for (const o of delDia) {
-      if (o.id === orden.id) break;
-      base += o.animalCount;
-    }
+    const base = delDia.get(orden.id) ?? 0;
     const desfase = previas?._sum.animalCount ?? 0;
     const piePorReferencia = new Map(animalesPie.map((a) => [a.reference, a]));
     const piePorSecuencia = new Map(

@@ -25,13 +25,13 @@ const META: Record<
   }
 > = {
   desposte: {
-    title: 'Rotulado Desposte',
+    title: 'Desposte Etiquetado',
     subtitle: 'Embalaje y rotulado de producto en sala de desposte.',
     icon: RotuladoDesposteIcon,
     embalajeLabel: 'Embalaje',
   },
   acondicionamiento: {
-    title: 'Rotulado Acondicionamiento',
+    title: 'Etiquetado Acondicionamiento',
     subtitle: 'Rotulado de producto tras el acondicionamiento.',
     icon: RotuladoAcondicionamientoIcon,
     embalajeLabel: 'Rotulado',

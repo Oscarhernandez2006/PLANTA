@@ -381,6 +381,14 @@ export interface TrazabilidadCanal {
     bodega: string | null;
     destino: string | null;
     observaciones: string | null;
+    ediciones: {
+      pesoAnteriorKg: number;
+      pesoNuevoKg: number;
+      destinoAnterior: string | null;
+      destinoNuevo: string | null;
+      at: string;
+      por: string | null;
+    }[];
     piezasAnimal: {
       id: string;
       pieza: 'canal' | 'cizq' | 'cder';

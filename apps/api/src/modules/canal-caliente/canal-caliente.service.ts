@@ -10,11 +10,13 @@ import {
   OrdenBeneficioStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { consecutivoBasesSemana } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly, plantToday } from '../../common/plant-date';
 import { RegistrarCanalDto } from './dto/registrar-canal.dto';
 import { ClasificarAnimalDto } from './dto/clasificar-animal.dto';
 import { ClasificarPiezaDto } from './dto/clasificar-pieza.dto';
+import { EditarPiezaDto } from './dto/editar-pieza.dto';
 import { CAVA_CAPACIDAD } from './cava-capacidad';
 import { piezasEsperadas } from './piezas-esperadas';
 import { HistoricoBeneficioSync } from '../historico-sacrificio/historico-beneficio.sync';
@@ -58,26 +60,9 @@ export class CanalCalienteService {
     private readonly historico: HistoricoBeneficioSync,
   ) {}
 
-  /**
-   * Base del consecutivo global por día: para cada orden devuelve cuántos
-   * animales acumulan las órdenes previas del mismo día (por referencia).
-   */
-  private async consecutivoBases(plantId: string, dates: Date[]) {
-    const base = new Map<string, number>();
-    if (!dates.length) return base;
-    const all = await this.prisma.ordenBeneficio.findMany({
-      where: { plantId, deletedAt: null, date: { in: dates } },
-      orderBy: [{ date: 'asc' }, { reference: 'asc' }],
-      select: { id: true, date: true, animalCount: true },
-    });
-    const running = new Map<string, number>();
-    for (const o of all) {
-      const key = o.date.toISOString().slice(0, 10);
-      const acc = running.get(key) ?? 0;
-      base.set(o.id, acc);
-      running.set(key, acc + o.animalCount);
-    }
-    return base;
+  /** Base del turno semanal (lunes a domingo) de cada orden; ver `consecutivoBasesSemana`. */
+  private consecutivoBases(plantId: string, dates: Date[]) {
+    return consecutivoBasesSemana(this.prisma, plantId, dates);
   }
 
   /** NIT del catálogo Cliente para cada nombre de cliente (por concepto). */
@@ -377,6 +362,63 @@ export class CanalCalienteService {
     return { ok: true };
   }
 
+  /**
+   * Corrige el peso en caliente y/o el destino de una pieza ya pesada,
+   * dejando registro de cómo estaba, cómo quedó, quién y cuándo.
+   */
+  async editarPieza(ctx: AuthContext, piezaId: string, dto: EditarPiezaDto) {
+    const pieza = await this.prisma.canalPieza.findFirst({
+      where: {
+        id: piezaId,
+        evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null } },
+      },
+      select: {
+        id: true,
+        eventoId: true,
+        pesoKg: true,
+        destino: true,
+        despacho: { select: { id: true } },
+        despachoCanal: { select: { id: true } },
+      },
+    });
+    if (!pieza) throw new NotFoundException('Pieza no encontrada.');
+    if (pieza.despacho || pieza.despachoCanal) {
+      throw new BadRequestException('Esta pieza ya fue despachada: no se puede editar.');
+    }
+    const pesoAnterior = Number(pieza.pesoKg);
+    const pesoNuevo = dto.pesoKg != null ? Math.round(dto.pesoKg * 100) / 100 : pesoAnterior;
+    const destinoAnterior = pieza.destino ?? null;
+    const destinoNuevo =
+      dto.destino !== undefined ? dto.destino.trim().toUpperCase() || null : destinoAnterior;
+    const cambiaPeso = Math.round(pesoNuevo * 100) !== Math.round(pesoAnterior * 100);
+    const cambiaDestino = (destinoNuevo ?? '') !== (destinoAnterior ?? '');
+    if (!cambiaPeso && !cambiaDestino) {
+      throw new BadRequestException('No hay cambios: el peso y el destino son iguales a los registrados.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      // Optimista: si otro usuario la cambió mientras tanto, no se pisa.
+      const r = await tx.canalPieza.updateMany({
+        where: { id: pieza.id, pesoKg: pieza.pesoKg, destino: pieza.destino },
+        data: { pesoKg: pesoNuevo, destino: destinoNuevo },
+      });
+      if (r.count !== 1) {
+        throw new BadRequestException('La pieza cambió mientras la editabas. Vuelve a intentarlo.');
+      }
+      await tx.canalPiezaEdicion.create({
+        data: {
+          piezaId: pieza.id,
+          pesoAnteriorKg: pesoAnterior,
+          pesoNuevoKg: pesoNuevo,
+          destinoAnterior,
+          destinoNuevo,
+          editedById: ctx.userId,
+        },
+      });
+    });
+    if (cambiaPeso) await this.historico.sincronizarPorEvento(ctx.plantId, pieza.eventoId);
+    return { ok: true, pesoKg: pesoNuevo, destino: destinoNuevo };
+  }
+
   /** Registra el peso de una pieza del canal de un animal. */
   async registrar(ctx: AuthContext, dto: RegistrarCanalDto) {
     const evt = await this.prisma.ordenBeneficioEvento.findFirst({
@@ -427,7 +469,7 @@ export class CanalCalienteService {
     const incompleto = otros.find(
       (o) => o._count.canalPiezas < piezasEsperadas(o.canalTipo).length,
     );
-    // El turno ya no lo elige el operario: es el consecutivo del día del
+    // El turno ya no lo elige el operario: es el consecutivo semanal del
     // animal (mismo orden en que se tumbó), así que se calcula aquí.
     const bases = await this.consecutivoBases(ctx.plantId, [
       evt.ordenBeneficio.date,
@@ -601,6 +643,9 @@ export class CanalCalienteService {
       },
       orderBy: { weighedAt: 'desc' },
       include: {
+        _count: { select: { ediciones: true } },
+        despacho: { select: { id: true } },
+        despachoCanal: { select: { id: true } },
         evento: {
           include: {
             ordenBeneficio: {
@@ -643,6 +688,8 @@ export class CanalCalienteService {
       date: p.evento.ordenBeneficio.date.toISOString().slice(0, 10),
       guias: p.evento.ordenBeneficio.guias,
       expendio: p.evento.expendio,
+      ediciones: p._count.ediciones,
+      despachada: !!(p.despacho || p.despachoCanal),
     }));
   }
 

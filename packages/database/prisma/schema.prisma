@@ -1761,10 +1761,29 @@ model CanalPieza {
   trasladosCava CanalTraslado[]
   despacho      DispatchOrderItem?
   despachoCanal CanalDispatchOrderItem?
+  ediciones     CanalPiezaEdicion[]
 
   @@unique([eventoId, pieza])
   @@index([eventoId])
   @@map("canal_pieza")
+}
+
+// Corrección del peso en caliente y/o destino de una pieza ya pesada:
+// guarda cómo estaba antes, cómo quedó, quién y cuándo.
+model CanalPiezaEdicion {
+  id              String   @id @default(uuid()) @db.Uuid
+  piezaId         String   @map("canal_pieza_id") @db.Uuid
+  pesoAnteriorKg  Decimal  @map("peso_anterior_kg") @db.Decimal(12, 2)
+  pesoNuevoKg     Decimal  @map("peso_nuevo_kg") @db.Decimal(12, 2)
+  destinoAnterior String?  @map("destino_anterior")
+  destinoNuevo    String?  @map("destino_nuevo")
+  editedById      String   @map("edited_by") @db.Uuid
+  editedAt        DateTime @default(now()) @map("edited_at") @db.Timestamptz(6)
+
+  pieza CanalPieza @relation(fields: [piezaId], references: [id], onDelete: Cascade)
+
+  @@index([piezaId])
+  @@map("canal_pieza_edicion")
 }
 
 // ====================== HISTÓRICO SACRIFICIO ======================

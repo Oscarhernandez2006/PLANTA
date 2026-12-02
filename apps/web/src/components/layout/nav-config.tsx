@@ -59,13 +59,15 @@ export const navGroups: NavGroup[] = [
       { to: '/pieles', label: 'Pieles', icon: PielesIcon },
       { to: '/subproductos', label: 'Subproductos', icon: SubproductosIcon, proximamente: true },
       { to: '/canal-caliente', label: 'Canal Caliente', icon: CanalCalienteIcon },
+      { to: '/informes/beneficio', label: 'Informe Beneficio', icon: FileBarChart },
     ],
   },
   {
-    title: 'Rotulado',
+    title: 'Desposte',
     items: [
-      { to: '/rotulado-desposte', label: 'Rotulado Desposte', icon: RotuladoDesposteIcon },
-      { to: '/rotulado-acondicionamiento', label: 'Rotulado Acondicionamiento', icon: RotuladoAcondicionamientoIcon },
+      { to: '/rotulado-desposte', label: 'Desposte Etiquetado', icon: RotuladoDesposteIcon },
+      { to: '/rotulado-acondicionamiento', label: 'Etiquetado Acondicionamiento', icon: RotuladoAcondicionamientoIcon },
+      { to: '/informes/desposte', label: 'Informe Desposte', icon: FileBarChart },
     ],
   },
   {
@@ -85,6 +87,7 @@ export const navGroups: NavGroup[] = [
       { to: '/despacho-frio', label: 'Despacho Frío', icon: ThermometerSnowflake },
       { to: '/despacho-posta', label: 'Despacho Posta', icon: Beef },
       { to: '/guias-transporte', label: 'Guías de transporte', icon: ScrollText },
+      { to: '/informes/logistica', label: 'Informes Logística', icon: FileBarChart },
     ],
   },
   {
@@ -101,11 +104,8 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    title: 'Gestión de Terceros',
-    items: [
-      { to: '/clientes', label: 'Clientes', icon: Users },
-      { to: '/informes', label: 'Informes', icon: FileBarChart },
-    ],
+    title: 'Clientes',
+    items: [{ to: '/clientes', label: 'Clientes', icon: Users }],
   },
   {
     title: 'Talleres desposte',

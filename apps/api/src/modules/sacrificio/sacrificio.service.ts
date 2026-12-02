@@ -6,6 +6,7 @@ import {
 import { OrdenBeneficioStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
+import { consecutivoBasesSemana } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantToday } from '../../common/plant-date';
 import { itemsParaAnimal } from '../subproductos/subproducto-items';
@@ -17,27 +18,9 @@ const DIAS_FILTRO = 30;
 export class SacrificioService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Base del consecutivo global por día: para cada orden devuelve cuántos
-   * animales acumulan las órdenes previas del mismo día (ordenadas por
-   * referencia). Así N.º 1 empieza en 1, y la siguiente continúa la serie.
-   */
-  private async consecutivoBases(plantId: string, dates: Date[]) {
-    const base = new Map<string, number>();
-    if (!dates.length) return base;
-    const all = await this.prisma.ordenBeneficio.findMany({
-      where: { plantId, deletedAt: null, date: { in: dates } },
-      orderBy: [{ date: 'asc' }, { reference: 'asc' }],
-      select: { id: true, date: true, animalCount: true },
-    });
-    const running = new Map<string, number>();
-    for (const o of all) {
-      const key = o.date.toISOString().slice(0, 10);
-      const acc = running.get(key) ?? 0;
-      base.set(o.id, acc);
-      running.set(key, acc + o.animalCount);
-    }
-    return base;
+  /** Base del turno semanal (lunes a domingo) de cada orden; ver `consecutivoBasesSemana`. */
+  private consecutivoBases(plantId: string, dates: Date[]) {
+    return consecutivoBasesSemana(this.prisma, plantId, dates);
   }
 
   /** NIT del catálogo Cliente para cada nombre de cliente (por concepto). */
@@ -336,7 +319,7 @@ export class SacrificioService {
           },
         },
       });
-      // Turno del día del animal, para los mensajes.
+      // Turno semanal del animal, para los mensajes.
       const base = (await this.consecutivoBases(ctx.plantId, [ob.date])).get(ob.id) ?? 0;
       if (!last) {
         throw new BadRequestException(

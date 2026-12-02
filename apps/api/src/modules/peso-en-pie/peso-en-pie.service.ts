@@ -12,12 +12,16 @@ import type { AuthContext } from '../../common/auth/auth-context';
 import { SavePesoEnPieDto } from './dto/save-peso-en-pie.dto';
 import { PromediarGuiaDto } from './dto/promediar-guia.dto';
 import { plantToday } from '../../common/plant-date';
+import { claveSemana, codigoAnimal, consecutivoBasesSemana, semanaIso } from '../../common/turno-semanal';
 import { faltantesGuia } from '../peso-camion/peso-camion.service';
 
 function dateOnly(s?: string) {
   const str = s ?? plantToday();
   return { str, date: new Date(`${str}T00:00:00.000Z`) };
 }
+
+/** Kg que el total en pie puede pasar del neto de báscula camión. */
+const TOLERANCIA_PIE_KG = 30;
 
 /**
  * Solo se pesa en pie una guía ya cerrada en báscula camión y con toda su
@@ -65,10 +69,92 @@ function mermaPct(inicial: number, merma: number) {
 export class PesoEnPieService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private toDto(r: PesoEnPie) {
+  /**
+   * Turno semanal (consecutivo de lunes a domingo, igual que en Sacrificio):
+   * si el animal ya está en una orden de beneficio, es la base semanal de la
+   * orden + su secuencia; si no, el acumulado de las guías (BP) previas de la
+   * misma semana + su número dentro del BP. Cada BP reserva la cantidad de su guía.
+   */
+  private async turnosDia(
+    plantId: string,
+    rows: Pick<PesoEnPie, 'id' | 'date' | 'bpReference' | 'reference' | 'ordenBeneficioId' | 'ordenSequence'>[],
+  ) {
+    const turnos = new Map<string, number>();
+    if (!rows.length) return turnos;
+    const dates = [...new Set(rows.map((r) => r.date.getTime()))].map((t) => new Date(t));
+    const semanas = dates.map((d) => semanaIso(d));
+    const desde = new Date(Math.min(...semanas.map((x) => x.lunes.getTime())));
+    const hasta = new Date(Math.max(...semanas.map((x) => x.domingo.getTime())));
+    const [bps, obBase] = await Promise.all([
+      this.prisma.pesoEnPie.groupBy({
+        by: ['date', 'bpReference'],
+        where: { plantId, deletedAt: null, date: { gte: desde, lte: hasta } },
+        _count: { _all: true },
+        _max: { cantidad: true, reference: true },
+        orderBy: [{ date: 'asc' }, { bpReference: 'asc' }],
+      }),
+      consecutivoBasesSemana(this.prisma, plantId, dates),
+    ]);
+    const dia = (d: Date) => d.toISOString().slice(0, 10);
+    const bpOffset = new Map<string, number>();
+    const acumBp = new Map<string, number>();
+    for (const b of bps) {
+      const k = claveSemana(b.date);
+      const acc = acumBp.get(k) ?? 0;
+      bpOffset.set(`${dia(b.date)}|${b.bpReference}`, acc);
+      const tamano = Math.max(b._max.cantidad ?? 0, b._count._all, b._max.reference ?? 0);
+      acumBp.set(k, acc + tamano);
+    }
+    for (const r of rows) {
+      const base = r.ordenBeneficioId ? obBase.get(r.ordenBeneficioId) : undefined;
+      turnos.set(
+        r.id,
+        base != null && r.ordenSequence != null
+          ? base + r.ordenSequence
+          : (bpOffset.get(`${dia(r.date)}|${r.bpReference}`) ?? 0) + r.reference,
+      );
+    }
+    return turnos;
+  }
+
+  /** Turno semanal que tendría el animal `reference` del BP indicado. */
+  private async turnoPrevisto(plantId: string, date: Date, bpReference: number, reference: number) {
+    const existe = await this.prisma.pesoEnPie.count({
+      where: { plantId, deletedAt: null, date, bpReference },
+    });
+    if (existe) {
+      const t = await this.turnosDia(plantId, [
+        { id: '_', date, bpReference, reference, ordenBeneficioId: null, ordenSequence: null },
+      ]);
+      return t.get('_')!;
+    }
+    // BP nuevo: va después de los BP de la semana hasta ese día.
+    const bps = await this.prisma.pesoEnPie.groupBy({
+      by: ['date', 'bpReference'],
+      where: { plantId, deletedAt: null, date: { gte: semanaIso(date).lunes, lte: date } },
+      _count: { _all: true },
+      _max: { cantidad: true, reference: true },
+    });
+    return (
+      bps.reduce(
+        (s, b) => s + Math.max(b._max.cantidad ?? 0, b._count._all, b._max.reference ?? 0),
+        0,
+      ) + reference
+    );
+  }
+
+  /** Turno y código (AASSTTT) previstos del próximo animal. */
+  private async siguiente(plantId: string, date: Date, bpReference: number, reference: number) {
+    const nextTurno = await this.turnoPrevisto(plantId, date, bpReference, reference);
+    return { nextTurno, nextCodigo: codigoAnimal(date, nextTurno) };
+  }
+
+  private toDto(r: PesoEnPie, turno?: number) {
     return {
       id: r.id,
       reference: r.reference,
+      turno: turno ?? r.reference,
+      codigo: codigoAnimal(r.date, turno ?? r.reference),
       bpReference: r.bpReference,
       bcReference: r.bcReference,
       date: r.date.toISOString().slice(0, 10),
@@ -119,23 +205,35 @@ export class PesoEnPieService {
         ...(bcReference != null ? { bcReference } : { guia: guia?.trim() }),
       },
       orderBy: { reference: 'desc' },
-      select: { bpReference: true, reference: true },
+      select: { bpReference: true, reference: true, date: true },
     });
     if (existing) {
       return {
         bpReference: existing.bpReference,
         nextAnimal: existing.reference + 1,
+        ...(await this.siguiente(ctx.plantId, existing.date, existing.bpReference, existing.reference + 1)),
         existing: true,
       };
     }
 
-    const agg = await this.prisma.pesoEnPie.aggregate({
-      _max: { bpReference: true },
-      where: { plantId: ctx.plantId, deletedAt: null },
-    });
+    const [agg, camion] = await Promise.all([
+      this.prisma.pesoEnPie.aggregate({
+        _max: { bpReference: true },
+        where: { plantId: ctx.plantId, deletedAt: null },
+      }),
+      bcReference != null
+        ? this.prisma.pesoCamion.findFirst({
+            where: { plantId: ctx.plantId, deletedAt: null, reference: bcReference },
+            select: { date: true },
+          })
+        : null,
+    ]);
+    const bpReference = (agg._max.bpReference ?? 0) + 1;
+    const date = camion?.date ?? dateOnly().date;
     return {
-      bpReference: (agg._max.bpReference ?? 0) + 1,
+      bpReference,
       nextAnimal: 1,
+      ...(await this.siguiente(ctx.plantId, date, bpReference, 1)),
       existing: false,
     };
   }
@@ -170,7 +268,18 @@ export class PesoEnPieService {
     };
   }
 
+  /** DTO con el turno semanal calculado. */
+  private async conTurno(r: PesoEnPie) {
+    const t = await this.turnosDia(r.plantId, [r]);
+    return this.toDto(r, t.get(r.id));
+  }
+
   async create(ctx: AuthContext, dto: SavePesoEnPieDto) {
+    const rec = await this.createRaw(ctx, dto);
+    return this.conTurno(rec);
+  }
+
+  private async createRaw(ctx: AuthContext, dto: SavePesoEnPieDto) {
     const { date } = dateOnly(dto.date);
     return this.prisma.$transaction(async (tx) => {
       if (dto.guia?.trim()) {
@@ -237,7 +346,7 @@ export class PesoEnPieService {
           ...this.fields(dto),
         },
       });
-      return this.toDto(rec);
+      return rec;
     });
   }
 
@@ -273,7 +382,7 @@ export class PesoEnPieService {
       throw new BadRequestException('La guía no tiene cantidad de animales.');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const res = await this.prisma.$transaction(async (tx) => {
       // Mismo candado que `create`: serializa la numeración de BP y animales.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:pep`}))`;
       const guiaWhere = { plantId: ctx.plantId, date: camion.date, guia, deletedAt: null };
@@ -364,7 +473,7 @@ export class PesoEnPieService {
         );
       }
       return {
-        creados: creados.length,
+        creados,
         pesoKg,
         netoKg: neto,
         bpReference,
@@ -372,6 +481,20 @@ export class PesoEnPieService {
         hasta: reference + pendientes,
       };
     });
+    const turnos = await this.turnosDia(ctx.plantId, res.creados);
+    const t = res.creados.map((r) => turnos.get(r.id)!);
+    return {
+      creados: res.creados.length,
+      pesoKg: res.pesoKg,
+      netoKg: res.netoKg,
+      bpReference: res.bpReference,
+      desde: res.desde,
+      hasta: res.hasta,
+      turnoDesde: Math.min(...t),
+      turnoHasta: Math.max(...t),
+      codigoDesde: res.creados.length ? codigoAnimal(res.creados[0].date, Math.min(...t)) : null,
+      codigoHasta: res.creados.length ? codigoAnimal(res.creados[0].date, Math.max(...t)) : null,
+    };
   }
 
   async update(ctx: AuthContext, id: string, dto: SavePesoEnPieDto) {
@@ -391,7 +514,7 @@ export class PesoEnPieService {
       where: { id },
       data: this.fields(dto),
     });
-    return this.toDto(rec);
+    return this.conTurno(rec);
   }
 
   /** El total en pie de la guía no puede superar el neto pesado en báscula camión. */
@@ -426,9 +549,11 @@ export class PesoEnPieService {
       },
     });
     const total = Number(agg._sum.pesoTotalKg ?? 0) + p.pesoKg;
-    if (total > neto + 1e-6) {
+    // Se toleran hasta TOLERANCIA_PIE_KG por encima del neto de báscula camión.
+    const limite = neto + TOLERANCIA_PIE_KG;
+    if (total > limite + 1e-6) {
       throw new BadRequestException(
-        `El total en pie (${total.toFixed(2)} kg) superaría el neto de báscula camión (${neto.toFixed(2)} kg). Disponible: ${Math.max(neto - (total - p.pesoKg), 0).toFixed(2)} kg.`,
+        `El total en pie (${total.toFixed(2)} kg) superaría el neto de báscula camión (${neto.toFixed(2)} kg) más la tolerancia de ${TOLERANCIA_PIE_KG} kg. Disponible: ${Math.max(limite - (total - p.pesoKg), 0).toFixed(2)} kg.`,
       );
     }
   }
@@ -471,7 +596,8 @@ export class PesoEnPieService {
       orderBy: [{ date: 'desc' }, { reference: 'desc' }],
       take: 1000,
     });
-    return rows.map((r) => this.toDto(r));
+    const turnos = await this.turnosDia(ctx.plantId, rows);
+    return rows.map((r) => this.toDto(r, turnos.get(r.id)));
   }
 
   async closeGuide(ctx: AuthContext, dateStr: string, guia: string) {
@@ -502,7 +628,7 @@ export class PesoEnPieService {
       where: { id, plantId: ctx.plantId, deletedAt: null },
     });
     if (!rec) throw new NotFoundException('Reporte no encontrado.');
-    return this.toDto(rec);
+    return this.conTurno(rec);
   }
 
   // ===================== Guías cerradas y repesaje =====================
@@ -665,6 +791,7 @@ export class PesoEnPieService {
     const siguiente = c.repesajeAbierto
       ? animales.find((a) => !enRonda(a))
       : undefined;
+    const turnos = await this.turnosDia(ctx.plantId, animales);
 
     return {
       ...this.resumenGuia(c, animales, sacrificados),
@@ -674,6 +801,8 @@ export class PesoEnPieService {
         return {
           id: a.id,
           reference: a.reference,
+          turno: turnos.get(a.id) ?? a.reference,
+          codigo: codigoAnimal(a.date, turnos.get(a.id) ?? a.reference),
           bpReference: a.bpReference,
           tipoAnimal: a.tipoAnimal,
           corral: a.corral,
@@ -858,6 +987,7 @@ export class PesoEnPieService {
         });
       }
       return {
+        id: siguiente.id,
         reference: siguiente.reference,
         pesoAnteriorKg: anterior,
         pesoNuevoKg: nuevo,
@@ -865,6 +995,9 @@ export class PesoEnPieService {
         finalizado,
       };
     });
-    return { repesado, guia: await this.guiaCerradaDetalle(ctx, camionRef.id) };
+    const guiaDet = await this.guiaCerradaDetalle(ctx, camionRef.id);
+    const item = guiaDet.items.find((i) => i.id === repesado.id);
+    const turno = item?.turno ?? repesado.reference;
+    return { repesado: { ...repesado, turno, codigo: item?.codigo ?? null }, guia: guiaDet };
   }
 }

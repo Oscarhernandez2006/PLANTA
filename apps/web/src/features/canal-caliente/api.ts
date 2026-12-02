@@ -158,6 +158,9 @@ export interface CanalPiezaRow {
   date: string;
   guias: string[];
   expendio: string | null;
+  /** Veces que se corrigió el peso/destino de esta pieza. */
+  ediciones: number;
+  despachada: boolean;
 }
 
 export interface CanalReporte {
@@ -418,6 +421,24 @@ export function useClasificarPieza() {
         )
       ).data;
     },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['canal-caliente'] });
+      qc.invalidateQueries({ queryKey: ['inventarios'] });
+    },
+  });
+}
+
+/** Corrige el peso en caliente y/o el destino de una pieza pesada (queda auditado). */
+export function useEditarPiezaCanal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ piezaId, ...body }: { piezaId: string; pesoKg?: number; destino?: string }) =>
+      (
+        await api.patch<{ ok: boolean; pesoKg: number; destino: string | null }>(
+          `/canal-caliente/piezas/${piezaId}/editar`,
+          body,
+        )
+      ).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['canal-caliente'] });
       qc.invalidateQueries({ queryKey: ['inventarios'] });

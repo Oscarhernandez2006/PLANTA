@@ -118,7 +118,7 @@ export function useNextBodegaCode() {
 export function useCrearBodega(clienteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { nombre: string }) =>
+    mutationFn: async (input: { nombre: string; code?: number }) =>
       (await api.post<Bodega>(`/clientes/${clienteId}/bodegas`, input)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['clientes', clienteId, 'bodegas'] });

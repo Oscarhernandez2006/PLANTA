@@ -15,7 +15,7 @@ export const LEYENDA_SACRIFICIO =
 
 /** Columnas del detalle por animal, agrupadas como en el reporte de beneficio. */
 export const GRUPOS_SACRIFICIO = [
-  { titulo: 'SACRIFICIO', columnas: ['GUÍA', 'REF.'] },
+  { titulo: 'SACRIFICIO', columnas: ['REF.'] },
   { titulo: 'ANIMAL', columnas: ['TIPO', 'CÓDIGO', 'TURNO', 'GANCHO'] },
   { titulo: 'PESAJE', columnas: ['PEP(kg)', 'PEC(kg)', 'PECF(kg)', 'PIEL(kg)'] },
   { titulo: 'LOGÍSTICA', columnas: ['OBSERVACIÓN', 'UBICACIÓN', 'DESTINO'] },
@@ -23,7 +23,6 @@ export const GRUPOS_SACRIFICIO = [
 
 export const COLUMNAS_SACRIFICIO = [
   'No.',
-  'GUÍA',
   'REF.',
   'TIPO',
   'CÓDIGO',
@@ -48,7 +47,6 @@ export const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 export function filasSacrificio(d: DetalleSacrificio) {
   return d.animales.map((a) => ({
     no: a.sequence,
-    guia: a.guia ?? '—',
     ref: a.referencia ?? '—',
     tipo: a.tipo ?? '—',
     // Código del precinto de cada pieza pesada (en media canal, CIZQ / CDER).
@@ -199,7 +197,7 @@ export async function descargarSacrificioPdf(d: DetalleSacrificio, operario: str
     columnStyles: { 0: { cellWidth: logoW }, 2: { cellWidth: derW + 14 } },
     body: [
       [
-        { content: 'No.', styles: lbl },
+        { content: 'GUÍA DE MOVILIZACIÓN', styles: lbl },
         { content: 'PROVEEDOR', styles: lbl },
         { content: 'PROCEDENCIA', styles: lbl },
       ],
@@ -223,15 +221,14 @@ export async function descargarSacrificioPdf(d: DetalleSacrificio, operario: str
     headStyles: { fillColor: GRAY, textColor: TEXT, fontStyle: 'bold', lineColor: INK, lineWidth: 0.2, halign: 'center' },
     head,
     columnStyles: {
-      7: { halign: 'right' },
-      8: { halign: 'right', fontStyle: 'bold' },
+      6: { halign: 'right' },
+      7: { halign: 'right', fontStyle: 'bold' },
+      8: { halign: 'right' },
       9: { halign: 'right' },
       10: { halign: 'right' },
-      11: { halign: 'right' },
     },
     body: filasSacrificio(d).map((f) => [
       f.no,
-      f.guia,
       f.ref,
       f.tipo,
       f.codigo,
@@ -360,7 +357,7 @@ export async function descargarSacrificioExcel(d: DetalleSacrificio, operario: s
   celda('A7:C7', d.date);
   celda('D7:O7', clienteTexto(d));
   celda('A8:O8', 'GUÍAS DE MOVILIZACIÓN DE ANIMALES EN PIE', { label: true });
-  celda('A9:C9', 'No.', { label: true });
+  celda('A9:C9', 'GUÍA DE MOVILIZACIÓN', { label: true });
   celda('D9:L9', 'PROVEEDOR', { label: true });
   celda('M9:O9', 'PROCEDENCIA', { label: true });
   let row = 10;
@@ -380,12 +377,13 @@ export async function descargarSacrificioExcel(d: DetalleSacrificio, operario: s
   celda(`L${row}:L${row + 1}`, 'RND(%)', { label: true });
   celda(`M${row}:O${row}`, 'LOGÍSTICA', { label: true });
   const sub = GRUPOS_SACRIFICIO.flatMap((g) => [...g.columnas]);
-  ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'M', 'N', 'O'].forEach((col, i) => celda(`${col}${row + 1}`, sub[i], { label: true }));
+  // REF. ocupa B:C (la columna de guía va en el encabezado).
+  celda(`B${row + 1}:C${row + 1}`, sub[0], { label: true });
+  ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'M', 'N', 'O'].forEach((col, i) => celda(`${col}${row + 1}`, sub[i + 1], { label: true }));
   row += 2;
   for (const f of filasSacrificio(d)) {
     const valores: [string | number | null, 'left' | 'right' | 'center', string?, boolean?][] = [
       [f.no, 'center'],
-      [f.guia, 'center'],
       [f.ref, 'center'],
       [f.tipo, 'center'],
       [f.codigo, 'center'],
@@ -400,7 +398,11 @@ export async function descargarSacrificioExcel(d: DetalleSacrificio, operario: s
       [f.ubicacion, 'center'],
       [f.destino, 'center'],
     ];
-    valores.forEach(([v, align, fmt, bold], i) => celda(`${cols[i]}${row}`, v, { align, fmt, bold }));
+    const destinos = ['A', 'B:C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+    valores.forEach(([v, align, fmt, bold], i) => {
+      const [a, b] = destinos[i].split(':');
+      celda(b ? `${a}${row}:${b}${row}` : `${a}${row}`, v, { align, fmt, bold });
+    });
     row++;
   }
 
