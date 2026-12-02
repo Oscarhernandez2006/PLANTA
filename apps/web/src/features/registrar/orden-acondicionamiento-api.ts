@@ -124,6 +124,8 @@ export interface EtiquetaAcond {
   procesadoPara: string | null;
   impresa: boolean;
   estacion: string | null;
+  /** Diseño con que se imprimió la etiqueta (1 = anterior). */
+  diseno: number;
   bodega: string | null;
   usuario: string;
   createdAt: string;

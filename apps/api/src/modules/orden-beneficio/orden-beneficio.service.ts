@@ -78,22 +78,30 @@ export class OrdenBeneficioService {
    * validados por guía (Peso en Pie) y animales ya asignados a lotes por guía
    * (Órdenes de Beneficio existentes).
    */
-  private async aggregate(ctx: AuthContext, date: Date) {
-    const [camiones, pesosEnPie, ordenes] = await Promise.all([
+  private async aggregate(ctx: AuthContext) {
+    // Sin importar la fecha: toda guía con animales de Peso en Pie aún sin orden de beneficio.
+    const sinOrden = await this.prisma.pesoEnPie.findMany({
+      where: { plantId: ctx.plantId, deletedAt: null, ordenBeneficioId: null, guia: { not: null } },
+      select: { guia: true },
+      distinct: ['guia'],
+    });
+    const guiasLibres = sinOrden.map((p) => p.guia!).filter((g) => g.trim());
+    const [camiones, pesosEnPie] = await Promise.all([
       this.prisma.pesoCamion.findMany({
         // La guía se cierra en Peso en Pie; solo las cerradas allí son candidatas.
         where: {
           plantId: ctx.plantId,
-          date,
+          guia: { in: guiasLibres },
           deletedAt: null,
           pieStatus: PesoCamionStatus.cerrada,
         },
         select: { cliente: true, guia: true, reference: true },
+        orderBy: { date: 'desc' },
       }),
       this.prisma.pesoEnPie.findMany({
         where: {
           plantId: ctx.plantId,
-          date,
+          guia: { in: guiasLibres },
           deletedAt: null,
         },
         select: {
@@ -108,10 +116,6 @@ export class OrdenBeneficioService {
           ordenBeneficioId: true,
         },
         orderBy: { reference: 'asc' },
-      }),
-      this.prisma.ordenBeneficio.findMany({
-        where: { plantId: ctx.plantId, date, deletedAt: null },
-        select: { guias: true, animalCount: true },
       }),
     ]);
 
@@ -146,14 +150,12 @@ export class OrdenBeneficioService {
       }
     }
 
-    // Animales ya asignados a lotes por guía.
+    // Animales ya asignados a lotes por guía (amarrados a una orden).
     const asignadoPorGuia = new Map<string, number>();
-    for (const o of ordenes) {
-      for (const g of o.guias) {
-        const key = g.trim();
-        if (!key) continue;
-        asignadoPorGuia.set(key, (asignadoPorGuia.get(key) ?? 0) + o.animalCount);
-      }
+    for (const p of pesosEnPie) {
+      const g = p.guia?.trim();
+      if (!g || !p.ordenBeneficioId) continue;
+      asignadoPorGuia.set(g, (asignadoPorGuia.get(g) ?? 0) + p.animalCount);
     }
 
     // Guías de Peso en Camión agrupadas por cliente.
@@ -182,9 +184,8 @@ export class OrdenBeneficioService {
     };
   }
 
-  /** Clientes del día con sus guías y animales disponibles por guía. */
-  async candidates(ctx: AuthContext, dateStr?: string): Promise<Candidate[]> {
-    const { date } = dateOnly(dateStr);
+  /** Clientes con guías cerradas que aún tienen animales sin orden de beneficio (de cualquier fecha). */
+  async candidates(ctx: AuthContext): Promise<Candidate[]> {
     const {
       porCliente,
       enPiePorGuia,
@@ -193,7 +194,7 @@ export class OrdenBeneficioService {
       pcReferenciaPorGuia,
       bpReferenciaPorGuia,
       animalesLibresPorGuia,
-    } = await this.aggregate(ctx, date);
+    } = await this.aggregate(ctx);
 
     const list: Candidate[] = [];
     for (const [cliente, guias] of porCliente) {
@@ -287,9 +288,11 @@ export class OrdenBeneficioService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:ob`}))`;
 
       // La guía debe pertenecer al cliente en Peso en Camión.
+      // La guía puede ser de un día anterior: la orden queda con la fecha elegida.
       const camion = await tx.pesoCamion.findFirst({
-        where: { plantId: ctx.plantId, date, cliente, guia, deletedAt: null },
+        where: { plantId: ctx.plantId, cliente, guia, deletedAt: null },
         select: { id: true, reference: true },
+        orderBy: { date: 'desc' },
       });
       if (!camion) {
         throw new BadRequestException(
@@ -299,7 +302,7 @@ export class OrdenBeneficioService {
 
       // Animales validados en Peso en Pie para la guía, en orden de pesaje.
       const animalesPie = await tx.pesoEnPie.findMany({
-        where: { plantId: ctx.plantId, date, guia, deletedAt: null },
+        where: { plantId: ctx.plantId, guia, deletedAt: null },
         select: { id: true, reference: true, bpReference: true, ordenBeneficioId: true },
         orderBy: { reference: 'asc' },
       });

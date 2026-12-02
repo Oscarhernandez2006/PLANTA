@@ -37,12 +37,14 @@ interface EtiquetaEncontrada {
   fechaEmpaque: string;
   fechaVencimiento: string | null;
   ref: string | null;
+  diseno: number;
 }
 
 /** Los mismos datos con que se imprime, para que la vista sea idéntica a la etiqueta. */
 function datosEtiqueta(e: EtiquetaEncontrada): EtiquetaDesposteDatos {
   return {
     tienda: e.tiendaCodigo,
+    tiendaNombre: e.tiendaNombre,
     lote: formatOP(e.opNumber),
     productoCodigo: e.productoCodigo,
     productoNombre: e.productoNombre,
@@ -56,6 +58,7 @@ function datosEtiqueta(e: EtiquetaEncontrada): EtiquetaDesposteDatos {
     temperatura: e.temperatura,
     ref: e.ref ?? '',
     codigo: e.codigo ?? undefined,
+    diseno: e.diseno,
     ...(e.tipo === 'canastilla' && e.canastillaNumero !== null
       ? { canastilla: { numero: e.canastillaNumero, taraKg: e.taraKg, brutoKg: e.brutoKg } }
       : e.empaque === 'AL VACIO'

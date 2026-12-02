@@ -64,6 +64,8 @@ export interface EtiquetaPorTrasladar {
   unds: number;
   netoEtiquetaKg: number;
   advertenciaInventario: string | null;
+  /** Lote de la etiqueta (OP, OC o lote del recibo); solo lo envía Despacho Posta. */
+  lote?: string;
 }
 
 export interface ItemTraslado {
@@ -77,6 +79,9 @@ export interface ItemTraslado {
   taraKg: number;
   netoKg: number;
   netoEtiquetaKg: number;
+  /** Despacho Posta: lote de la etiqueta y lote escrito al registrarla. */
+  lote?: string | null;
+  loteEsperado?: string | null;
   createdAt: string;
 }
 

@@ -58,7 +58,7 @@ const CONFIG_POSTA: ConfigRegistroProductos<OrdenDespachoCanales> = {
   tipoTexto: 'DESPACHO POSTA',
   numero: (o) => formatDC(o.dcNumber),
   sinOrdenes:
-    'No hay órdenes de despacho posta activas. Créalas en Administrativo → Órdenes Despacho Canales.',
+    'No hay órdenes de despacho posta activas. Créalas en Administrativo → Órdenes de Despacho.',
   tituloCierre: 'Cerrar orden de despacho',
   indicadoresDespacho: true,
   useOrdenes: useDespachosPostaActivos,
@@ -216,7 +216,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
             icono: Icono,
             numero: (o: OrdenDespachoCanales) => formatDC(o.dcNumber),
             tipoTexto: titulo.toUpperCase(),
-            sinOrdenes: historico ? 'No hay órdenes cerradas.' : `No hay órdenes de ${titulo.toLowerCase()} activas. Créalas en Administrativo → Órdenes Despacho Canales.`,
+            sinOrdenes: historico ? 'No hay órdenes cerradas.' : `No hay órdenes de ${titulo.toLowerCase()} activas. Créalas en Administrativo → Órdenes de Despacho.`,
           }}
           cargando={ordenes.isLoading}
           ordenes={ordenes.data ?? []}

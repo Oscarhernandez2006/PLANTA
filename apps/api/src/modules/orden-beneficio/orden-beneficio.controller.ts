@@ -29,8 +29,8 @@ export class OrdenBeneficioController {
   constructor(private readonly service: OrdenBeneficioService) {}
 
   @Get('candidates')
-  candidates(@CurrentUser() user: AuthContext, @Query('date') date?: string) {
-    return this.service.candidates(user, date);
+  candidates(@CurrentUser() user: AuthContext) {
+    return this.service.candidates(user);
   }
 
   @Get('next-reference')

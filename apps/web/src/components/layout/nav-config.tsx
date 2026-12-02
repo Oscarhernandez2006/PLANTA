@@ -95,7 +95,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: '/orden-beneficio', label: 'Orden de Beneficio', icon: OrdenBeneficioIcon },
       { to: '/orden-despacho', label: 'Orden de Despacho a Proceso', icon: OrdenDespachoFrioIcon },
-      { to: '/despacho-canales', label: 'Órdenes Despacho Canales', icon: Container },
+      { to: '/despacho-canales', label: 'Órdenes de Despacho', icon: Container },
       { to: '/orden-traslado', label: 'Orden de Traslado', icon: ArrowLeftRight },
       { to: '/orden-produccion', label: 'Órdenes de Producción', icon: Factory },
       { to: '/orden-acondicionamiento', label: 'Órdenes de Acondicionamiento', icon: PackageCheck },

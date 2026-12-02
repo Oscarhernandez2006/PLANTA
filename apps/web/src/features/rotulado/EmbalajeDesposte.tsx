@@ -279,6 +279,7 @@ export function EmbalajeDesposte({
       const logo = await obtenerLogoEtiquetaZpl();
       const resultado = await printRaw(impresora, generarEtiquetaDesposteZpl({
         tienda: c.tiendaCodigo,
+        tiendaNombre: c.tiendaNombre,
         lote: formatOP(orden.opNumber),
         productoCodigo: producto.codigo,
         productoNombre: producto.nombre,
@@ -293,6 +294,7 @@ export function EmbalajeDesposte({
         ref: c.datos.ref ?? '',
         codigo: c.codigo ?? undefined,
         canastilla: { numero: c.numero, taraKg: c.taraKg, brutoKg: c.brutoKg },
+        diseno: c.diseno,
       }, logo, reimpresion ? 1 : copiasCanastilla()));
       if (reimpresion && resultado.ok) registrarReimpresion(c.codigo, equipo.hostname);
       const copias = copiasCanastilla();
@@ -337,6 +339,7 @@ export function EmbalajeDesposte({
       const logo = await obtenerLogoEtiquetaZpl();
       const resultado = await printRaw(impresora, generarEtiquetaDesposteZpl({
         tienda: e.tiendaCodigo,
+        tiendaNombre: e.tiendaNombre,
         lote: formatOP(orden.opNumber),
         productoCodigo: producto.codigo,
         productoNombre: producto.nombre,
@@ -350,6 +353,7 @@ export function EmbalajeDesposte({
         temperatura: e.temperatura,
         ref: e.ref ?? '',
         codigo: e.codigo ?? undefined,
+        diseno: e.diseno,
         ...(e.empaque === 'AL VACIO' ? { taraKg: e.taraKg } : {}),
       }, logo));
       if (resultado.ok) registrarReimpresion(e.codigo, equipo.hostname);
@@ -472,6 +476,7 @@ export function EmbalajeDesposte({
         const logo = await obtenerLogoEtiquetaZpl();
         const resultado = await printRaw(impresora, generarEtiquetaDesposteZpl({
           tienda: tiendaCodigo,
+          tiendaNombre: estado?.tiendas.find((t) => t.tiendaId === tiendaId)?.nombre,
           lote: formatOP(orden.opNumber),
           productoCodigo: producto.codigo,
           productoNombre: producto.nombre,

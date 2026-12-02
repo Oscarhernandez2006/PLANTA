@@ -51,6 +51,7 @@ const mensajeApi = (err: unknown, porDefecto: string) => {
 export function datosEtiquetaAcond(e: EtiquetaAcond, ocNumber: number): EtiquetaDesposteDatos {
   return {
     tienda: e.tiendaCodigo,
+    tiendaNombre: e.tiendaNombre,
     lote: formatOC(ocNumber),
     productoCodigo: e.productoCodigo,
     productoNombre: e.productoNombre,
@@ -64,6 +65,7 @@ export function datosEtiquetaAcond(e: EtiquetaAcond, ocNumber: number): Etiqueta
     temperatura: e.temperatura,
     ref: e.ref ?? '',
     codigo: e.codigo,
+    diseno: e.diseno,
   };
 }
 

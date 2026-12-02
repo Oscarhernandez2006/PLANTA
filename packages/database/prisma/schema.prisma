@@ -513,6 +513,9 @@ model DispatchProductItem {
   taraKg               Decimal  @map("tara_kg") @db.Decimal(12, 2)
   netoKg               Decimal  @map("neto_kg") @db.Decimal(12, 2)
   netoEtiquetaKg       Decimal  @map("neto_etiqueta_kg") @db.Decimal(12, 2)
+  // Lote de la etiqueta y lote escrito en Despacho Posta al registrarla (si difieren, va en rojo).
+  lote                 String?
+  loteEsperado         String?  @map("lote_esperado")
   // Arrume con que se pesó (neto y tara repartidos al terminarlo).
   arrumeId             String?  @map("arrume_id") @db.Uuid
   // Pre-orden (tienda) a la que va: define en qué remisión sale.
@@ -621,6 +624,8 @@ model AcondicionamientoEtiqueta {
   procesadoPara       String?   @map("procesado_para")
   impresa             Boolean   @default(true)
   estacion            String?
+  // Diseño con que se imprimió la etiqueta (1 = anterior, 2 = 6x6 de dic-2026).
+  diseno              Int       @default(1)
   createdById         String    @map("created_by") @db.Uuid
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -923,6 +928,8 @@ model RotuladoEtiqueta {
   canastillaId      String?   @map("canastilla_id") @db.Uuid
   // Equipo (estación) donde se imprimió la etiqueta.
   estacion          String?
+  // Diseño con que se imprimió la etiqueta (1 = anterior, 2 = 6x6 de dic-2026).
+  diseno            Int       @default(1)
   createdById       String    @map("created_by") @db.Uuid
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -980,6 +987,8 @@ model RotuladoCanastilla {
   unds              Int?
   cerradaAt         DateTime? @map("cerrada_at") @db.Timestamptz(6)
   cerradaById       String?   @map("cerrada_by") @db.Uuid
+  // Diseño con que se imprimió la etiqueta (1 = anterior, 2 = 6x6 de dic-2026).
+  diseno            Int       @default(1)
   createdById       String    @map("created_by") @db.Uuid
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 

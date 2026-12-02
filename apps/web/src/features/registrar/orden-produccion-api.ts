@@ -122,6 +122,8 @@ export interface EtiquetaRotulado {
   tiendaNombre: string;
   canastillaNumero: number | null;
   canastillaCerrada: boolean;
+  /** Diseño con que se imprimió la etiqueta (1 = anterior). */
+  diseno: number;
   createdAt: string;
 }
 
@@ -164,6 +166,8 @@ export interface CanastillaRotulado {
   brutoKg: number | null;
   cerrada: boolean;
   cerradaAt: string | null;
+  /** Diseño con que se imprimió la etiqueta (1 = anterior). */
+  diseno: number;
   datos: {
     empaque: string;
     conservacion: string;

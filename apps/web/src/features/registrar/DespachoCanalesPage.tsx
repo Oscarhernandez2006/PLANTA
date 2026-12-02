@@ -15,20 +15,13 @@ import {
   type TipoDespachoCanales,
 } from './despacho-canales-api';
 
-/** Día siguiente a `iso` (YYYY-MM-DD). */
-function manana(iso: string) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
 export function DespachoCanalesPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Truck className="size-9 text-foreground" />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Órdenes Despacho Canales</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Órdenes de Despacho</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Registra una orden de despacho en caliente, en frío o en posta.
           </p>
@@ -47,7 +40,7 @@ function RegistrarDespachoCanalesForm() {
   const clientes = useClientesActivos();
 
   const [tipo, setTipo] = useState<TipoDespachoCanales>('caliente');
-  const [processDate, setProcessDate] = useState(manana(hoy));
+  const [processDate, setProcessDate] = useState(hoy);
   const [clienteId, setClienteId] = useState('');
   const [status, setStatus] = useState<OrdenDespachoStatus>('activo');
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +72,7 @@ function RegistrarDespachoCanalesForm() {
       const etiqueta = TIPOS_DESPACHO_CANALES.find((t) => t.value === created.tipo)?.label ?? '';
       setOkMsg(`Orden ${formatDC(created.dcNumber)} registrada (${etiqueta.toLowerCase()}).`);
       void next.refetch();
-      setProcessDate(manana(hoy));
+      setProcessDate(hoy);
       setClienteId('');
       setStatus('activo');
     } catch (err) {

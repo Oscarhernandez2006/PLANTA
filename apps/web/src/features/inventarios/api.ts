@@ -709,6 +709,7 @@ export interface TrazabilidadEtiqueta {
     fechaVencimiento: string | null;
     ref: string | null;
     estacion: string | null;
+    diseno: number;
     sobrante: boolean;
     anulada: boolean;
     anuladaAt: string | null;

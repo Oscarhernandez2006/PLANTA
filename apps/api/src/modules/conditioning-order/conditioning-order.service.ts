@@ -1,3 +1,4 @@
+import { DISENO_ETIQUETA } from '../../common/etiqueta-diseno';
 import {
   BadRequestException,
   ConflictException,
@@ -308,6 +309,7 @@ export class ConditioningOrderService {
             procesadoPara: dto.procesadoPara || null,
             impresa: dto.impresa,
             estacion: dto.estacion || null,
+            diseno: DISENO_ETIQUETA,
             createdById: ctx.userId,
           },
           select: etiquetaSelect,
@@ -410,6 +412,7 @@ const etiquetaSelect = {
   procesadoPara: true,
   impresa: true,
   estacion: true,
+  diseno: true,
   createdAt: true,
   product: { select: { id: true, codigo: true, nombre: true } },
   tienda: { select: { id: true, codigo: true, nombre: true } },
@@ -440,6 +443,7 @@ const etiquetaDto = (e: Prisma.AcondicionamientoEtiquetaGetPayload<{ select: typ
   procesadoPara: e.procesadoPara,
   impresa: e.impresa,
   estacion: e.estacion,
+  diseno: e.diseno,
   bodega: e.bodega ? `${e.bodega.code} - ${e.bodega.nombre}` : null,
   usuario: e.createdBy.fullName,
   createdAt: e.createdAt.toISOString(),

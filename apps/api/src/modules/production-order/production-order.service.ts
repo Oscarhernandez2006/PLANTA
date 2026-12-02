@@ -1,3 +1,4 @@
+import { DISENO_ETIQUETA } from '../../common/etiqueta-diseno';
 import {
   BadRequestException,
   ConflictException,
@@ -45,6 +46,7 @@ const etiquetaSelect = {
   fechaVencimiento: true,
   ref: true,
   sobrante: true,
+  diseno: true,
   createdAt: true,
   tienda: { select: { id: true, codigo: true, nombre: true } },
   canastilla: { select: { numero: true, cerradaAt: true } },
@@ -74,6 +76,7 @@ const etiquetaDto = (e: EtiquetaRow) => ({
   tiendaNombre: e.tienda.nombre,
   canastillaNumero: e.canastilla?.numero ?? null,
   canastillaCerrada: !!e.canastilla?.cerradaAt,
+  diseno: e.diseno,
   createdAt: e.createdAt.toISOString(),
 });
 
@@ -86,6 +89,7 @@ const canastillaSelect = {
   taraKg: true,
   brutoKg: true,
   cerradaAt: true,
+  diseno: true,
   tienda: { select: { codigo: true, nombre: true } },
   etiquetas: {
     where: { deletedAt: null },
@@ -127,6 +131,7 @@ const canastillaDto = (c: CanastillaRow) => {
     brutoKg: c.brutoKg === null ? null : Number(c.brutoKg),
     cerrada: c.cerradaAt !== null,
     cerradaAt: c.cerradaAt?.toISOString() ?? null,
+    diseno: c.diseno,
     datos: ultima
       ? {
           empaque: ultima.empaque,
@@ -583,6 +588,7 @@ export class ProductionOrderService {
             procesadoPara: dto.procesadoPara || null,
             impresa: dto.impresa,
             estacion: dto.estacion || null,
+            diseno: DISENO_ETIQUETA,
             createdById: ctx.userId,
           },
           select: etiquetaSelect,
@@ -628,6 +634,8 @@ export class ProductionOrderService {
           brutoKg: Number((dto.netoKg + tara).toFixed(2)),
           cerradaAt: new Date(),
           cerradaById: ctx.userId,
+          // La etiqueta de la canastilla se imprime al cerrarla.
+          diseno: DISENO_ETIQUETA,
         },
         select: canastillaSelect,
       });
@@ -679,6 +687,7 @@ export class ProductionOrderService {
         brutoKg: dto.brutoKg ?? 0,
         taraKg: dto.taraKg ?? 0,
         netoKg: dto.netoKg,
+        diseno: dto.diseno,
         ...dto.datos,
       };
     }
@@ -715,6 +724,7 @@ export class ProductionOrderService {
       fechaEmpaque: d.fechaEmpaque,
       fechaVencimiento: d.fechaVencimiento,
       ref: d.ref,
+      diseno: d.diseno,
     };
   }
 

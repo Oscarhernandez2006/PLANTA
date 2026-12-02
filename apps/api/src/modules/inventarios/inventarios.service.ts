@@ -2575,6 +2575,7 @@ export class InventariosService {
         fechaVencimiento: e.fechaVencimiento ? dia(e.fechaVencimiento) : null,
         ref: e.ref,
         estacion: e.estacion,
+        diseno: e.diseno,
         sobrante: des?.sobrante ?? false,
         anulada: !!e.deletedAt,
         anuladaAt: e.deletedAt?.toISOString() ?? null,

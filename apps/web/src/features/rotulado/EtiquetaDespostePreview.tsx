@@ -4,23 +4,39 @@ import QRCode from 'qrcode';
 import logoUrl from '@/assets/logo-santacruz.png';
 import {
   elementosEtiquetaDesposte,
+  LOGO_ALTO,
+  LOGO_ANCHO,
   TAMANO_ETIQUETA,
   type EtiquetaDesposteDatos,
 } from './etiqueta-desposte-zpl';
 
 // Ancho real de la fuente 0 de Zebra frente a Arial a igual altura (aprox.).
 const AJUSTE_ANCHO = 0.75;
-// La Zebra imprime el QR (^BQ) más abajo de su ^FO; se compensa solo en la vista.
-const DESFASE_QR_Y = 20;
+// La Zebra imprime el QR (^BQ) unos 5 puntos por aumento más abajo de su ^FO; se compensa solo en la vista.
+const DESFASE_QR_POR_AUMENTO = 5;
 
-function Barras({ x, y, alto, modulo, valor }: { x: number; y: number; alto: number; modulo: number; valor: string }) {
+function Barras({
+  x,
+  y,
+  alto,
+  modulo,
+  valor,
+  subconjuntoC,
+}: {
+  x: number;
+  y: number;
+  alto: number;
+  modulo: number;
+  valor: string;
+  subconjuntoC?: boolean;
+}) {
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (!ref.current) return;
     try {
       JsBarcode(ref.current, valor, {
-        // Igual que la Zebra con ^BCN: subconjunto B.
-        format: 'CODE128B',
+        // Igual que la Zebra con ^BCN: subconjunto C con >; y si no, B.
+        format: subconjuntoC ? 'CODE128C' : 'CODE128B',
         width: modulo,
         height: alto,
         displayValue: false,
@@ -30,7 +46,7 @@ function Barras({ x, y, alto, modulo, valor }: { x: number; y: number; alto: num
     } catch {
       ref.current.innerHTML = '';
     }
-  }, [valor, alto, modulo]);
+  }, [valor, alto, modulo, subconjuntoC]);
   return (
     <g transform={`translate(${x},${y})`}>
       <svg ref={ref} />
@@ -78,11 +94,11 @@ export function EtiquetaDespostePreview({ datos, className }: { datos: EtiquetaD
               <image
                 key={i}
                 href={logoUrl}
-                x={12}
-                y={5}
-                width={72}
-                height={44}
-                preserveAspectRatio="xMinYMin meet"
+                x={e.x}
+                y={e.y}
+                width={LOGO_ANCHO}
+                height={LOGO_ALTO}
+                preserveAspectRatio="xMidYMid meet"
                 style={{ filter: 'grayscale(1) contrast(3)' }}
               />
             );
@@ -112,6 +128,7 @@ export function EtiquetaDespostePreview({ datos, className }: { datos: EtiquetaD
                 y={e.y + e.grosor / 2}
                 width={e.ancho - e.grosor}
                 height={e.alto - e.grosor}
+                rx={((e.redondeo ?? 0) / 8) * (Math.min(e.ancho, e.alto) / 2)}
                 fill="none"
                 stroke="#000"
                 strokeWidth={e.grosor}
@@ -119,7 +136,7 @@ export function EtiquetaDespostePreview({ datos, className }: { datos: EtiquetaD
             );
           }
           case 'qr':
-            return <Qr key={i} {...e} y={e.y + DESFASE_QR_Y} />;
+            return <Qr key={i} {...e} y={e.vistaY ?? e.y + DESFASE_QR_POR_AUMENTO * e.aumento} />;
           case 'barras':
             return <Barras key={i} {...e} />;
         }

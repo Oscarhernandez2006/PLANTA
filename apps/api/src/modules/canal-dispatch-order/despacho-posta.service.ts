@@ -60,6 +60,8 @@ const itemSelect = {
   taraKg: true,
   netoKg: true,
   netoEtiquetaKg: true,
+  lote: true,
+  loteEsperado: true,
   createdAt: true,
   product: { select: { codigo: true, nombre: true } },
 } as const;
@@ -75,6 +77,8 @@ const itemDto = (i: Prisma.DispatchProductItemGetPayload<{ select: typeof itemSe
   taraKg: Number(i.taraKg),
   netoKg: Number(i.netoKg),
   netoEtiquetaKg: Number(i.netoEtiquetaKg),
+  lote: i.lote,
+  loteEsperado: i.loteEsperado,
   createdAt: i.createdAt.toISOString(),
 });
 
@@ -118,6 +122,7 @@ export class DespachoPostaService {
           id: true,
           netoKg: true,
           piezas: true,
+          lote: true,
           productId: true,
           product: { select: { codigo: true, nombre: true } },
           receiptOrder: { select: { status: true, bodegaId: true, clienteId: true } },
@@ -146,6 +151,7 @@ export class DespachoPostaService {
         canastillaNumero: null,
         unds: p.piezas,
         netoEtiquetaKg: Number(p.netoKg),
+        lote: p.lote || `RP${rp.receiptNumber}`,
       };
     }
 
@@ -161,7 +167,7 @@ export class DespachoPostaService {
           pieza: true,
           netoKg: true,
           productId: true,
-          conditioningOrder: { select: { clienteId: true } },
+          conditioningOrder: { select: { clienteId: true, ocNumber: true } },
           despacho: dcSelect,
           product: { select: { codigo: true, nombre: true } },
         },
@@ -185,6 +191,7 @@ export class DespachoPostaService {
         canastillaNumero: null,
         unds: 1,
         netoEtiquetaKg: Number(e.netoKg),
+        lote: `OC${e.conditioningOrder.ocNumber}`,
       };
     }
 
@@ -198,7 +205,7 @@ export class DespachoPostaService {
           productId: true,
           unds: true,
           netoKg: true,
-          productionOrder: { select: { clienteId: true } },
+          productionOrder: { select: { clienteId: true, opNumber: true } },
           traslado: otSelect,
           despacho: dcSelect,
           etiquetas: {
@@ -243,6 +250,7 @@ export class DespachoPostaService {
         canastillaNumero: c.numero,
         unds: c.unds ?? 0,
         netoEtiquetaKg: Number(c.netoKg ?? 0),
+        lote: `OP${c.productionOrder.opNumber}`,
       };
     }
 
@@ -253,7 +261,7 @@ export class DespachoPostaService {
         pieza: true,
         netoKg: true,
         productId: true,
-        productionOrder: { select: { clienteId: true } },
+        productionOrder: { select: { clienteId: true, opNumber: true } },
         traslado: otSelect,
         despacho: dcSelect,
         canastilla: { select: { numero: true, traslado: otSelect, despacho: dcSelect } },
@@ -290,6 +298,7 @@ export class DespachoPostaService {
       canastillaNumero: e.canastilla?.numero ?? null,
       unds: 1,
       netoEtiquetaKg: Number(e.netoKg),
+      lote: `OP${e.productionOrder.opNumber}`,
     };
   }
 
@@ -310,7 +319,7 @@ export class DespachoPostaService {
   async registrar(
     ctx: AuthContext,
     id: string,
-    dto: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string },
+    dto: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string; loteEsperado?: string },
   ) {
     const [item] = await this.registrarVarios(ctx, id, [dto], { validarPicking: true });
     return item;
@@ -320,7 +329,7 @@ export class DespachoPostaService {
   async registrarVarios(
     ctx: AuthContext,
     id: string,
-    lineas: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string }[],
+    lineas: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string; loteEsperado?: string }[],
     opciones: { validarPicking?: boolean; arrumeId?: string } = {},
   ) {
     const dc = await this.orden(ctx, id);
@@ -363,6 +372,8 @@ export class DespachoPostaService {
                   taraKg: l.taraKg,
                   netoKg: netos[i],
                   netoEtiquetaKg: info.netoEtiquetaKg,
+                  lote: info.lote,
+                  loteEsperado: l.loteEsperado?.trim().toUpperCase() || null,
                   arrumeId: opciones.arrumeId ?? null,
                   createdById: ctx.userId,
                 },

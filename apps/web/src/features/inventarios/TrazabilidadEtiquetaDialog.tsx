@@ -74,8 +74,9 @@ function datosEtiqueta(t: TrazabilidadEtiqueta): EtiquetaDesposteDatos {
   const e = t.etiqueta;
   const ac = t.acondicionamiento;
   return {
-    // El API envía la tienda como "código - nombre"; la etiqueta lleva solo el código.
+    // El API envía la tienda como "código - nombre".
     tienda: e.tienda.split(' - ')[0],
+    tiendaNombre: e.tienda.split(' - ').slice(1).join(' - '),
     lote: ac ? formatOC(ac.ocNumber) : formatOP(t.ordenesProduccion[0]?.opNumber ?? 0),
     productoCodigo: e.productoCodigo,
     productoNombre: e.productoNombre,
@@ -89,6 +90,7 @@ function datosEtiqueta(t: TrazabilidadEtiqueta): EtiquetaDesposteDatos {
     temperatura: e.temperatura,
     ref: e.ref ?? '',
     codigo: e.codigo ?? undefined,
+    diseno: e.diseno,
     ...(e.empaque === 'AL VACIO' ? { taraKg: e.taraKg } : {}),
   };
 }

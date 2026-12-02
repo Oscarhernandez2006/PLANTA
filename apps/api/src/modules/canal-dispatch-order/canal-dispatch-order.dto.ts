@@ -123,6 +123,12 @@ export class RegistrarProductoDto extends CodigoProductoDto {
   @Min(0)
   @Max(999)
   taraKg!: number;
+
+  /** Lote escrito en la terminal para validar que la etiqueta pertenezca a él. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  loteEsperado?: string;
 }
 
 export class QueryCanalDispatchOrderDto {

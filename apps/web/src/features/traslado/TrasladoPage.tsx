@@ -40,7 +40,6 @@ import {
   type OrdenTraslado,
 } from '../registrar/orden-traslado-api';
 import { buscarProductoPosta, useRegistrarProductoPosta } from '../registrar/despacho-canales-api';
-import type { EtiquetaPorTrasladar } from '../registrar/orden-traslado-api';
 import { Mensaje } from '../rotulado/ui';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { PreordenesDialog } from '../picking/PreordenesDialog';
@@ -61,6 +60,10 @@ import { CierreDespachoDialog } from '../guias-transporte/components';
 
 const TARAS = [1.5, 1.75, 1.8, 2.02, 0];
 
+/** Registro de Despacho Posta cuyo lote no es el escrito en la terminal. */
+const otroLote = (i: ItemTraslado) =>
+  !!i.loteEsperado && !!i.lote && i.loteEsperado.replace(/\s/g, '') !== i.lote.replace(/\s/g, '').toUpperCase();
+
 const kg = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -76,7 +79,7 @@ const esFueraDePicking = (err: unknown) => isAxiosError(err) && err.response?.da
 function agrupar(items: ItemTraslado[]) {
   const porProducto = new Map<
     string,
-    { codigo: string; producto: string; empaques: number; unds: number; kg: number }
+    { codigo: string; producto: string; empaques: number; unds: number; kg: number; tara: number; bruto: number }
   >();
   for (const i of items) {
     const g = porProducto.get(i.productoCodigo) ?? {
@@ -85,10 +88,14 @@ function agrupar(items: ItemTraslado[]) {
       empaques: 0,
       unds: 0,
       kg: 0,
+      tara: 0,
+      bruto: 0,
     };
     g.empaques += 1;
     g.unds += i.unds;
     g.kg += i.netoKg;
+    g.tara += i.taraKg;
+    g.bruto += i.pesoKg;
     porProducto.set(i.productoCodigo, g);
   }
   return [...porProducto.values()].sort((a, b) =>
@@ -101,10 +108,13 @@ function TablaProductos({
   items,
   movimiento,
   pesoLabel = 'Peso (kg)',
+  pesos,
 }: {
   items: ItemTraslado[];
   movimiento?: boolean;
   pesoLabel?: string;
+  /** Muestra tara, bruto y neto de cada registro (Despacho Posta). */
+  pesos?: boolean;
 }) {
   const filas = [...items].sort(
     (a, b) =>
@@ -121,13 +131,30 @@ function TablaProductos({
           <th className="w-24">Código</th>
           <th>Producto</th>
           <th className="w-20 text-center">Unds</th>
-          <th className="w-32 text-right">{pesoLabel}</th>
+          {pesos ? (
+            <>
+              <th className="w-24">Lote</th>
+              <th className="w-24 text-right">Tara (kg)</th>
+              <th className="w-28 text-right">Bruto (kg)</th>
+              <th className="w-28 text-right">Neto (kg)</th>
+              <th className="w-28 text-right">Etiqueta (kg)</th>
+            </>
+          ) : (
+            <th className="w-32 text-right">{pesoLabel}</th>
+          )}
           {movimiento && <th className="w-32 text-center">Movimiento</th>}
         </tr>
       </thead>
       <tbody className="divide-y divide-border">
         {filas.map((f) => (
-          <tr key={f.id} className="h-11 hover:bg-muted/40 [&>td]:px-3">
+          <tr
+            key={f.id}
+            title={pesos && otroLote(f) ? `No pertenece al lote ${f.loteEsperado}` : undefined}
+            className={cn(
+              'h-11 [&>td]:px-3',
+              pesos && otroLote(f) ? 'bg-red-100 text-red-800 hover:bg-red-200/70' : 'hover:bg-muted/40',
+            )}
+          >
             <td className="font-mono font-semibold text-primary">{f.codigo}</td>
             <td>
               <span
@@ -142,7 +169,17 @@ function TablaProductos({
             <td className="text-muted-foreground">{f.productoCodigo}</td>
             <td className="font-semibold uppercase">{f.productoNombre}</td>
             <td className="text-center">{f.unds}</td>
-            <td className="text-right font-bold">{kg(f.netoKg)}</td>
+            {pesos ? (
+              <>
+                <td className={cn('font-semibold', otroLote(f) && 'text-red-700')}>{f.lote ?? '—'}</td>
+                <td className="text-right text-muted-foreground">{kg(f.taraKg)}</td>
+                <td className="text-right">{kg(f.pesoKg)}</td>
+                <td className="text-right font-bold text-emerald-700">{kg(f.netoKg)}</td>
+                <td className="text-right text-muted-foreground">{kg(f.netoEtiquetaKg)}</td>
+              </>
+            ) : (
+              <td className="text-right font-bold">{kg(f.netoKg)}</td>
+            )}
             {movimiento && (
               <td className="text-center">
                 <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">SALIDA</span>
@@ -396,8 +433,10 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const tipo = config.pickingTipo;
   const [vista, setVista] = useState<'ordenes' | 'orden'>('ordenes');
   const [orden, setOrden] = useState<O | null>(null);
-  const [modoPosta, setModoPosta] = useState<'individual' | 'arrume'>('individual');
-  const modoPesajeIndividual = Boolean(config.pesajeIndividualPorEtiqueta && modoPosta === 'individual');
+  // Despacho Posta: báscula + tara y al pistolear la etiqueta se registra de una vez.
+  const modoPesajeIndividual = Boolean(config.pesajeIndividualPorEtiqueta);
+  const [tabPosta, setTabPosta] = useState<'registro' | 'totales'>('registro');
+  const [loteEscrito, setLoteEscrito] = useState('');
   const ordenId = orden?.id ?? '';
   const ordenes = config.useOrdenes();
   const items = config.useItems(orden?.id ?? null);
@@ -431,14 +470,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const [ordenCompra, setOrdenCompra] = useState(false);
   // Etiqueta fuera del picking esperando la clave del supervisor.
   const [fueraPicking, setFueraPicking] = useState<{ codigo: string; mensaje: string } | null>(null);
-  const [productoPendiente, setProductoPendiente] = useState<{
-    codigoLeido: string;
-    etiqueta: EtiquetaPorTrasladar;
-    pin?: string;
-    pickingId?: string;
-  } | null>(null);
   const [buscandoProducto, setBuscandoProducto] = useState(false);
-  const pesoProductoRef = useRef<HTMLInputElement>(null);
   const picking = usePicking(tipo, orden?.id ?? null);
   const registrandoCodigo = modoPesajeIndividual
     ? buscandoProducto || registrarEtiqueta.isPending
@@ -487,15 +519,12 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     setTimeout(() => codigoRef.current?.focus(), 0);
   }
 
-  function enfocarPesoProducto() {
-    setTimeout(() => pesoProductoRef.current?.focus(), 0);
-  }
-
   function elegirOrden(o: O) {
     setOrden(o);
-    setModoPosta('individual');
     setCodigo('');
-    setProductoPendiente(null);
+    setLoteEscrito('');
+    setTabPosta('registro');
+    setTara(TARAS[0]);
     setRepesando(false);
     setPeso('0.00');
     setEstiba('0');
@@ -530,38 +559,47 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     setRepesando(true);
   }
 
-  /** En despacho posta, el pistoleo identifica el producto y luego se captura su peso individual. */
+  /** Despacho Posta registra con el peso de la báscula y la tara; Traslado mete la canastilla al arrume. */
   async function pistolear(valor: string, pin?: string, pickingId?: string) {
     if (modoPesajeIndividual) {
+      const rechazar = (texto: string) => {
+        setCodigo('');
+        avisar(texto);
+        enfocarCodigo();
+        return null;
+      };
+      if (pesoKg <= 0) return rechazar('Primero lee la báscula: el peso debe ser mayor a cero.');
+      if (pesoKg - tara <= 0) return rechazar('El peso de la báscula debe ser mayor que la tara.');
       setBuscandoProducto(true);
       try {
         const etiqueta = await buscarProductoPosta(ordenId, valor, pin);
-        setProductoPendiente({ codigoLeido: valor, etiqueta, pin, pickingId });
+        const item = await registrarEtiqueta.mutateAsync({
+          codigo: valor,
+          pesoKg,
+          taraKg: tara,
+          pin,
+          pickingId,
+          loteEsperado: loteEscrito.trim() || undefined,
+        });
         setCodigo('');
         setPeso('0.00');
-        avisar(`${etiqueta.productoNombre} encontrada. Captura el peso del producto.`, true);
-        enfocarPesoProducto();
+        setTecladoPeso(false);
+        if (otroLote(item)) {
+          avisar(`${item.productoNombre} registrado, pero es del lote ${item.lote}: no pertenece al lote ${item.loteEsperado}.`);
+        } else {
+          avisar(`${item.productoNombre} · neto ${kg(item.netoKg)} kg registrado.`, true);
+        }
+        if (etiqueta.advertenciaInventario) setTimeout(() => avisar(etiqueta.advertenciaInventario!), 1500);
+        enfocarCodigo();
         return null;
       } catch (err) {
         if (!pin && esFueraDePicking(err)) {
           setTiendaFuera('');
-          setFueraPicking({
-            codigo: valor,
-            mensaje: mensajeApi(
-              err,
-              modoPesajeIndividual
-                ? `${valor} no fue alistado en el picking.`
-                : `${valor} no fue prealistada en el picking.`,
-            ),
-          });
+          setFueraPicking({ codigo: valor, mensaje: mensajeApi(err, `${valor} no fue alistado en el picking.`) });
           return null;
         }
-        const texto = mensajeApi(err, 'No se pudo consultar la etiqueta del producto.');
-        if (!pin) {
-          setCodigo('');
-          avisar(texto);
-          enfocarCodigo();
-        }
+        const texto = mensajeApi(err, 'No se pudo registrar el producto.');
+        if (!pin) rechazar(texto);
         return texto;
       } finally {
         setBuscandoProducto(false);
@@ -597,36 +635,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
 
   function leerCodigo() {
     const valor = codigo.trim().toUpperCase();
-    if (valor && !registrandoCodigo && !productoPendiente) void pistolear(valor);
-  }
-
-  async function guardarProductoPesado() {
-    if (!productoPendiente || leyendo || registrarEtiqueta.isPending) return;
-    if (pesoKg <= 0) return avisar('Lee la báscula o ingresa un peso mayor a cero.');
-    try {
-      const item = await registrarEtiqueta.mutateAsync({
-        codigo: productoPendiente.codigoLeido,
-        pesoKg,
-        taraKg: 0,
-        pin: productoPendiente.pin,
-        pickingId: productoPendiente.pickingId,
-      });
-      setProductoPendiente(null);
-      setPeso('0.00');
-      setTecladoPeso(false);
-      avisar(`${item.productoNombre} · ${kg(item.netoKg)} kg pesados. Agregado a la lista.`, true);
-      enfocarCodigo();
-    } catch (err) {
-      if (!productoPendiente.pin && esFueraDePicking(err)) {
-        setTiendaFuera('');
-        setFueraPicking({
-          codigo: productoPendiente.codigoLeido,
-          mensaje: mensajeApi(err, `${productoPendiente.codigoLeido} no fue alistado en el picking.`),
-        });
-        return;
-      }
-      avisar(mensajeApi(err, 'No se pudo guardar el producto pesado.'));
-    }
+    if (valor && !registrandoCodigo) void pistolear(valor);
   }
 
   /** El supervisor autoriza meter un producto que no está en el picking. */
@@ -693,22 +702,14 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     return null;
   }
 
-  const indicadores = modoPesajeIndividual
-    ? [
-        { label: 'Etiquetas', valor: String(totales.empaques) },
-        { label: 'Unidades', valor: String(totales.unds) },
-        { label: 'Peso báscula (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
-        { label: 'Peso etiqueta (kg)', valor: kg(totales.etiquetaKg) },
-        { label: 'Diferencia (kg)', valor: kg(totales.diff), color: 'text-blue-700' },
-      ]
-    : config.indicadoresDespacho
+  const indicadores = modoPesajeIndividual || config.indicadoresDespacho
     ? [
         { label: 'Canastillas', valor: String(totales.empaques) },
         { label: 'Unds', valor: String(totales.unds) },
         { label: 'Tara (kg)', valor: kg(totales.tara) },
         { label: 'Neto (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
         { label: 'Bruto (kg)', valor: kg(totales.bruto), color: 'text-red-600' },
-        { label: 'Diferencia (kg)', valor: kg(totales.diff), color: 'text-blue-700' },
+        { label: modoPesajeIndividual ? 'Diff. (kg)' : 'Diferencia (kg)', valor: kg(totales.diff), color: 'text-blue-700' },
       ]
     : [
         { label: 'Empaques', valor: String(totales.empaques) },
@@ -788,6 +789,248 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     </>
   );
 
+  const Icono = config.icono;
+  const bloqueado = registrandoCodigo || !!arrume;
+
+  /** Despacho Posta (diseño FrigoAPP): báscula + tara, se pistolea y queda registrado. */
+  const vistaPosta = (o: O) => (
+    <>
+      <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm sm:gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icono className="size-7" />
+        </span>
+        <div className="shrink-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Orden No.</p>
+          <p className="text-2xl font-bold leading-tight tabular-nums text-red-600">{config.numero(o)}</p>
+        </div>
+        <div className="min-w-48 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cliente</p>
+          <p className="truncate text-lg font-semibold uppercase leading-tight">{o.cliente.concepto}</p>
+        </div>
+        <Button
+          variant="outline"
+          className="h-12 px-4 text-base"
+          onClick={() => setOrdenCompra(true)}
+          title="Órdenes de compra del cliente (una pre-orden por tienda): la terminal muestra el avance del picking"
+        >
+          <ClipboardList className="size-5" />
+          Pre-órdenes
+          {!!picking.data?.preordenes.length && (
+            <span className="rounded-md bg-muted px-1.5 text-sm tabular-nums">
+              {picking.data.preordenes.length}
+              {picking.data.porcentaje != null ? ` · ${picking.data.porcentaje.toLocaleString('es-CO')}%` : ''}
+            </span>
+          )}
+        </Button>
+        <Button
+          variant={lista.length ? 'default' : 'outline'}
+          className="h-12 px-4 text-base"
+          onClick={pedirCierre}
+          disabled={!lista.length || cerrar.isPending}
+          title={lista.length ? 'Cerrar la orden' : 'La orden no tiene productos'}
+        >
+          {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
+          Cerrar orden
+        </Button>
+      </div>
+
+      {arrume && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2">
+          <TriangleAlert className="size-5 shrink-0 text-amber-700" />
+          <p className="flex-1 text-sm font-medium text-amber-900">
+            Hay un arrume anterior abierto (N.º {arrume.numero}). Cancélalo para seguir despachando.
+          </p>
+          <Button variant="outline" onClick={() => setConfirmarCancelar(true)} disabled={cancelarArrume.isPending}>
+            <Trash2 className="size-4" />
+            Cancelar arrume
+          </Button>
+        </div>
+      )}
+
+      {/* Captura: Lote · Cero · Código de barras · Quitar · Tara · Báscula · Leer · Editar · Salir */}
+      <div className="flex shrink-0 flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
+        <div className="w-28">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Lote</span>
+          <input
+            value={loteEscrito}
+            onChange={(e) => setLoteEscrito(e.target.value.toUpperCase().replace(/[^0-9A-Z-]/g, ''))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') enfocarCodigo();
+            }}
+            placeholder="OP1"
+            aria-label="Lote que se está despachando"
+            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-base font-bold uppercase tabular-nums outline-none placeholder:font-normal focus:border-primary"
+          />
+        </div>
+        <Button
+          variant="outline"
+          className="h-12 px-3 text-base font-bold"
+          onClick={() => {
+            setPeso('0.00');
+            enfocarCodigo();
+          }}
+          title="Poner el peso de la báscula en cero"
+        >
+          Cero
+        </Button>
+        <label className="block min-w-64 flex-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Código de barras</span>
+          <div className="mt-1 flex h-12 items-center gap-2 rounded-lg border-2 border-input bg-background px-3 focus-within:border-primary">
+            <ScanBarcode className="size-5 shrink-0 text-muted-foreground" />
+            <input
+              ref={codigoRef}
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^0-9ACRP-]/g, ''))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') leerCodigo();
+              }}
+              autoFocus
+              disabled={bloqueado}
+              placeholder="Pistolea la etiqueta"
+              className="h-full w-full min-w-0 bg-transparent text-lg font-bold tabular-nums outline-none placeholder:text-base placeholder:font-normal"
+            />
+            {registrandoCodigo && <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />}
+          </div>
+        </label>
+        <Button
+          variant="outline"
+          className="h-12 w-12 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+          onClick={() => lista[0] && setConfirmarQuitar({ ...lista[0], kg: lista[0].netoKg })}
+          disabled={!lista.length || quitar.isPending}
+          title="Quitar el último registro"
+          aria-label="Quitar el último registro"
+        >
+          <Trash2 className="size-5" />
+        </Button>
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tara (kg)</span>
+          <div className="mt-1 flex h-12 gap-1 rounded-lg bg-muted p-1">
+            {TARAS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setTara(t);
+                  enfocarCodigo();
+                }}
+                aria-pressed={tara === t}
+                className={cn(
+                  'rounded-md px-2 text-sm font-bold tabular-nums transition-colors',
+                  tara === t ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground',
+                )}
+              >
+                {t.toFixed(2)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="w-40">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Báscula (kg)</span>
+          <input
+            value={peso}
+            readOnly
+            tabIndex={-1}
+            aria-label="Peso de la báscula en kg"
+            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-muted/30 px-3 text-right text-2xl font-bold tabular-nums outline-none"
+          />
+        </div>
+        <Button
+          variant="outline"
+          className="h-12 w-12 p-0"
+          onClick={async () => {
+            await leerBascula();
+            enfocarCodigo();
+          }}
+          disabled={leyendo}
+          title="Leer báscula"
+          aria-label="Leer báscula"
+        >
+          {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
+        </Button>
+      </div>
+
+      <div className="flex min-h-[28rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm lg:min-h-0">
+        <div className="flex shrink-0 gap-1 border-b border-border px-3 pt-2">
+          {(
+            [
+              ['ordenes', config.tabOrdenes],
+              ['registro', 'Registro'],
+              ['totales', 'Totales'],
+            ] as const
+          ).map(([id, texto]) => {
+            const activa = id !== 'ordenes' && tabPosta === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => (id === 'ordenes' ? setVista('ordenes') : setTabPosta(id))}
+                className={cn(
+                  '-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm font-semibold uppercase tracking-wide transition-colors',
+                  activa ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {texto}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col px-3 pb-2 pt-2">
+          <h3 className="shrink-0 pb-1.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Productos{' '}
+            <span className="tabular-nums text-foreground">
+              ({lista.length} registro(s) · {agrupar(lista).length} referencia(s))
+            </span>
+          </h3>
+          <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-lg border border-border">
+            {tabPosta === 'registro' ? (
+              <TablaProductos items={lista} pesos />
+            ) : !lista.length ? (
+              <Mensaje text="Aún no hay productos registrados en esta orden." />
+            ) : (
+              <table className="w-full min-w-[40rem] text-sm tabular-nums">
+                <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <tr className="[&>th]:h-10 [&>th]:px-3">
+                    <th className="w-24">Código</th>
+                    <th>Producto</th>
+                    <th className="w-28 text-center">Canastillas</th>
+                    <th className="w-20 text-center">Unds</th>
+                    <th className="w-24 text-right">Tara (kg)</th>
+                    <th className="w-28 text-right">Bruto (kg)</th>
+                    <th className="w-28 text-right">Neto (kg)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {agrupar(lista).map((g) => (
+                    <tr key={g.codigo} className="h-11 hover:bg-muted/40 [&>td]:px-3">
+                      <td className="text-muted-foreground">{g.codigo}</td>
+                      <td className="font-semibold uppercase">{g.producto}</td>
+                      <td className="text-center">{g.empaques}</td>
+                      <td className="text-center">{g.unds}</td>
+                      <td className="text-right text-muted-foreground">{kg(g.tara)}</td>
+                      <td className="text-right">{kg(g.bruto)}</td>
+                      <td className="text-right font-bold text-emerald-700">{kg(g.kg)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap justify-end gap-1.5 border-t border-border px-3 py-2">
+          {indicadores.map((c) => (
+            <div key={c.label} className="flex w-40 items-baseline justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1">
+              <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</span>
+              <span className={cn('text-base font-bold tabular-nums', c.color)}>{c.valor}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {alerta && (
@@ -818,6 +1061,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           refrescando={ordenes.isFetching}
           onRefrescar={() => void ordenes.refetch()}
         />
+      ) : modoPesajeIndividual ? (
+        vistaPosta(orden)
       ) : (
         <>
           {/* Encabezado de la orden abierta */}
@@ -884,189 +1129,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               </div>
             </div>
 
-            {/* Posta ofrece pesaje individual o por arrume; Traslado conserva el flujo por arrumes. */}
+{/* Traslado: flujo por arrumes pesados en la báscula. */}
             <div className="scrollbar-app flex flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:min-h-0">
-              {config.pesajeIndividualPorEtiqueta && (
-                <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
-                  <Button
-                    variant={modoPesajeIndividual ? 'default' : 'outline'}
-                    className="h-10 px-2 text-sm"
-                    onClick={() => setModoPosta('individual')}
-                    disabled={!!productoPendiente || buscandoProducto || registrarEtiqueta.isPending || agregar.isPending}
-                  >
-                    Por producto
-                  </Button>
-                  <Button
-                    variant={modoPesajeIndividual ? 'outline' : 'default'}
-                    className="h-10 px-2 text-sm"
-                    onClick={() => setModoPosta('arrume')}
-                    disabled={!!productoPendiente || buscandoProducto || registrarEtiqueta.isPending || agregar.isPending}
-                  >
-                    Por arrume
-                  </Button>
-                </div>
-              )}
-              {modoPesajeIndividual ? (
-                <>
-                  <div>
-                    <h3 className="flex items-center gap-2 text-base font-bold">
-                      <ScanBarcode className="size-5 text-primary" />
-                      Pistolear y pesar producto
-                    </h3>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Lee la etiqueta para traer el producto; luego pésalo individualmente y agrégalo a la lista.
-                    </p>
-                  </div>
-                  {arrumeQ.isLoading ? (
-                    <Mensaje text="Verificando si hay un arrume anterior pendiente…" />
-                  ) : arrumeQ.isError ? (
-                    <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                      <p>No se pudo verificar si hay un arrume pendiente.</p>
-                      <Button variant="outline" onClick={() => void arrumeQ.refetch()}>
-                        Reintentar
-                      </Button>
-                    </div>
-                  ) : arrume ? (
-                    <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-                      <p className="text-sm font-medium text-amber-900">
-                        Hay un arrume anterior abierto. Cancélalo antes de continuar con el pesaje individual.
-                      </p>
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => setConfirmarCancelar(true)}
-                        disabled={cancelarArrume.isPending}
-                      >
-                        <Trash2 className="size-4" />
-                        Cancelar arrume anterior
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      <label className="block">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Código de barras
-                        </span>
-                        <div className="mt-1 flex h-14 items-center gap-2 rounded-xl border-2 border-input bg-background px-3 focus-within:border-primary">
-                          <ScanBarcode className="size-6 shrink-0 text-muted-foreground" />
-                          <input
-                            ref={codigoRef}
-                            value={codigo}
-                            onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^0-9ACRP-]/g, ''))}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') leerCodigo();
-                            }}
-                            autoFocus
-                            disabled={registrandoCodigo || !!productoPendiente}
-                            placeholder="Pistolea la etiqueta del producto"
-                            className="h-full w-full min-w-0 bg-transparent text-xl font-bold tabular-nums outline-none placeholder:text-base placeholder:font-normal"
-                          />
-                          {registrandoCodigo && (
-                            <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />
-                          )}
-                        </div>
-                      </label>
-                      {productoPendiente ? (
-                        <>
-                          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                            <p className="font-semibold uppercase">{productoPendiente.etiqueta.productoNombre}</p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                              {productoPendiente.etiqueta.productoCodigo} · {productoPendiente.etiqueta.unds} und ·{' '}
-                              Etiqueta {productoPendiente.codigoLeido} · Peso etiqueta{' '}
-                              {kg(productoPendiente.etiqueta.netoEtiquetaKg)} kg
-                            </p>
-                            {productoPendiente.etiqueta.advertenciaInventario && (
-                              <p className="mt-2 text-sm font-medium text-amber-700">
-                                {productoPendiente.etiqueta.advertenciaInventario}
-                              </p>
-                            )}
-                          </div>
-                          <label className="block">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                              Peso del producto (kg)
-                            </span>
-                            <div className="relative mt-1 flex items-baseline justify-center gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3 focus-within:border-primary">
-                              <input
-                                ref={pesoProductoRef}
-                                value={peso}
-                                onChange={(e) => setPeso(soloDecimal(e.target.value))}
-                                onClick={() => setTecladoPeso(true)}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') void guardarProductoPesado();
-                                }}
-                                inputMode="none"
-                                aria-label="Peso individual del producto en kg"
-                                className="w-full min-w-0 bg-transparent text-right text-4xl font-bold tabular-nums text-foreground outline-none"
-                              />
-                              <span className="text-2xl font-semibold text-muted-foreground">kg</span>
-                              {tecladoPeso && (
-                                <NumericKeypad
-                                  value={peso}
-                                  onChange={setPeso}
-                                  onClose={() => setTecladoPeso(false)}
-                                />
-                              )}
-                            </div>
-                          </label>
-                          <div className="grid grid-cols-2 gap-3">
-                            <Button
-                              variant="outline"
-                              className="h-14 text-base"
-                              onClick={leerBascula}
-                              disabled={leyendo || registrarEtiqueta.isPending}
-                            >
-                              {leyendo ? (
-                                <LoaderCircle className="size-5 animate-spin" />
-                              ) : (
-                                <Gauge className="size-5" />
-                              )}
-                              Leer báscula
-                            </Button>
-                            <Button
-                              className="h-14 text-base"
-                              onClick={() => void guardarProductoPesado()}
-                              disabled={leyendo || pesoKg <= 0 || registrarEtiqueta.isPending}
-                            >
-                              {registrarEtiqueta.isPending ? (
-                                <LoaderCircle className="size-5 animate-spin" />
-                              ) : (
-                                <Check className="size-5" />
-                              )}
-                              Agregar a la lista
-                            </Button>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            onClick={() => {
-                              setProductoPendiente(null);
-                              setPeso('0.00');
-                              setTecladoPeso(false);
-                              enfocarCodigo();
-                            }}
-                          >
-                            Cancelar producto
-                          </Button>
-                        </>
-                      ) : (
-                        <div className="rounded-lg bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
-                          Al leer una etiqueta se mostrará aquí el producto y el peso registrado en ella. Después
-                          captura el peso actual en la báscula para agregarlo al despacho.
-                        </div>
-                      )}
-                      <Button
-                        variant="outline"
-                        className="mt-auto h-11 text-red-600 hover:bg-red-50 hover:text-red-700"
-                        onClick={() => lista[0] && setConfirmarQuitar({ ...lista[0], kg: lista[0].netoKg })}
-                        disabled={!lista.length || quitar.isPending}
-                      >
-                        <Trash2 className="size-4" />
-                        Quitar último registro
-                      </Button>
-                    </>
-                  )}
-                </>
-              ) : arrumeQ.isLoading ? (
+              {arrumeQ.isLoading ? (
                 <Mensaje text="Cargando…" />
               ) : !arrume ? (
                 <>
