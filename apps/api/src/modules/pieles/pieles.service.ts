@@ -171,6 +171,43 @@ export class PielesService {
   }
 
   /**
+   * Corrige el peso de una piel ya registrada. Deja el historial (peso anterior y nuevo,
+   * quién y cuándo) que se muestra en la trazabilidad del animal.
+   */
+  async editar(ctx: AuthContext, eventoId: string, pesoKg: number) {
+    const evt = await this.prisma.ordenBeneficioEvento.findFirst({
+      where: { id: eventoId, ordenBeneficio: { plantId: ctx.plantId, deletedAt: null } },
+      select: { id: true, pesoPielKg: true, ordenBeneficio: { select: { pielesCerradaAt: true } } },
+    });
+    if (!evt) throw new NotFoundException('Animal no encontrado.');
+    if (evt.ordenBeneficio.pielesCerradaAt) {
+      throw new BadRequestException('La orden ya está cerrada en Pieles; no se puede editar el peso.');
+    }
+    if (evt.pesoPielKg == null) {
+      throw new BadRequestException('Este animal aún no tiene peso de piel registrado.');
+    }
+    const anterior = Number(evt.pesoPielKg);
+    if (anterior === pesoKg) {
+      throw new BadRequestException('El peso nuevo es igual al registrado.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      // Si otro usuario lo cambió entretanto, no se pisa su corrección.
+      const r = await tx.ordenBeneficioEvento.updateMany({
+        where: { id: evt.id, pesoPielKg: evt.pesoPielKg },
+        data: { pesoPielKg: pesoKg },
+      });
+      if (!r.count) {
+        throw new BadRequestException('El peso de esta piel acaba de cambiar; actualiza e intenta de nuevo.');
+      }
+      await tx.pielEdicion.create({
+        data: { eventoId: evt.id, pesoAnteriorKg: anterior, pesoNuevoKg: pesoKg, editedById: ctx.userId },
+      });
+    });
+    await this.historico.sincronizarPorEvento(ctx.plantId, evt.id);
+    return { ok: true, pesoAnteriorKg: anterior, pesoKg };
+  }
+
+  /**
    * Sin fecha: lotes abiertos con animales caídos (de cualquier día). Con
    * fecha (solo los últimos 30 días): lotes abiertos de ese día con animales
    * caídos. Los lotes cerrados en Pieles no aparecen.
@@ -225,7 +262,10 @@ export class PielesService {
     const o = await this.prisma.ordenBeneficio.findFirst({
       where: { id: ordenBeneficioId, plantId: ctx.plantId, deletedAt: null },
       include: {
-        eventos: { orderBy: { sequence: 'asc' } },
+        eventos: {
+          orderBy: { sequence: 'asc' },
+          include: { pielEdiciones: { orderBy: { editedAt: 'desc' }, take: 1 }, _count: { select: { pielEdiciones: true } } },
+        },
         animales: { where: { deletedAt: null }, select: { ordenSequence: true, tipoAnimal: true } },
       },
     });
@@ -237,7 +277,9 @@ export class PielesService {
 
     const operatorIds = [
       ...new Set(
-        o.eventos.map((e) => e.pielOperatorId).filter((x): x is string => !!x),
+        o.eventos
+          .flatMap((e) => [e.pielOperatorId, e.pielEdiciones[0]?.editedById])
+          .filter((x): x is string => !!x),
       ),
     ];
     const users = operatorIds.length
@@ -270,6 +312,15 @@ export class PielesService {
         pieladoAt: e.pieladoAt?.toISOString() ?? null,
         operatorName: e.pielOperatorId
           ? (nameById.get(e.pielOperatorId) ?? '—')
+          : null,
+        ediciones: e._count.pielEdiciones,
+        ultimaEdicion: e.pielEdiciones[0]
+          ? {
+              pesoAnteriorKg: Number(e.pielEdiciones[0].pesoAnteriorKg),
+              pesoNuevoKg: Number(e.pielEdiciones[0].pesoNuevoKg),
+              at: e.pielEdiciones[0].editedAt.toISOString(),
+              por: nameById.get(e.pielEdiciones[0].editedById) ?? '—',
+            }
           : null,
       })),
     };

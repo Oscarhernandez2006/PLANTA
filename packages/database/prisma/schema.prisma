@@ -226,9 +226,9 @@ model GuiaTransporte {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  plant     Plant                @relation(fields: [plantId], references: [id])
-  createdBy AppUser              @relation("guiaTransporteCreatedBy", fields: [createdById], references: [id])
-  despachos CanalDispatchOrder[]
+  plant      Plant                @relation(fields: [plantId], references: [id])
+  createdBy  AppUser              @relation("guiaTransporteCreatedBy", fields: [createdById], references: [id])
+  despachos  CanalDispatchOrder[]
   // Remisiones por tienda (pre-órdenes) de despachos posta que van en esta guía.
   remisiones Picking[]
 
@@ -696,6 +696,7 @@ model Arrume {
   @@index([transferOrderId])
   @@map("arrume")
 }
+
 // Pre-orden (picking) de una orden de despacho posta o de traslado: lo que el alistador
 // pistolea en la terminal. Una orden puede tener varias pre-órdenes (una por tienda / orden
 // de compra del cliente). No mueve inventario; se registra en la orden al pesar el arrume.
@@ -723,13 +724,13 @@ model Picking {
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  plant              Plant               @relation(fields: [plantId], references: [id])
-  guiaTransporte     GuiaTransporte?     @relation(fields: [guiaTransporteId], references: [id])
+  plant              Plant                 @relation(fields: [plantId], references: [id])
+  guiaTransporte     GuiaTransporte?       @relation(fields: [guiaTransporteId], references: [id])
   despachoItems      DispatchProductItem[]
-  canalDispatchOrder CanalDispatchOrder? @relation(fields: [canalDispatchOrderId], references: [id], onDelete: Cascade)
-  transferOrder      TransferOrder?      @relation(fields: [transferOrderId], references: [id], onDelete: Cascade)
-  createdBy          AppUser             @relation("pickingCreatedBy", fields: [createdById], references: [id])
-  asignadoA          AppUser?            @relation("pickingAsignadoA", fields: [asignadoAId], references: [id], onDelete: SetNull)
+  canalDispatchOrder CanalDispatchOrder?   @relation(fields: [canalDispatchOrderId], references: [id], onDelete: Cascade)
+  transferOrder      TransferOrder?        @relation(fields: [transferOrderId], references: [id], onDelete: Cascade)
+  createdBy          AppUser               @relation("pickingCreatedBy", fields: [createdById], references: [id])
+  asignadoA          AppUser?              @relation("pickingAsignadoA", fields: [asignadoAId], references: [id], onDelete: SetNull)
   items              PickingItem[]
   lineas             PickingLinea[]
 
@@ -1671,10 +1672,26 @@ model OrdenBeneficioEvento {
   ordenBeneficio OrdenBeneficio    @relation(fields: [ordenBeneficioId], references: [id])
   canalPiezas    CanalPieza[]
   subproductos   SubproductoItem[]
+  pielEdiciones  PielEdicion[]
 
   @@unique([ordenBeneficioId, sequence])
   @@index([ordenBeneficioId])
   @@map("orden_beneficio_evento")
+}
+
+// Corrección del peso de la piel desde el módulo Pieles: peso antes y después, quién y cuándo.
+model PielEdicion {
+  id             String   @id @default(uuid()) @db.Uuid
+  eventoId       String   @map("evento_id") @db.Uuid
+  pesoAnteriorKg Decimal  @map("peso_anterior_kg") @db.Decimal(12, 2)
+  pesoNuevoKg    Decimal  @map("peso_nuevo_kg") @db.Decimal(12, 2)
+  editedById     String   @map("edited_by") @db.Uuid
+  editedAt       DateTime @default(now()) @map("edited_at") @db.Timestamptz(6)
+
+  evento OrdenBeneficioEvento @relation(fields: [eventoId], references: [id])
+
+  @@index([eventoId])
+  @@map("piel_edicion")
 }
 
 // Traslado de una PIEZA de canal entre cavas: deja constancia de quién lo

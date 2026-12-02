@@ -45,6 +45,9 @@ export interface PielAnimal {
   pesoKg: number | null;
   pieladoAt: string | null;
   operatorName: string | null;
+  /** Veces que se corrigió el peso de la piel. */
+  ediciones: number;
+  ultimaEdicion: { pesoAnteriorKg: number; pesoNuevoKg: number; at: string; por: string } | null;
 }
 
 export interface PielLoteDetail extends PielLote {
@@ -113,6 +116,19 @@ export function useRegistrarPielLote() {
         .data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['pieles'] });
+    },
+  });
+}
+
+/** Corrige el peso de una piel ya registrada (queda en el historial y en la trazabilidad). */
+export function useEditarPiel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ eventoId, pesoKg }: { eventoId: string; pesoKg: number }) =>
+      (await api.patch<{ ok: boolean; pesoAnteriorKg: number; pesoKg: number }>(`/pieles/${eventoId}`, { pesoKg })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['pieles'] });
+      qc.invalidateQueries({ queryKey: ['inventarios'] });
     },
   });
 }

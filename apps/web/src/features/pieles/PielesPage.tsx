@@ -12,6 +12,7 @@ import {
   List,
   LoaderCircle,
   Lock,
+  Pencil,
   RefreshCw,
   Search,
   X,
@@ -28,6 +29,7 @@ import {
   useCerrarPielesLote,
   usePielesLotes,
   usePielLoteDetail,
+  useEditarPiel,
   useRegistrarPiel,
   type PielAnimal,
   type PielLote,
@@ -81,6 +83,8 @@ export function PielesPage() {
   const lotes = usePielesLotes(fechaFiltro);
   const detail = usePielLoteDetail(selectedId);
   const registrar = useRegistrarPiel();
+  const editar = useEditarPiel();
+  const [confirmarEdicion, setConfirmarEdicion] = useState<{ animal: PielAnimal; pesoKg: number } | null>(null);
   const cerrar = useCerrarPielesLote();
   const { peso, setPeso, leyendo, error, leerBascula } = useBascula('0.0');
 
@@ -102,8 +106,46 @@ export function PielesPage() {
   const faltanCaer = d ? Math.max(0, d.animalCount - d.caidos) : 0;
   const puedeCerrar = !!d && !d.cerrada && faltanCaer === 0 && pendientes.length === 0;
 
-  // El operario escoge la tarjeta (verde) del animal cuya piel va a pesar.
-  const animalSel = pendientes.find((a) => a.eventoId === selectedEventoId) ?? null;
+  // El operario escoge la tarjeta (verde) del animal cuya piel va a pesar, o una fila del
+  // registro para corregir el peso de una piel ya pesada.
+  const animalSel = d?.animales.find((a) => a.eventoId === selectedEventoId) ?? null;
+  const editando = !!animalSel?.pesado;
+
+  function seleccionarAnimal(id: string) {
+    if (selectedEventoId === id) {
+      setSelectedEventoId(null);
+      setPeso('0.0');
+      return;
+    }
+    const a = d?.animales.find((x) => x.eventoId === id);
+    setSelectedEventoId(id);
+    setPeso(a?.pesado && a.pesoKg != null ? a.pesoKg.toFixed(1) : '0.0');
+  }
+
+  function cancelarEdicion() {
+    setSelectedEventoId(null);
+    setPeso('0.0');
+  }
+
+  function confirmarCambio() {
+    if (!confirmarEdicion || editar.isPending) return;
+    const { animal, pesoKg } = confirmarEdicion;
+    editar.mutate(
+      { eventoId: animal.eventoId, pesoKg },
+      {
+        onSuccess: (r) => {
+          setConfirmarEdicion(null);
+          cancelarEdicion();
+          flashNotice('success', `Piel del animal ${animal.consecutivo} corregida: ${kg(r.pesoAnteriorKg)} → ${kg(r.pesoKg)} kg.`);
+        },
+        onError: (err) => {
+          setConfirmarEdicion(null);
+          const msg = (err as { response?: { data?: { message?: string | string[] } } }).response?.data?.message;
+          flashNotice('error', Array.isArray(msg) ? msg.join(' ') : msg || 'No se pudo editar el peso.');
+        },
+      },
+    );
+  }
 
   function seleccionarLote(id: string) {
     setSelectedId(id);
@@ -139,9 +181,21 @@ export function PielesPage() {
   }
 
   function guardar() {
-    if (!animalSel || registrar.isPending) return;
+    if (!animalSel || registrar.isPending || editar.isPending) return;
     const valor = Number(peso.replace(',', '.'));
     if (!Number.isFinite(valor) || valor <= 0) return;
+    if (valor >= 100) {
+      flashNotice('error', 'El peso de la piel no puede ser de 100 kg o más. Verifica el valor.');
+      return;
+    }
+    if (editando) {
+      if (Math.round(valor * 100) === Math.round((animalSel.pesoKg ?? 0) * 100)) {
+        flashNotice('error', 'El peso es igual al registrado; no hay nada que cambiar.');
+        return;
+      }
+      setConfirmarEdicion({ animal: animalSel, pesoKg: Math.round(valor * 100) / 100 });
+      return;
+    }
     const actual = animalSel;
     // Tras registrar, queda seleccionado el siguiente animal por pesar.
     const resto = pendientes.filter((a) => a.eventoId !== actual.eventoId);
@@ -238,7 +292,7 @@ export function PielesPage() {
                 detail={d}
                 loading={!!selectedId && detail.isLoading}
                 selectedEventoId={selectedEventoId}
-                onSelectAnimal={(id) => setSelectedEventoId((actual) => (actual === id ? null : id))}
+                onSelectAnimal={seleccionarAnimal}
                 faltanCaer={faltanCaer}
                 puedeCerrar={puedeCerrar}
                 promedio={promedio}
@@ -246,11 +300,13 @@ export function PielesPage() {
             </div>
             <PanelBascula
               animal={animalSel}
+              editando={editando}
+              onCancelarEdicion={cancelarEdicion}
               peso={peso}
               setPeso={setPeso}
               leyendo={leyendo}
               error={error}
-              guardando={registrar.isPending}
+              guardando={registrar.isPending || editar.isPending}
               refrescando={refrescando}
               promedio={promedio}
               onLeer={leerBascula}
@@ -262,6 +318,43 @@ export function PielesPage() {
             />
           </div>
         </>
+      )}
+
+      {confirmarEdicion && (
+        <Dialog
+          open
+          onClose={() => !editar.isPending && setConfirmarEdicion(null)}
+          title="Editar peso de la piel"
+          className="max-w-lg"
+        >
+          <div className="space-y-4">
+            <p className="text-base">
+              ¿Cambiar el peso de la piel del animal <b>{confirmarEdicion.animal.consecutivo}</b>?
+            </p>
+            <div className="grid grid-cols-2 gap-3 text-center">
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
+                <div className="text-xs font-semibold uppercase text-muted-foreground">Antes</div>
+                <div className="text-2xl font-bold tabular-nums">{kg(confirmarEdicion.animal.pesoKg ?? 0)} kg</div>
+              </div>
+              <div className="rounded-lg border-2 border-primary/40 bg-primary/5 px-3 py-2">
+                <div className="text-xs font-semibold uppercase text-primary">Después</div>
+                <div className="text-2xl font-bold tabular-nums text-primary">{kg(confirmarEdicion.pesoKg)} kg</div>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              El cambio queda registrado con tu usuario y la hora, y se ve en la trazabilidad del animal.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirmarEdicion(null)} disabled={editar.isPending}>
+                No
+              </Button>
+              <Button disabled={editar.isPending} onClick={confirmarCambio}>
+                {editar.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
+                Sí, guardar cambio
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       )}
 
       {confirmarCierre && d && (
@@ -642,6 +735,7 @@ function PielesTab({
                   <TH className="h-9">Operario</TH>
                   <TH className="h-9 w-28 text-right">Peso (kg)</TH>
                   <TH className="h-9 w-28 text-right">vs prom.</TH>
+                  <TH className="h-9 w-12" />
                 </TR>
               </THead>
               <TBody>
@@ -649,14 +743,32 @@ function PielesTab({
                   const dif = promedio != null && a.pesoKg != null ? a.pesoKg - promedio : null;
                   // Más de 15 % lejos del promedio de la orden: se resalta.
                   const fuera = dif != null && promedio ? Math.abs(dif) / promedio > 0.15 : false;
+                  const activo = a.eventoId === selectedEventoId;
                   return (
-                    <TR key={a.eventoId} className={cn(i === 0 && 'bg-primary/5')}>
+                    <TR
+                      key={a.eventoId}
+                      onClick={() => onSelectAnimal(a.eventoId)}
+                      title="Tocar para editar el peso de esta piel"
+                      className={cn(
+                        'cursor-pointer hover:bg-muted/60',
+                        i === 0 && 'bg-primary/5',
+                        activo && 'bg-amber-50 ring-2 ring-inset ring-amber-400 hover:bg-amber-50',
+                      )}
+                    >
                       <TD className="py-2 text-base font-semibold tabular-nums">{a.consecutivo}</TD>
                       <TD className="py-2 text-sm uppercase">{a.tipoAnimal ?? '—'}</TD>
                       <TD className="py-2 tabular-nums">{hora(a.pieladoAt)}</TD>
                       <TD className="py-2">{a.operatorName ?? '—'}</TD>
                       <TD className="py-2 text-right text-base font-semibold tabular-nums">
                         {a.pesoKg != null ? kg(a.pesoKg) : '—'}
+                        {a.ultimaEdicion && (
+                          <span
+                            className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase text-amber-800"
+                            title={`Editada ${a.ediciones} ${a.ediciones === 1 ? 'vez' : 'veces'}. Última: ${kg(a.ultimaEdicion.pesoAnteriorKg)} → ${kg(a.ultimaEdicion.pesoNuevoKg)} kg por ${a.ultimaEdicion.por}, ${hora(a.ultimaEdicion.at)}`}
+                          >
+                            Editada
+                          </span>
+                        )}
                       </TD>
                       <TD
                         className={cn(
@@ -665,6 +777,9 @@ function PielesTab({
                         )}
                       >
                         {dif == null ? '—' : `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${kg(Math.abs(dif))}`}
+                      </TD>
+                      <TD className="py-2 text-center">
+                        <Pencil className={cn('mx-auto size-4', activo ? 'text-amber-700' : 'text-muted-foreground')} />
                       </TD>
                     </TR>
                   );
@@ -680,6 +795,8 @@ function PielesTab({
 
 function PanelBascula({
   animal,
+  editando,
+  onCancelarEdicion,
   peso,
   setPeso,
   leyendo,
@@ -692,6 +809,8 @@ function PanelBascula({
   onRefresh,
 }: {
   animal: PielAnimal | null;
+  editando: boolean;
+  onCancelarEdicion: () => void;
   peso: string;
   setPeso: (v: string) => void;
   leyendo: boolean;
@@ -707,7 +826,21 @@ function PanelBascula({
   const valido = Number.isFinite(valor) && valor > 0;
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 rounded-xl border border-border bg-card p-3 shadow-sm sm:p-5">
+    <div
+      className={cn(
+        'flex min-h-0 flex-col gap-4 rounded-xl border bg-card p-3 shadow-sm sm:p-5',
+        editando ? 'border-amber-400 ring-2 ring-amber-200' : 'border-border',
+      )}
+    >
+      {editando && animal && (
+        <div className="-mb-1 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <Pencil className="size-4 shrink-0" />
+          <span className="flex-1">
+            Editando piel ya pesada: <b className="tabular-nums">{kg(animal.pesoKg ?? 0)} kg</b>
+            {animal.operatorName ? ` · ${animal.operatorName}` : ''} · {hora(animal.pieladoAt)}
+          </span>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Animal</div>
@@ -719,7 +852,9 @@ function PanelBascula({
               </div>
             </>
           ) : (
-            <div className="mt-1 text-base text-muted-foreground">Tocá un animal de la lista “Por pesar”.</div>
+            <div className="mt-1 text-base text-muted-foreground">
+              Tocá un animal de la lista “Por pesar”, o una fila del registro para editar su peso.
+            </div>
           )}
         </div>
         <Button variant="outline" className="size-11 shrink-0 p-0" onClick={onRefresh} disabled={refrescando} title="Actualizar">
@@ -728,7 +863,9 @@ function PanelBascula({
       </div>
 
       <label className="block">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Peso de la piel</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {editando ? 'Nuevo peso de la piel' : 'Peso de la piel'}
+        </span>
         <div
           className={cn(
             'mt-1 flex items-baseline justify-center gap-2 rounded-xl border-2 bg-muted/30 px-4 py-4 transition-colors',
@@ -737,7 +874,11 @@ function PanelBascula({
         >
           <input
             value={peso}
-            onChange={(e) => setPeso(soloDecimal(e.target.value))}
+            onChange={(e) => {
+              const v = soloDecimal(e.target.value);
+              // Máximo 2 enteros y 2 decimales (ej. 22.5): evita digitar 200 kg por error.
+              if (/^\d{0,2}(\.\d{0,2})?$/.test(v)) setPeso(v);
+            }}
             onFocus={(e) => e.currentTarget.select()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onGuardar();
@@ -759,10 +900,16 @@ function PanelBascula({
           Leer báscula
         </Button>
         <Button className="h-16 text-base" onClick={onGuardar} disabled={!animal || guardando || !valido}>
-          {guardando ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
-          Registrar piel
+          {guardando ? <LoaderCircle className="size-5 animate-spin" /> : editando ? <Pencil className="size-5" /> : <Check className="size-5" />}
+          {editando ? 'Guardar cambio' : 'Registrar piel'}
         </Button>
       </div>
+      {editando && (
+        <Button variant="outline" className="-mt-1 h-11 text-base" onClick={onCancelarEdicion} disabled={guardando}>
+          <X className="size-5" />
+          Cancelar edición
+        </Button>
+      )}
 
       <div className="mt-auto flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3 text-sm">
         <span className="text-muted-foreground">Promedio de la orden</span>

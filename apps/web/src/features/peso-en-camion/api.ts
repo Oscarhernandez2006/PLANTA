@@ -208,6 +208,19 @@ export function usePesoCamionAbiertas() {
   });
 }
 
+/** Guías ya cerradas en camión (solo consulta). */
+export function usePesoCamionCerradas() {
+  return useQuery({
+    queryKey: ['peso-camion', 'cerradas'],
+    queryFn: async () =>
+      (
+        await api.get<PesoCamionGuia[]>('/peso-camion', {
+          params: { status: 'cerrada' },
+        })
+      ).data,
+  });
+}
+
 /** Guías listas para Peso en Pie: cerradas en camión, con entrada/salida/cantidad y aún abiertas en pie. */
 export function usePesoCamionPieAbiertas() {
   return useQuery({

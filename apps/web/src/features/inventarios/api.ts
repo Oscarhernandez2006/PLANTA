@@ -364,7 +364,12 @@ export interface TrazabilidadCanal {
     createdAt: string;
   };
   sacrificio: { sequence: number; at: string; operario: string | null };
-  piel: { kg: number | null; at: string | null; operario: string | null } | null;
+  piel: {
+    kg: number | null;
+    at: string | null;
+    operario: string | null;
+    ediciones: { pesoAnteriorKg: number; pesoNuevoKg: number; at: string; por: string | null }[];
+  } | null;
   canal: {
     tipoAnimal: string | null;
     canalTipo: CanalTipo | null;

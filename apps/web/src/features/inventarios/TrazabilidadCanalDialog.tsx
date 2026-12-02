@@ -345,9 +345,26 @@ function InformeCanal({
         vacio={!t.piel && 'No se registró el peso de la piel.'}
       >
         {t.piel && (
-          <Grid>
-            <Dato resaltar label="Peso de la piel" valor={kgs(t.piel.kg)} />
-          </Grid>
+          <>
+            <Grid>
+              <Dato resaltar label="Peso de la piel" valor={kgs(t.piel.kg)} />
+              {t.piel.ediciones.length > 0 && (
+                <Dato label="Peso registrado inicialmente" valor={kgs(t.piel.ediciones[0].pesoAnteriorKg)} />
+              )}
+            </Grid>
+            {t.piel.ediciones.length > 0 && (
+              <Tabla
+                columnas={['Edición', 'Peso antes', 'Peso después', 'Fecha y hora', 'Editado por']}
+                filas={t.piel.ediciones.map((x, i) => [
+                  `Edición ${i + 1}`,
+                  kgs(x.pesoAnteriorKg),
+                  kgs(x.pesoNuevoKg),
+                  fechaHora(x.at),
+                  x.por ?? '—',
+                ])}
+              />
+            )}
+          </>
         )}
       </Paso>
 

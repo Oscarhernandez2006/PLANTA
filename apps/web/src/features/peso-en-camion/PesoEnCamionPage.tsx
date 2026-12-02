@@ -34,8 +34,10 @@ import { ProcedenciaModal } from './ProcedenciaModal';
 import { ProveedorModal } from './ProveedorModal';
 import { ClienteModal } from './ClienteModal';
 import { ConductorModal } from './ConductorModal';
+import { GuiasCerradas } from './GuiasCerradas';
 import {
   usePesoCamionAbiertas,
+  usePesoCamionCerradas,
   useCreatePesoCamion,
   useUpdatePesoCamion,
   useClosePesoCamion,
@@ -122,6 +124,7 @@ export function PesoEnCamionPage() {
   }, [selectedGuia?.id]);
 
   const abiertas = usePesoCamionAbiertas();
+  const cerradas = usePesoCamionCerradas();
   const createGuia = useCreatePesoCamion();
   const updateGuia = useUpdatePesoCamion();
   const closeGuia = useClosePesoCamion();
@@ -468,6 +471,7 @@ export function PesoEnCamionPage() {
     : guiasAbiertas;
   const tabs: TabItem[] = [
     { value: 'guias', label: `Guías abiertas (${guiasAbiertas.length})` },
+    { value: 'cerradas', label: `Guías cerradas${cerradas.data ? ` (${cerradas.data.length})` : ''}` },
     { value: 'observaciones', label: 'Observaciones' },
   ];
   const saving = createGuia.isPending || updateGuia.isPending;
@@ -561,8 +565,11 @@ export function PesoEnCamionPage() {
             variant="outline"
             size="icon"
             className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
-            title="Refrescar guías abiertas"
-            onClick={() => abiertas.refetch()}
+            title="Refrescar guías"
+            onClick={() => {
+              abiertas.refetch();
+              cerradas.refetch();
+            }}
             disabled={abiertas.isFetching}
           >
             <RefreshCw
@@ -879,6 +886,12 @@ export function PesoEnCamionPage() {
             </table>
           </div>
           </div>
+        ) : tab === 'cerradas' ? (
+          <GuiasCerradas
+            guias={cerradas.data ?? []}
+            loading={cerradas.isLoading}
+            onImprimir={(g) => void downloadReciboPdf(reciboFromGuia(g))}
+          />
         ) : (
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto p-4">
             <KeyboardField align="top">

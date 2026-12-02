@@ -1400,6 +1400,7 @@ export class InventariosService {
             ordenBeneficio: true,
             canalPiezas: { select: { id: true, pieza: true, pesoKg: true, turno: true } },
             subproductos: true,
+            pielEdiciones: { orderBy: { editedAt: 'asc' } },
           },
         },
         trasladosCava: { orderBy: { createdAt: 'asc' } },
@@ -1508,6 +1509,7 @@ export class InventariosService {
 
     const ids = new Set<string>([orden.createdById, e.operatorId, p.operatorId]);
     if (e.pielOperatorId) ids.add(e.pielOperatorId);
+    e.pielEdiciones.forEach((x) => ids.add(x.editedById));
     if (orden.subproductoRetiroById) ids.add(orden.subproductoRetiroById);
     if (camion) ids.add(camion.createdById);
     if (pie) {
@@ -1613,7 +1615,17 @@ export class InventariosService {
         operario: quien(e.operatorId),
       },
       piel: e.pesoPielKg != null || e.pieladoAt
-        ? { kg: num(e.pesoPielKg), at: iso(e.pieladoAt), operario: quien(e.pielOperatorId) }
+        ? {
+            kg: num(e.pesoPielKg),
+            at: iso(e.pieladoAt),
+            operario: quien(e.pielOperatorId),
+            ediciones: e.pielEdiciones.map((x) => ({
+              pesoAnteriorKg: Number(x.pesoAnteriorKg),
+              pesoNuevoKg: Number(x.pesoNuevoKg),
+              at: x.editedAt.toISOString(),
+              por: quien(x.editedById),
+            })),
+          }
         : null,
       canal: {
         tipoAnimal: e.canalAnimalTipo,
