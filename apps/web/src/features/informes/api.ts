@@ -217,7 +217,7 @@ export interface SacrificioAnimal {
   pielKg: number | null;
   /** PEC ÷ PEP × 100. */
   rendimiento: number | null;
-  /** Gancho = lote de la orden + turno semanal (p. ej. 3-29). */
+  /** Gancho = lote de la orden + turno diario (p. ej. 3-29). */
   gancho: string;
   /** Merma de frío = PEC − peso en frío (kg). */
   mermaFrioKg: number | null;

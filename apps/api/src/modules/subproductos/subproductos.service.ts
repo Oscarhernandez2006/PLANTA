@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { consecutivoBasesSemana } from '../../common/turno-semanal';
+import { consecutivoBasesDia } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { RegistrarSubproductoDto } from './dto/registrar-subproducto.dto';
 import { plantDateOnly } from '../../common/plant-date';
@@ -36,9 +36,9 @@ export class SubproductosService {
     return subproductos.filter((s) => TIPOS_ACTIVOS.has(s.tipo) && s.marcado).length;
   }
 
-  /** Base del turno semanal (lunes a domingo) de cada orden; ver `consecutivoBasesSemana`. */
+  /** Base del turno diario de cada orden; ver `consecutivoBasesDia`. */
   private consecutivoBases(plantId: string, dates: Date[]) {
-    return consecutivoBasesSemana(this.prisma, plantId, dates);
+    return consecutivoBasesDia(this.prisma, plantId, dates);
   }
 
   /**

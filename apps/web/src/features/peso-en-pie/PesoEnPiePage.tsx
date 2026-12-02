@@ -285,7 +285,7 @@ export function PesoEnPiePage() {
   // Consecutivo del próximo animal dentro de la guía (A01, A02…): visible
   // antes de pesar para que el operario marque el animal antes de la báscula.
   // En repesaje es el siguiente animal en el orden original.
-  // Marca: año (2) + semana ISO (2) + turno semanal (4), ej. 26490046.
+  // Marca: año (2) + semana ISO (2) + número semanal del animal (4), ej. 26490046.
   const proximoAnimal = enRepesaje
     ? animalRepesar
       ? animalRepesar.codigo
@@ -1020,7 +1020,7 @@ export function PesoEnPiePage() {
               'relative flex h-16 w-40 shrink-0 items-center justify-center rounded-sm border-2 px-2 sm:w-48',
               'border-border bg-card',
             )}
-            title="Marca del animal: año + semana + turno semanal que se asignará al guardar"
+            title="Marca del animal: año + semana + número semanal que se asignará al guardar"
           >
             <span className="absolute -top-3 left-3 bg-background px-1.5 text-sm font-medium">
               Animal:

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CanalPiezaTipo } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { consecutivoBasesSemana } from '../../common/turno-semanal';
+import { consecutivoBasesDia } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
 import { agruparCanales } from '../../common/canales-traslado';
@@ -667,8 +667,8 @@ export class InformesService {
             select: { guia: true, proveedor: true, procedencia: true, referenciaLote: true },
           })
         : [],
-      // Turno semanal: animales de las órdenes previas de la misma semana.
-      consecutivoBasesSemana(this.prisma, ctx.plantId, [orden.date]),
+      // Turno diario: animales de las órdenes previas del mismo día.
+      consecutivoBasesDia(this.prisma, ctx.plantId, [orden.date]),
       this.prisma.cliente.findUnique({
         where: { concepto: orden.cliente },
         select: { nit: true },
@@ -748,7 +748,7 @@ export class InformesService {
       return {
         sequence: e.sequence,
         turno,
-        // Gancho = lote de la orden + turno semanal (p. ej. 3-29).
+        // Gancho = lote de la orden + turno diario (p. ej. 3-29).
         gancho: `${orden.reference}-${turno}`,
         guia: guia ?? pie?.guia ?? (guias.join(', ') || null),
         referencia: camionPorGuia.get(guia ?? pie?.guia ?? '')?.referenciaLote ?? null,
@@ -891,7 +891,7 @@ export class InformesService {
             },
           })
         : null,
-      consecutivoBasesSemana(this.prisma, ctx.plantId, [orden.date]),
+      consecutivoBasesDia(this.prisma, ctx.plantId, [orden.date]),
       this.prisma.cliente.findUnique({ where: { concepto: orden.cliente }, select: { nit: true } }),
     ]);
 

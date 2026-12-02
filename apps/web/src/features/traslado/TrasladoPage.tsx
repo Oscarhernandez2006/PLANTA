@@ -847,9 +847,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </div>
       )}
 
-      {/* Captura: Lote · Cero · Código de barras · Quitar · Tara · Báscula · Leer · Editar · Salir */}
+      {/* Captura: Lote · Cero · Código de barras · Quitar · Tara · Báscula · Leer báscula */}
       <div className="flex shrink-0 flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
-        <div className="w-28">
+        <div className="w-40">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Lote</span>
           <input
             value={loteEscrito}
@@ -857,9 +857,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             onKeyDown={(e) => {
               if (e.key === 'Enter') enfocarCodigo();
             }}
-            placeholder="OP1"
             aria-label="Lote que se está despachando"
-            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-base font-bold uppercase tabular-nums outline-none placeholder:font-normal focus:border-primary"
+            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-lg font-bold uppercase tabular-nums outline-none placeholder:font-normal focus:border-primary"
           />
         </div>
         <Button

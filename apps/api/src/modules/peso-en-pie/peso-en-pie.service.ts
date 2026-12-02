@@ -12,7 +12,16 @@ import type { AuthContext } from '../../common/auth/auth-context';
 import { SavePesoEnPieDto } from './dto/save-peso-en-pie.dto';
 import { PromediarGuiaDto } from './dto/promediar-guia.dto';
 import { plantToday } from '../../common/plant-date';
-import { claveSemana, codigoAnimal, consecutivoBasesSemana, semanaIso } from '../../common/turno-semanal';
+import {
+  claveDia,
+  claveSemana,
+  codigoAnimal,
+  consecutivoBasesDia,
+  consecutivoBasesSemana,
+  semanaIso,
+} from '../../common/turno-semanal';
+
+type Numeracion = { turno: number; codigo: string };
 import { faltantesGuia } from '../peso-camion/peso-camion.service';
 
 function dateOnly(s?: string) {
@@ -70,21 +79,23 @@ export class PesoEnPieService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Turno semanal (consecutivo de lunes a domingo, igual que en Sacrificio):
-   * si el animal ya está en una orden de beneficio, es la base semanal de la
-   * orden + su secuencia; si no, el acumulado de las guías (BP) previas de la
-   * misma semana + su número dentro del BP. Cada BP reserva la cantidad de su guía.
+   * Consecutivo del animal, diario (turno, igual que en Sacrificio) o semanal
+   * (número del código AASSTTTT, de lunes a domingo): si el animal ya está en
+   * una orden de beneficio, es la base de la orden + su secuencia; si no, el
+   * acumulado de las guías (BP) previas del periodo + su número dentro del BP.
+   * Cada BP reserva la cantidad de su guía.
    */
-  private async turnosDia(
+  private async consecutivos(
     plantId: string,
     rows: Pick<PesoEnPie, 'id' | 'date' | 'bpReference' | 'reference' | 'ordenBeneficioId' | 'ordenSequence'>[],
+    semanal: boolean,
   ) {
     const turnos = new Map<string, number>();
     if (!rows.length) return turnos;
     const dates = [...new Set(rows.map((r) => r.date.getTime()))].map((t) => new Date(t));
-    const semanas = dates.map((d) => semanaIso(d));
-    const desde = new Date(Math.min(...semanas.map((x) => x.lunes.getTime())));
-    const hasta = new Date(Math.max(...semanas.map((x) => x.domingo.getTime())));
+    const rangos = dates.map((d) => (semanal ? semanaIso(d) : { lunes: d, domingo: d }));
+    const desde = new Date(Math.min(...rangos.map((x) => x.lunes.getTime())));
+    const hasta = new Date(Math.max(...rangos.map((x) => x.domingo.getTime())));
     const [bps, obBase] = await Promise.all([
       this.prisma.pesoEnPie.groupBy({
         by: ['date', 'bpReference'],
@@ -93,15 +104,16 @@ export class PesoEnPieService {
         _max: { cantidad: true, reference: true },
         orderBy: [{ date: 'asc' }, { bpReference: 'asc' }],
       }),
-      consecutivoBasesSemana(this.prisma, plantId, dates),
+      semanal
+        ? consecutivoBasesSemana(this.prisma, plantId, dates)
+        : consecutivoBasesDia(this.prisma, plantId, dates),
     ]);
-    const dia = (d: Date) => d.toISOString().slice(0, 10);
     const bpOffset = new Map<string, number>();
     const acumBp = new Map<string, number>();
     for (const b of bps) {
-      const k = claveSemana(b.date);
+      const k = semanal ? claveSemana(b.date) : claveDia(b.date);
       const acc = acumBp.get(k) ?? 0;
-      bpOffset.set(`${dia(b.date)}|${b.bpReference}`, acc);
+      bpOffset.set(`${claveDia(b.date)}|${b.bpReference}`, acc);
       const tamano = Math.max(b._max.cantidad ?? 0, b._count._all, b._max.reference ?? 0);
       acumBp.set(k, acc + tamano);
     }
@@ -111,27 +123,48 @@ export class PesoEnPieService {
         r.id,
         base != null && r.ordenSequence != null
           ? base + r.ordenSequence
-          : (bpOffset.get(`${dia(r.date)}|${r.bpReference}`) ?? 0) + r.reference,
+          : (bpOffset.get(`${claveDia(r.date)}|${r.bpReference}`) ?? 0) + r.reference,
       );
     }
     return turnos;
   }
 
-  /** Turno semanal que tendría el animal `reference` del BP indicado. */
-  private async turnoPrevisto(plantId: string, date: Date, bpReference: number, reference: number) {
+  /** Turno diario y código semanal (AASSTTTT) de cada animal. */
+  private async turnosDia(
+    plantId: string,
+    rows: Pick<PesoEnPie, 'id' | 'date' | 'bpReference' | 'reference' | 'ordenBeneficioId' | 'ordenSequence'>[],
+  ) {
+    const [dia, semana] = await Promise.all([
+      this.consecutivos(plantId, rows, false),
+      this.consecutivos(plantId, rows, true),
+    ]);
+    const out = new Map<string, Numeracion>();
+    for (const r of rows) {
+      out.set(r.id, {
+        turno: dia.get(r.id) ?? r.reference,
+        codigo: codigoAnimal(r.date, semana.get(r.id) ?? r.reference),
+      });
+    }
+    return out;
+  }
+
+  /** Consecutivo (diario o semanal) que tendría el animal `reference` del BP indicado. */
+  private async previsto(plantId: string, date: Date, bpReference: number, reference: number, semanal: boolean) {
     const existe = await this.prisma.pesoEnPie.count({
       where: { plantId, deletedAt: null, date, bpReference },
     });
     if (existe) {
-      const t = await this.turnosDia(plantId, [
-        { id: '_', date, bpReference, reference, ordenBeneficioId: null, ordenSequence: null },
-      ]);
+      const t = await this.consecutivos(
+        plantId,
+        [{ id: '_', date, bpReference, reference, ordenBeneficioId: null, ordenSequence: null }],
+        semanal,
+      );
       return t.get('_')!;
     }
-    // BP nuevo: va después de los BP de la semana hasta ese día.
+    // BP nuevo: va después de los BP del periodo hasta ese día.
     const bps = await this.prisma.pesoEnPie.groupBy({
       by: ['date', 'bpReference'],
-      where: { plantId, deletedAt: null, date: { gte: semanaIso(date).lunes, lte: date } },
+      where: { plantId, deletedAt: null, date: { gte: semanal ? semanaIso(date).lunes : date, lte: date } },
       _count: { _all: true },
       _max: { cantidad: true, reference: true },
     });
@@ -143,18 +176,21 @@ export class PesoEnPieService {
     );
   }
 
-  /** Turno y código (AASSTTT) previstos del próximo animal. */
+  /** Turno diario y código semanal (AASSTTTT) previstos del próximo animal. */
   private async siguiente(plantId: string, date: Date, bpReference: number, reference: number) {
-    const nextTurno = await this.turnoPrevisto(plantId, date, bpReference, reference);
-    return { nextTurno, nextCodigo: codigoAnimal(date, nextTurno) };
+    const [nextTurno, semanal] = await Promise.all([
+      this.previsto(plantId, date, bpReference, reference, false),
+      this.previsto(plantId, date, bpReference, reference, true),
+    ]);
+    return { nextTurno, nextCodigo: codigoAnimal(date, semanal) };
   }
 
-  private toDto(r: PesoEnPie, turno?: number) {
+  private toDto(r: PesoEnPie, n?: Numeracion) {
     return {
       id: r.id,
       reference: r.reference,
-      turno: turno ?? r.reference,
-      codigo: codigoAnimal(r.date, turno ?? r.reference),
+      turno: n?.turno ?? r.reference,
+      codigo: n?.codigo ?? codigoAnimal(r.date, r.reference),
       bpReference: r.bpReference,
       bcReference: r.bcReference,
       date: r.date.toISOString().slice(0, 10),
@@ -268,7 +304,7 @@ export class PesoEnPieService {
     };
   }
 
-  /** DTO con el turno semanal calculado. */
+  /** DTO con el turno diario y el código semanal calculados. */
   private async conTurno(r: PesoEnPie) {
     const t = await this.turnosDia(r.plantId, [r]);
     return this.toDto(r, t.get(r.id));
@@ -482,7 +518,10 @@ export class PesoEnPieService {
       };
     });
     const turnos = await this.turnosDia(ctx.plantId, res.creados);
-    const t = res.creados.map((r) => turnos.get(r.id)!);
+    const nums = res.creados.map((r) => turnos.get(r.id)!);
+    const t = nums.map((n) => n.turno);
+    const primero = nums.reduce<Numeracion | null>((m, n) => (!m || n.turno < m.turno ? n : m), null);
+    const ultimo = nums.reduce<Numeracion | null>((m, n) => (!m || n.turno > m.turno ? n : m), null);
     return {
       creados: res.creados.length,
       pesoKg: res.pesoKg,
@@ -492,8 +531,8 @@ export class PesoEnPieService {
       hasta: res.hasta,
       turnoDesde: Math.min(...t),
       turnoHasta: Math.max(...t),
-      codigoDesde: res.creados.length ? codigoAnimal(res.creados[0].date, Math.min(...t)) : null,
-      codigoHasta: res.creados.length ? codigoAnimal(res.creados[0].date, Math.max(...t)) : null,
+      codigoDesde: primero?.codigo ?? null,
+      codigoHasta: ultimo?.codigo ?? null,
     };
   }
 
@@ -801,8 +840,8 @@ export class PesoEnPieService {
         return {
           id: a.id,
           reference: a.reference,
-          turno: turnos.get(a.id) ?? a.reference,
-          codigo: codigoAnimal(a.date, turnos.get(a.id) ?? a.reference),
+          turno: turnos.get(a.id)?.turno ?? a.reference,
+          codigo: turnos.get(a.id)?.codigo ?? codigoAnimal(a.date, a.reference),
           bpReference: a.bpReference,
           tipoAnimal: a.tipoAnimal,
           corral: a.corral,

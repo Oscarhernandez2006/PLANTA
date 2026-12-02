@@ -10,7 +10,7 @@ import {
   OrdenBeneficioStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { consecutivoBasesSemana } from '../../common/turno-semanal';
+import { consecutivoBasesDia } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly, plantToday } from '../../common/plant-date';
 import { RegistrarCanalDto } from './dto/registrar-canal.dto';
@@ -60,9 +60,9 @@ export class CanalCalienteService {
     private readonly historico: HistoricoBeneficioSync,
   ) {}
 
-  /** Base del turno semanal (lunes a domingo) de cada orden; ver `consecutivoBasesSemana`. */
+  /** Base del turno diario de cada orden; ver `consecutivoBasesDia`. */
   private consecutivoBases(plantId: string, dates: Date[]) {
-    return consecutivoBasesSemana(this.prisma, plantId, dates);
+    return consecutivoBasesDia(this.prisma, plantId, dates);
   }
 
   /** NIT del catálogo Cliente para cada nombre de cliente (por concepto). */
@@ -469,7 +469,7 @@ export class CanalCalienteService {
     const incompleto = otros.find(
       (o) => o._count.canalPiezas < piezasEsperadas(o.canalTipo).length,
     );
-    // El turno ya no lo elige el operario: es el consecutivo semanal del
+    // El turno ya no lo elige el operario: es el consecutivo diario del
     // animal (mismo orden en que se tumbó), así que se calcula aquí.
     const bases = await this.consecutivoBases(ctx.plantId, [
       evt.ordenBeneficio.date,

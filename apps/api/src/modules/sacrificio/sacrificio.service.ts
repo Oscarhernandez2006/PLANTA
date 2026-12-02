@@ -6,7 +6,7 @@ import {
 import { OrdenBeneficioStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
-import { consecutivoBasesSemana } from '../../common/turno-semanal';
+import { consecutivoBasesDia } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantToday } from '../../common/plant-date';
 import { itemsParaAnimal } from '../subproductos/subproducto-items';
@@ -18,9 +18,9 @@ const DIAS_FILTRO = 30;
 export class SacrificioService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Base del turno semanal (lunes a domingo) de cada orden; ver `consecutivoBasesSemana`. */
+  /** Base del turno diario de cada orden; ver `consecutivoBasesDia`. */
   private consecutivoBases(plantId: string, dates: Date[]) {
-    return consecutivoBasesSemana(this.prisma, plantId, dates);
+    return consecutivoBasesDia(this.prisma, plantId, dates);
   }
 
   /** NIT del catálogo Cliente para cada nombre de cliente (por concepto). */
@@ -319,7 +319,7 @@ export class SacrificioService {
           },
         },
       });
-      // Turno semanal del animal, para los mensajes.
+      // Turno diario del animal, para los mensajes.
       const base = (await this.consecutivoBases(ctx.plantId, [ob.date])).get(ob.id) ?? 0;
       if (!last) {
         throw new BadRequestException(

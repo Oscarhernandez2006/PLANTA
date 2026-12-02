@@ -10,7 +10,7 @@ export type TipoPesaje = 'individual' | 'promediado';
 export interface PesoEnPie {
   id: string;
   reference: number;
-  /** Turno semanal (consecutivo de lunes a domingo, como en Sacrificio). */
+  /** Turno diario (se reinicia cada día, como en Sacrificio). */
   turno: number;
   /** Marca del animal: año (2) + semana ISO (2) + turno (4), ej. 26490046. */
   codigo: string;
