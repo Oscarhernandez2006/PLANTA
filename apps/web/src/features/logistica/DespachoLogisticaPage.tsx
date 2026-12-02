@@ -66,6 +66,7 @@ const CONFIG_POSTA: ConfigRegistroProductos<OrdenDespachoCanales> = {
   useQuitar: useQuitarProductoPosta,
   cierreDespacho: true,
   pickingTipo: 'posta',
+  pesajeIndividualPorEtiqueta: true,
 };
 
 export function DespachoLogisticaPage({ tipo }: { tipo: TipoDespachoLogistica }) {

@@ -168,11 +168,12 @@ export function useProductosPosta(dcId: string | null) {
 export function useRegistrarProductoPosta(dcId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { codigo: string; pesoKg: number; taraKg: number; pin?: string }) =>
+    mutationFn: async (input: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string }) =>
       (await api.post<ItemTraslado>(`/canal-dispatch-orders/${dcId}/productos`, input)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['canal-dispatch-orders', dcId, 'productos'] });
       qc.invalidateQueries({ queryKey: ['inventarios'] });
+      qc.invalidateQueries({ queryKey: ['picking'] });
     },
   });
 }
