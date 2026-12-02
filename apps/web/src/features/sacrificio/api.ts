@@ -53,6 +53,7 @@ export function useSacrificioPendientes(date: string | null = null) {
     queryKey: ['sacrificio', 'pendientes', date ?? 'activas'],
     queryFn: async () =>
       (await api.get<SacrificioOrderResumen[]>('/sacrificio', { params: date ? { date } : {} })).data,
+    refetchInterval: 5000,
   });
 }
 
@@ -62,6 +63,8 @@ export function useSacrificioDetail(id: string | null) {
     queryKey: ['sacrificio', 'detail', id],
     queryFn: async () =>
       (await api.get<SacrificioDetail>(`/sacrificio/${id}`)).data,
+    // En tiempo real: otros usuarios ven los animales que se van tumbando.
+    refetchInterval: 3000,
   });
 }
 
@@ -71,6 +74,8 @@ export function useStunNext() {
     // `sequence`: número del animal (tarjeta seleccionada) a sacrificar.
     mutationFn: async ({ id, sequence }: { id: string; sequence: number }) =>
       (await api.post<SacrificioDetail>(`/sacrificio/${id}/stun`, { sequence })).data,
+    // Evita que un refresco automático en curso pise la respuesta del sacrificio.
+    onMutate: ({ id }) => qc.cancelQueries({ queryKey: ['sacrificio', 'detail', id] }),
     onSuccess: (data) => {
       qc.setQueryData(['sacrificio', 'detail', data.id], data);
       qc.invalidateQueries({ queryKey: ['sacrificio', 'pendientes'] });
@@ -86,6 +91,7 @@ export function useUndoLast() {
     // `sequence`: animal a devolver (A01 = 1); sin él, el último caído.
     mutationFn: async ({ id, pin, sequence }: { id: string; pin: string; sequence?: number }) =>
       (await api.post<SacrificioDetail>(`/sacrificio/${id}/undo`, { pin, sequence })).data,
+    onMutate: ({ id }) => qc.cancelQueries({ queryKey: ['sacrificio', 'detail', id] }),
     onSuccess: (data) => {
       qc.setQueryData(['sacrificio', 'detail', data.id], data);
       qc.invalidateQueries({ queryKey: ['sacrificio', 'pendientes'] });
