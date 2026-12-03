@@ -27,7 +27,8 @@ import { descargarListadoExcel, descargarListadoPdf, type ListadoInforme } from 
 import { desplazarFecha, pesoInforme, ResumenInforme } from './resumen-informe';
 import { DescargasDesposte } from './DescargasDesposte';
 import { InformeDespachos } from './InformeDespachos';
-import { InformeTrasladosProceso } from './InformeTrasladosProceso';
+import { InformeTrasladosProceso, ReporteTrasladoDialog } from './InformeTrasladosProceso';
+import { InformeAcondicionamiento } from './InformeAcondicionamiento';
 import {
   columnasInternas,
   descargarInternoExcel,
@@ -95,6 +96,7 @@ const INFORMES = [
   { key: 'canal-caliente', label: 'Canal caliente', descripcion: 'Pesaje y órdenes de proceso', disponible: true },
   { key: 'proceso-general', label: 'Proceso general', descripcion: 'Trazabilidad por orden de beneficio', disponible: true },
   { key: 'produccion', label: 'Producción', descripcion: 'Órdenes, piezas y rotulado', disponible: true },
+  { key: 'acondicionamiento', label: 'Acondicionamiento', descripcion: 'Salida de inventario (OT) y entrada (OC)', disponible: true },
   { key: 'despachos', label: 'Despachos', descripcion: 'Guías de transporte / remisiones', disponible: true },
   { key: 'traslados-proceso', label: 'Traslados a proceso', descripcion: 'Canales de M.P. a desposte (OD)', disponible: true },
 ] as const;
@@ -104,7 +106,7 @@ type InformeKey = (typeof INFORMES)[number]['key'];
 /** Cada área del menú tiene su módulo de informes con sus propios tipos. */
 const GRUPOS_INFORME = {
   beneficio: { titulo: 'Informe Beneficio', informes: ['sacrificio', 'canal-caliente', 'proceso-general'] },
-  desposte: { titulo: 'Informe Desposte', informes: ['produccion'] },
+  desposte: { titulo: 'Informe Desposte', informes: ['produccion', 'acondicionamiento'] },
   logistica: { titulo: 'Informes Logística', informes: ['despachos', 'traslados-proceso'] },
 } as const satisfies Record<string, { titulo: string; informes: readonly InformeKey[] }>;
 
@@ -205,6 +207,7 @@ export function InformesPage({ grupo }: { grupo: GrupoInforme }) {
           {seleccionado === 'proceso-general' && <InformeProceso />}
           {seleccionado === 'despachos' && <InformeDespachos />}
           {seleccionado === 'traslados-proceso' && <InformeTrasladosProceso />}
+          {seleccionado === 'acondicionamiento' && <InformeAcondicionamiento />}
           {actual && !actual.disponible && (
             <section className="order-2 flex min-h-60 flex-col items-center justify-center gap-2 rounded-xl bg-card p-6 text-center shadow-sm lg:col-start-2 lg:row-start-2">
               <FileText className="size-7 text-primary" />
@@ -546,6 +549,8 @@ function DetalleProduccionDialog({
   const [preparando, setPreparando] = useState(false);
   // Filas consolidadas desplegadas para ver su detalle por canastilla.
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  // Reporte de traslado de canales de la OD, abierto desde la tabla de M.P.
+  const [traslado, setTraslado] = useState(false);
   const d = detalle.data;
   const tot = d ? totalesProduccion(d) : { piezas: 0, kg: 0 };
   const te = d ? totalesEtiquetado(d) : { canastillas: 0, unds: 0, kg: 0, rendimiento: 0 };
@@ -569,9 +574,10 @@ function DetalleProduccionDialog({
   }
 
   return (
+    <>
     <Dialog
       open
-      onClose={onClose}
+      onClose={traslado ? () => undefined : onClose}
       title={`Informe de producción consecutivo: ${consecutivoProduccion(orden)} | ${generado}`}
       className="max-w-[min(96vw,80rem)]"
       scrollInterno
@@ -701,10 +707,17 @@ function DetalleProduccionDialog({
                     </tr>
                   ) : (
                     d.detalle.map((r, i) => (
-                      <tr key={r.codigo} className="hover:bg-primary/5">
+                      <tr
+                        key={r.codigo}
+                        className={cn('hover:bg-primary/5', d.dispatchOrderId && 'cursor-pointer')}
+                        title={d.dispatchOrderId ? 'Ver el reporte de traslado de canales' : undefined}
+                        onClick={d.dispatchOrderId ? () => setTraslado(true) : undefined}
+                      >
                         <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
                         <td className={cel}>{r.codigo}</td>
-                        <td className={cel}>{r.producto}</td>
+                        <td className={cn(cel, d.dispatchOrderId && 'font-semibold text-primary underline-offset-2 hover:underline')}>
+                          {r.producto}
+                        </td>
                         <td className={cel}>{r.piezas}</td>
                         <td className={cn(cel, 'text-right')}>{kg(r.kg)}</td>
                       </tr>
@@ -725,7 +738,7 @@ function DetalleProduccionDialog({
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
-                    <th colSpan={10} className={cab}>
+                    <th colSpan={8} className={cab}>
                       Orden de producción (pesaje y etiquetado) No. {d.opNumber}
                     </th>
                   </tr>
@@ -733,32 +746,23 @@ function DetalleProduccionDialog({
                     <th className={cn(cab, 'w-12')}>No.</th>
                     <th className={cn(cab, 'w-20')}>Código</th>
                     <th className={cab}>Producto</th>
-                    <th className={cab}>Tienda</th>
                     <th className={cn(cab, 'w-24')}>Canastillas</th>
                     <th className={cn(cab, 'w-16')}>Unds</th>
                     <th className={cn(cab, 'w-28')}>Cant.(kg)</th>
                     <th className={cn(cab, 'w-24')}>Kg/canal</th>
-                    <th className={cn(cab, 'w-36')}>% part.</th>
                     <th className={cn(cab, 'w-20')}>RND(%)</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
                   {d.etiquetado.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className={cn(cel, 'py-6 text-gray-500')}>
+                      <td colSpan={8} className={cn(cel, 'py-6 text-gray-500')}>
                         Aún no hay productos etiquetados en Desposte Etiquetado para esta orden.
                       </td>
                     </tr>
                   ) : (
                     an.grupos.map((g) => (
                       <Fragment key={g.tipo}>
-                        {an.grupos.length > 1 && (
-                          <tr>
-                            <td colSpan={10} className={cn(cel, 'bg-primary/5 text-left text-xs font-bold uppercase tracking-wide text-primary')}>
-                              {g.tipo}
-                            </td>
-                          </tr>
-                        )}
                         {g.filas.map((r, i) => {
                           const clave = `${r.codigo}-${r.tiendaCodigo}`;
                           const abierta = abiertas.has(clave);
@@ -781,9 +785,8 @@ function DetalleProduccionDialog({
                               >
                                 <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
                                 <td className={cel}>{r.codigo}</td>
-                                <td className={cn(cel, 'text-left')}>{r.producto}</td>
-                                <td className={cel}>
-                                  {r.tiendaCodigo} - {r.tienda}
+                                <td className={cn(cel, 'text-left')}>
+                                  {r.producto}
                                   {r.sobrantes > 0 && (
                                     <span className="ml-1.5 rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
                                       {r.sobrantes} SOBRANTE{r.sobrantes > 1 ? 'S' : ''}
@@ -800,14 +803,6 @@ function DetalleProduccionDialog({
                                 <td className={cel}>{r.unds}</td>
                                 <td className={cn(cel, 'text-right font-semibold')}>{kg(r.kg)}</td>
                                 <td className={cn(cel, 'text-right')}>{kg(r.kgCanal)}</td>
-                                <td className={cel}>
-                                  <div className="flex items-center gap-2">
-                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, r.participacion)}%` }} />
-                                    </div>
-                                    <span className="w-12 text-right text-xs">{kg(r.participacion)}</span>
-                                  </div>
-                                </td>
                                 <td className={cel}>{kg(r.rendimiento)}</td>
                               </tr>
                               {abierta &&
@@ -826,11 +821,9 @@ function DetalleProduccionDialog({
                                         {c.sobrantes > 0 && ` · ${c.sobrantes} SOBRANTE${c.sobrantes > 1 ? 'S' : ''}`}
                                       </span>
                                     </td>
-                                    <td className={cel}>{r.tiendaCodigo} - {r.tienda}</td>
                                     <td className={cel}>{c.canastillas}</td>
                                     <td className={cel}>{c.unds}</td>
                                     <td className={cn(cel, 'text-right')}>{kg(c.kg)}</td>
-                                    <td className={cel} />
                                     <td className={cel} />
                                     <td className={cel}>{kg(c.rendimiento)}</td>
                                   </tr>
@@ -838,16 +831,15 @@ function DetalleProduccionDialog({
                             </Fragment>
                           );
                         })}
-                        {an.grupos.length > 1 && (
+                        {g.subtotal && (
                           <tr className="bg-muted/40 font-semibold">
-                            <td colSpan={4} className={cn(cel, 'text-right text-xs uppercase')}>
+                            <td colSpan={3} className={cn(cel, 'text-right text-xs uppercase')}>
                               Subtotal {g.tipo.toLowerCase()}
                             </td>
                             <td className={cel}>{g.canastillas}</td>
                             <td className={cel}>{g.unds}</td>
                             <td className={cn(cel, 'text-right')}>{kg(g.kg)}</td>
                             <td className={cn(cel, 'text-right')}>{kg(an.canales ? g.kg / an.canales : 0)}</td>
-                            <td className={cel}>{kg(g.participacion)}</td>
                             <td className={cel}>{kg(g.rendimiento)}</td>
                           </tr>
                         )}
@@ -855,14 +847,13 @@ function DetalleProduccionDialog({
                     ))
                   )}
                   <tr className="text-base font-bold">
-                    <td colSpan={4} className={cn(cel, 'text-right uppercase')}>
+                    <td colSpan={3} className={cn(cel, 'text-right uppercase')}>
                       Totales
                     </td>
                     <td className={cel}>{te.canastillas} canast.</td>
                     <td className={cel}>{te.unds}</td>
                     <td className={cn(cel, 'text-right')}>{kg(te.kg)}</td>
                     <td className={cn(cel, 'text-right')}>{kg(an.canales ? te.kg / an.canales : 0)}</td>
-                    <td className={cel}>100,00</td>
                     <td className={cel}>{kg(te.rendimiento)}</td>
                   </tr>
                 </tbody>
@@ -913,6 +904,13 @@ function DetalleProduccionDialog({
         />
       )}
     </Dialog>
+    {traslado && d?.dispatchOrderId && (
+      <ReporteTrasladoDialog
+        orden={{ id: d.dispatchOrderId, odNumber: d.odNumber }}
+        onClose={() => setTraslado(false)}
+      />
+    )}
+    </>
   );
 }
 

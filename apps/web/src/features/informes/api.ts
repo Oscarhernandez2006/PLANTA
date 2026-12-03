@@ -128,6 +128,8 @@ export interface InformeProduccionRow {
 }
 
 export interface DetalleProduccion extends InformeProduccionRow {
+  /** Orden de despacho (traslado de canales a desposte) de la OP. */
+  dispatchOrderId?: string;
   productoTerminado: string | null;
   fechaSacrificio: string | null;
   fechaIngreso: string | null;
@@ -479,5 +481,66 @@ export function useDetalleTrasladoProceso(id: string) {
   return useQuery({
     queryKey: ['informes', 'traslados-proceso', 'detalle', id],
     queryFn: async () => (await api.get<DetalleTrasladoProceso>(`/informes/traslados-proceso/${id}`)).data,
+  });
+}
+
+export interface AcondicionamientoRow {
+  id: string;
+  ocNumber: number;
+  otNumber: number;
+  fecha: string;
+  status: EstadoOD;
+  proceso: string;
+  cliente: string;
+  clienteNit: string | null;
+  creadoPor: string;
+  salidaPiezas: number;
+  salidaKg: number;
+  entradaUnds: number;
+  entradaKg: number;
+  mermaKg: number;
+  mermaPct: number | null;
+}
+
+export interface DetalleAcondicionamiento {
+  id: string;
+  ocNumber: number;
+  otNumber: number;
+  fecha: string;
+  fechaTraslado: string;
+  fechaSacrificio: string | null;
+  status: EstadoOD;
+  proceso: string;
+  cliente: string;
+  clienteNit: string | null;
+  ref: string;
+  creadoPor: string;
+  operarios: string[];
+  salida: { codigo: string; producto: string; piezas: number; kg: number }[];
+  entrada: { codigo: string; producto: string; canastillas: number; unds: number; kg: number; rendimiento: number }[];
+  totales: {
+    salidaPiezas: number;
+    salidaKg: number;
+    entradaCanastillas: number;
+    entradaUnds: number;
+    entradaKg: number;
+    mermaKg: number;
+    mermaPct: number | null;
+  };
+}
+
+/** La clave incluye 'listado-paginado' para que el botón Actualizar de Informes la refresque. */
+export function useAcondicionamientos(hasta: string, desde?: string) {
+  return useQuery({
+    queryKey: ['informes', 'acondicionamiento', 'listado-paginado', hasta, desde],
+    queryFn: async () =>
+      (await api.get<AcondicionamientoRow[]>('/informes/acondicionamiento', { params: { hasta, desde } })).data,
+  });
+}
+
+export function useDetalleAcondicionamiento(id: string) {
+  return useQuery({
+    queryKey: ['informes', 'acondicionamiento', 'detalle', id],
+    queryFn: async () => (await api.get<DetalleAcondicionamiento>(`/informes/acondicionamiento/${id}`)).data,
   });
 }

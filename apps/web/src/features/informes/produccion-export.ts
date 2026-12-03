@@ -26,10 +26,6 @@ export function totalesProduccion(d: DetalleProduccion) {
   };
 }
 
-/** "01 - TIENDA 1" y, si la canastilla lleva sobrantes, cuántos. */
-export const tiendaEtiquetado = (r: DetalleProduccion['etiquetado'][number]) =>
-  `${r.tiendaCodigo} - ${r.tienda}${r.sobrantes ? ` (${r.sobrantes} SOBRANTE${r.sobrantes > 1 ? 'S' : ''})` : ''}`;
-
 export function totalesEtiquetado(d: DetalleProduccion) {
   return {
     canastillas: d.etiquetado.reduce((a, r) => a + r.canastillas, 0),
@@ -50,7 +46,6 @@ export function analisisProduccion(d: DetalleProduccion) {
     ...r,
     kgCanal: canales > 0 ? r.kg / canales : 0,
     undsCanal: canales > 0 ? r.unds / canales : 0,
-    participacion: te.kg > 0 ? (r.kg / te.kg) * 100 : 0,
   });
   const porTipo = new Map<string, ReturnType<typeof fila>[]>();
   for (const r of d.etiquetado) {
@@ -64,12 +59,13 @@ export function analisisProduccion(d: DetalleProduccion) {
       const kgG = ordenadas.reduce((s, r) => s + r.kg, 0);
       return {
         tipo,
+        // Solo los grupos distintos a materia prima llevan subtotal (y solo si hay varios tipos).
+        subtotal: porTipo.size > 1 && tipo !== 'MATERIA PRIMA',
         filas: ordenadas,
         canastillas: ordenadas.reduce((s, r) => s + r.canastillas, 0),
         unds: ordenadas.reduce((s, r) => s + r.unds, 0),
         kg: kgG,
         rendimiento: ordenadas.reduce((s, r) => s + r.rendimiento, 0),
-        participacion: te.kg > 0 ? (kgG / te.kg) * 100 : 0,
       };
     });
   const tiendasMap = new Map<string, { tienda: string; canastillas: number; unds: number; kg: number }>();
@@ -252,52 +248,46 @@ export async function descargarProduccionPdf(d: DetalleProduccion, operario: str
 
   const te = totalesEtiquetado(d);
   const porCanal = (n: number) => kg(an.canales ? n / an.canales : 0);
-  const variosTipos = an.grupos.length > 1;
   autoTable(doc, {
     ...base,
     startY: finalY(doc) + 4,
     styles: { ...base.styles, fontSize: 8 },
     headStyles: { fillColor: GRAY, textColor: TEXT, fontStyle: 'bold', lineColor: INK, lineWidth: 0.25 },
     head: [
-      [{ content: `ORDEN DE PRODUCCIÓN (PESAJE Y ETIQUETADO) No. ${d.opNumber}`, colSpan: 10 }],
-      ['No.', 'CODIGO', 'PRODUCTO', 'TIENDA', 'CANAST.', 'UNDS', 'CANT.(kg)', 'KG/CANAL', '% PART.', 'RND(%)'],
+      [{ content: `ORDEN DE PRODUCCIÓN (PESAJE Y ETIQUETADO) No. ${d.opNumber}`, colSpan: 8 }],
+      ['No.', 'CODIGO', 'PRODUCTO', 'CANAST.', 'UNDS', 'CANT.(kg)', 'KG/CANAL', 'RND(%)'],
     ],
     body: [
       ...(d.etiquetado.length
         ? an.grupos.flatMap((g) => [
-            ...(variosTipos ? [[{ content: g.tipo, colSpan: 10, styles: { ...lbl, halign: 'left' as const } }]] : []),
             ...g.filas.map((r, i) => [
               String(i + 1).padStart(2, '0'),
               r.codigo,
               { content: r.producto, styles: { halign: 'left' as const } },
-              tiendaEtiquetado(r),
               String(r.canastillas),
               String(r.unds),
               { content: kg(r.kg), styles: { halign: 'right' as const } },
               { content: kg(r.kgCanal), styles: { halign: 'right' as const } },
-              kg(r.participacion),
               kg(r.rendimiento),
             ]),
-            ...(variosTipos
+            ...(g.subtotal
               ? [[
-                  { content: `SUBTOTAL ${g.tipo}`, colSpan: 4, styles: { ...lbl, halign: 'right' as const } },
+                  { content: `SUBTOTAL ${g.tipo}`, colSpan: 3, styles: { ...lbl, halign: 'right' as const } },
                   { content: String(g.canastillas), styles: lbl },
                   { content: String(g.unds), styles: lbl },
                   { content: kg(g.kg), styles: { ...lbl, halign: 'right' as const } },
                   { content: porCanal(g.kg), styles: { ...lbl, halign: 'right' as const } },
-                  { content: kg(g.participacion), styles: lbl },
                   { content: kg(g.rendimiento), styles: lbl },
                 ]]
               : []),
           ])
-        : [[{ content: 'Aún no hay productos etiquetados.', colSpan: 10 }]]),
+        : [[{ content: 'Aún no hay productos etiquetados.', colSpan: 8 }]]),
       [
-        { content: 'TOTALES', colSpan: 4, styles: { ...lbl, halign: 'right' as const } },
+        { content: 'TOTALES', colSpan: 3, styles: { ...lbl, halign: 'right' as const } },
         { content: `${te.canastillas}`, styles: lbl },
         { content: String(te.unds), styles: lbl },
         { content: kg(te.kg), styles: { ...lbl, halign: 'right' as const } },
         { content: porCanal(te.kg), styles: { ...lbl, halign: 'right' as const } },
-        { content: '100,00', styles: lbl },
         { content: kg(te.rendimiento), styles: lbl },
       ],
     ],
@@ -348,7 +338,7 @@ export async function descargarProduccionExcel(d: DetalleProduccion, operario: s
   const ws = wb.addWorksheet('Informe producción', {
     pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1 },
   });
-  [8, 14, 24, 20, 14, 10, 14, 12, 12, 10].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  [8, 14, 34, 16, 14, 12, 14, 12].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 
   const borde = { style: 'thin' as const };
   const gris = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFF3F4F6' } };
@@ -458,50 +448,41 @@ export async function descargarProduccionExcel(d: DetalleProduccion, operario: s
   // Pesaje y etiquetado: una fila consolidada por producto + tienda.
   const te = totalesEtiquetado(d);
   row += 2;
-  celda(`A${row}:J${row}`, `ORDEN DE PRODUCCIÓN (PESAJE Y ETIQUETADO) No. ${d.opNumber}`, { label: true });
+  celda(`A${row}:H${row}`, `ORDEN DE PRODUCCIÓN (PESAJE Y ETIQUETADO) No. ${d.opNumber}`, { label: true });
   row++;
-  ['No.', 'CODIGO', 'PRODUCTO', 'TIENDA', 'CANASTILLAS', 'UNDS', 'CANT.(kg)', 'KG/CANAL', '% PART.', 'RND(%)'].forEach(
+  ['No.', 'CODIGO', 'PRODUCTO', 'CANASTILLAS', 'UNDS', 'CANT.(kg)', 'KG/CANAL', 'RND(%)'].forEach(
     (t, i) => celda(`${cols[i]}${row}`, t, { label: true }),
   );
   row++;
   const porCanal = (n: number) => Number((an.canales ? n / an.canales : 0).toFixed(2));
-  const variosTipos = an.grupos.length > 1;
   for (const g of an.grupos) {
-    if (variosTipos) {
-      celda(`A${row}:J${row}`, g.tipo, { label: true });
-      row++;
-    }
     g.filas.forEach((r, i) => {
       celda(`A${row}`, String(i + 1).padStart(2, '0'));
       celda(`B${row}`, r.codigo);
       celda(`C${row}`, r.producto);
-      celda(`D${row}`, tiendaEtiquetado(r));
-      celda(`E${row}`, r.canastillas);
-      celda(`F${row}`, r.unds);
-      celda(`G${row}`, r.kg, { right: true }).numFmt = '#,##0.00';
-      celda(`H${row}`, porCanal(r.kg), { right: true }).numFmt = '#,##0.00';
-      celda(`I${row}`, Number(r.participacion.toFixed(2))).numFmt = '0.00';
-      celda(`J${row}`, r.rendimiento).numFmt = '0.00';
+      celda(`D${row}`, r.canastillas);
+      celda(`E${row}`, r.unds);
+      celda(`F${row}`, r.kg, { right: true }).numFmt = '#,##0.00';
+      celda(`G${row}`, porCanal(r.kg), { right: true }).numFmt = '#,##0.00';
+      celda(`H${row}`, r.rendimiento).numFmt = '0.00';
       row++;
     });
-    if (variosTipos) {
-      celda(`A${row}:D${row}`, `SUBTOTAL ${g.tipo}`, { label: true, right: true });
-      celda(`E${row}`, g.canastillas, { label: true });
-      celda(`F${row}`, g.unds, { label: true });
-      celda(`G${row}`, Number(g.kg.toFixed(2)), { label: true, right: true }).numFmt = '#,##0.00';
-      celda(`H${row}`, porCanal(g.kg), { label: true, right: true }).numFmt = '#,##0.00';
-      celda(`I${row}`, Number(g.participacion.toFixed(2)), { label: true }).numFmt = '0.00';
-      celda(`J${row}`, Number(g.rendimiento.toFixed(2)), { label: true }).numFmt = '0.00';
+    if (g.subtotal) {
+      celda(`A${row}:C${row}`, `SUBTOTAL ${g.tipo}`, { label: true, right: true });
+      celda(`D${row}`, g.canastillas, { label: true });
+      celda(`E${row}`, g.unds, { label: true });
+      celda(`F${row}`, Number(g.kg.toFixed(2)), { label: true, right: true }).numFmt = '#,##0.00';
+      celda(`G${row}`, porCanal(g.kg), { label: true, right: true }).numFmt = '#,##0.00';
+      celda(`H${row}`, Number(g.rendimiento.toFixed(2)), { label: true }).numFmt = '0.00';
       row++;
     }
   }
-  celda(`A${row}:D${row}`, 'TOTALES', { label: true, right: true });
-  celda(`E${row}`, te.canastillas, { label: true });
-  celda(`F${row}`, te.unds, { label: true });
-  celda(`G${row}`, Number(te.kg.toFixed(2)), { label: true, right: true }).numFmt = '#,##0.00';
-  celda(`H${row}`, porCanal(te.kg), { label: true, right: true }).numFmt = '#,##0.00';
-  celda(`I${row}`, 100, { label: true }).numFmt = '0.00';
-  celda(`J${row}`, Number(te.rendimiento.toFixed(2)), { label: true }).numFmt = '0.00';
+  celda(`A${row}:C${row}`, 'TOTALES', { label: true, right: true });
+  celda(`D${row}`, te.canastillas, { label: true });
+  celda(`E${row}`, te.unds, { label: true });
+  celda(`F${row}`, Number(te.kg.toFixed(2)), { label: true, right: true }).numFmt = '#,##0.00';
+  celda(`G${row}`, porCanal(te.kg), { label: true, right: true }).numFmt = '#,##0.00';
+  celda(`H${row}`, Number(te.rendimiento.toFixed(2)), { label: true }).numFmt = '0.00';
 
   row += 2;
   ws.getCell(`A${row}`).value = 'Elaboró: © Grupo Santacruz, 2026';

@@ -186,7 +186,13 @@ export function InformeTrasladosProceso() {
 }
 
 /** Detalle de la OD con el mismo diseño del PDF, y descarga en PDF y Excel. */
-function ReporteTrasladoDialog({ orden, onClose }: { orden: TrasladoProcesoRow; onClose: () => void }) {
+export function ReporteTrasladoDialog({
+  orden,
+  onClose,
+}: {
+  orden: Pick<TrasladoProcesoRow, 'id' | 'odNumber'>;
+  onClose: () => void;
+}) {
   const { user } = useAuth();
   const operario = user?.fullName ?? '';
   const detalle = useDetalleTrasladoProceso(orden.id);

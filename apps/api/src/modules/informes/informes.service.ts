@@ -291,6 +291,7 @@ export class InformesService {
         updatedAt: true,
         cerradaAt: true,
         cerradaById: true,
+        dispatchOrderId: true,
         cliente: { select: { id: true, concepto: true, nit: true } },
         dispatchOrder: {
           select: {
@@ -513,6 +514,7 @@ export class InformesService {
       id: op.id,
       opNumber: op.opNumber,
       odNumber: op.dispatchOrder.odNumber,
+      dispatchOrderId: op.dispatchOrderId,
       clienteId: op.cliente.id,
       cliente: op.cliente.concepto,
       clienteNit: op.cliente.nit,
@@ -1289,6 +1291,191 @@ export class InformesService {
       clienteNit: orden.cliente.nit,
       creadoPor: orden.createdBy.fullName,
       piezas,
+    };
+  }
+
+  /** Desposte → Acondicionamiento: órdenes OC con la salida de inventario (OT) y la entrada (etiquetado). */
+  async acondicionamiento(ctx: AuthContext, hasta?: string, desde?: string) {
+    const { inicio, fin } = periodoInforme(hasta, desde);
+    const ordenes = await this.prisma.conditioningOrder.findMany({
+      where: { plantId: ctx.plantId, deletedAt: null, processDate: { gte: inicio, lte: fin } },
+      select: {
+        id: true,
+        ocNumber: true,
+        processDate: true,
+        status: true,
+        proceso: true,
+        transferOrderId: true,
+        transferOrder: { select: { otNumber: true } },
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+      },
+      orderBy: [{ processDate: 'desc' }, { ocNumber: 'desc' }],
+    });
+    if (!ordenes.length) return [];
+    const [salidas, entradas] = await Promise.all([
+      this.prisma.transferOrderItem.groupBy({
+        by: ['transferOrderId'],
+        where: { transferOrderId: { in: [...new Set(ordenes.map((o) => o.transferOrderId))] } },
+        _sum: { unds: true, netoKg: true },
+      }),
+      this.prisma.acondicionamientoEtiqueta.groupBy({
+        by: ['conditioningOrderId'],
+        where: { conditioningOrderId: { in: ordenes.map((o) => o.id) }, deletedAt: null },
+        _count: { _all: true },
+        _sum: { netoKg: true },
+      }),
+    ]);
+    const salidaPorOt = new Map(salidas.map((s) => [s.transferOrderId, s]));
+    const entradaPorOc = new Map(entradas.map((e) => [e.conditioningOrderId, e]));
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    return ordenes.map((o) => {
+      const s = salidaPorOt.get(o.transferOrderId);
+      const e = entradaPorOc.get(o.id);
+      const salidaKg = r2(Number(s?._sum.netoKg ?? 0));
+      const entradaKg = r2(Number(e?._sum.netoKg ?? 0));
+      const mermaKg = r2(salidaKg - entradaKg);
+      return {
+        id: o.id,
+        ocNumber: o.ocNumber,
+        otNumber: o.transferOrder.otNumber,
+        fecha: o.processDate.toISOString().slice(0, 10),
+        status: o.status,
+        proceso: o.proceso,
+        cliente: o.cliente.concepto,
+        clienteNit: o.cliente.nit,
+        creadoPor: o.createdBy.fullName,
+        salidaPiezas: s?._sum.unds ?? 0,
+        salidaKg,
+        entradaUnds: e?._count._all ?? 0,
+        entradaKg,
+        mermaKg,
+        mermaPct: salidaKg > 0 ? r2((mermaKg / salidaKg) * 100) : null,
+      };
+    });
+  }
+
+  /** Reporte de acondicionamiento de una OC: lo trasladado a sala (OT) contra lo pesado y etiquetado. */
+  async acondicionamientoDetalle(ctx: AuthContext, id: string) {
+    const oc = await this.prisma.conditioningOrder.findFirst({
+      where: { id, plantId: ctx.plantId, deletedAt: null },
+      select: {
+        id: true,
+        ocNumber: true,
+        processDate: true,
+        status: true,
+        proceso: true,
+        transferOrderId: true,
+        transferOrder: { select: { otNumber: true, processDate: true } },
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+      },
+    });
+    if (!oc) throw new NotFoundException('Orden de acondicionamiento no encontrada.');
+    const [items, etiquetas] = await Promise.all([
+      this.prisma.transferOrderItem.findMany({
+        where: { transferOrderId: oc.transferOrderId },
+        select: {
+          unds: true,
+          netoKg: true,
+          product: { select: { codigo: true, nombre: true } },
+          etiqueta: { select: { fechaSacrificio: true } },
+          canastilla: {
+            select: {
+              etiquetas: {
+                where: { deletedAt: null },
+                orderBy: { fechaSacrificio: 'asc' },
+                take: 1,
+                select: { fechaSacrificio: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.acondicionamientoEtiqueta.findMany({
+        where: { conditioningOrderId: oc.id, deletedAt: null },
+        select: {
+          netoKg: true,
+          ref: true,
+          fechaSacrificio: true,
+          product: { select: { codigo: true, nombre: true } },
+          createdBy: { select: { fullName: true } },
+        },
+      }),
+    ]);
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const porCodigo = (a: { codigo: string }, b: { codigo: string }) =>
+      a.codigo.localeCompare(b.codigo, 'es', { numeric: true });
+
+    const salidaMap = new Map<string, { codigo: string; producto: string; piezas: number; kg: number }>();
+    for (const i of items) {
+      const g = salidaMap.get(i.product.codigo) ?? {
+        codigo: i.product.codigo,
+        producto: i.product.nombre,
+        piezas: 0,
+        kg: 0,
+      };
+      g.piezas += i.unds;
+      g.kg += Number(i.netoKg);
+      salidaMap.set(i.product.codigo, g);
+    }
+    const salida = [...salidaMap.values()].map((g) => ({ ...g, kg: r2(g.kg) })).sort(porCodigo);
+    const salidaKg = r2(salida.reduce((s, g) => s + g.kg, 0));
+
+    // Cada etiqueta de acondicionamiento es un empaque (bolsa + canastilla) con una unidad.
+    const entradaMap = new Map<string, { codigo: string; producto: string; canastillas: number; unds: number; kg: number }>();
+    for (const e of etiquetas) {
+      const g = entradaMap.get(e.product.codigo) ?? {
+        codigo: e.product.codigo,
+        producto: e.product.nombre,
+        canastillas: 0,
+        unds: 0,
+        kg: 0,
+      };
+      g.canastillas += 1;
+      g.unds += 1;
+      g.kg += Number(e.netoKg);
+      entradaMap.set(e.product.codigo, g);
+    }
+    const entradaKg = r2([...entradaMap.values()].reduce((s, g) => s + g.kg, 0));
+    const entrada = [...entradaMap.values()]
+      .map((g) => ({ ...g, kg: r2(g.kg), rendimiento: entradaKg > 0 ? r2((g.kg / entradaKg) * 100) : 0 }))
+      .sort(porCodigo);
+
+    const fechasSacrificio = [
+      ...items.map((i) => i.etiqueta?.fechaSacrificio ?? i.canastilla?.etiquetas[0]?.fechaSacrificio ?? null),
+      ...etiquetas.map((e) => e.fechaSacrificio),
+    ].filter((d): d is Date => !!d);
+    const sacrificio = fechasSacrificio.length
+      ? new Date(Math.min(...fechasSacrificio.map((d) => d.getTime()))).toISOString().slice(0, 10)
+      : null;
+    const mermaKg = r2(salidaKg - entradaKg);
+    const operarios = [...new Set(etiquetas.map((e) => e.createdBy.fullName))];
+    return {
+      id: oc.id,
+      ocNumber: oc.ocNumber,
+      otNumber: oc.transferOrder.otNumber,
+      fecha: oc.processDate.toISOString().slice(0, 10),
+      fechaTraslado: oc.transferOrder.processDate.toISOString().slice(0, 10),
+      fechaSacrificio: sacrificio,
+      status: oc.status,
+      proceso: oc.proceso,
+      cliente: oc.cliente.concepto,
+      clienteNit: oc.cliente.nit,
+      ref: etiquetas.find((e) => e.ref)?.ref ?? `${oc.cliente.nit}-000`,
+      creadoPor: oc.createdBy.fullName,
+      operarios,
+      salida,
+      entrada,
+      totales: {
+        salidaPiezas: salida.reduce((s, g) => s + g.piezas, 0),
+        salidaKg,
+        entradaCanastillas: entrada.reduce((s, g) => s + g.canastillas, 0),
+        entradaUnds: entrada.reduce((s, g) => s + g.unds, 0),
+        entradaKg,
+        mermaKg,
+        mermaPct: salidaKg > 0 ? r2((mermaKg / salidaKg) * 100) : null,
+      },
     };
   }
 }
