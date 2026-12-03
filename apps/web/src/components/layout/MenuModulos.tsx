@@ -20,6 +20,7 @@ const DESCRIPCION: Record<string, string> = {
   '/inventarios': 'Qué hay en cavas y bodegas, y su trazabilidad',
   '/productos': 'Maestro de productos y cortes',
   '/conservacion': 'Días de vida útil por producto',
+  '/traslado-bodegas': 'Mover producto de bodega a bodega',
   '/canal-fria': 'Peso en frío y traslado entre cavas',
   '/traslado': 'Traslado de producto a acondicionamiento',
   '/despacho-caliente': 'Despacho de canales en caliente',

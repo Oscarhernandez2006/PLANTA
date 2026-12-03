@@ -67,7 +67,8 @@ export function InventariosPage() {
     { key: 'bodegas', label: 'BODEGAS' },
   ];
   const [tab, setTab] = useState<Tab>(tabs[0].key);
-  const [vista, setVista] = useState<Vista>('tablero');
+  // El tablero está oculto por ahora: Inventarios abre en Por clientes.
+  const [vista, setVista] = useState<Vista>('clientes');
   const [destinoProducto, setDestinoProducto] = useState<DestinoProducto | null>(null);
   const [buscandoEtiqueta, setBuscandoEtiqueta] = useState(false);
 
@@ -95,7 +96,6 @@ export function InventariosPage() {
         <div role="radiogroup" className="flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:w-auto">
           {(
             [
-              { key: 'tablero', label: 'Tablero' },
               { key: 'clientes', label: 'Por clientes' },
               { key: 'cava', label: 'Por cava' },
             ] as const

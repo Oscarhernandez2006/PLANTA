@@ -30,6 +30,7 @@ import { ProveedorModule } from './modules/proveedor/proveedor.module';
 import { SubproductosModule } from './modules/subproductos/subproductos.module';
 import { SupplierModule } from './modules/supplier/supplier.module';
 import { InventariosModule } from './modules/inventarios/inventarios.module';
+import { BodegaTransferModule } from './modules/bodega-transfer/bodega-transfer.module';
 import { ConservacionModule } from './modules/conservacion/conservacion.module';
 import { InformesModule } from './modules/informes/informes.module';
 import { HistoricoSacrificioModule } from './modules/historico-sacrificio/historico-sacrificio.module';
@@ -70,6 +71,7 @@ import { TalleresModule } from './modules/talleres/talleres.module';
     SubproductosModule,
     SupplierModule,
     InventariosModule,
+    BodegaTransferModule,
     ConservacionModule,
     InformesModule,
     HistoricoSacrificioModule,

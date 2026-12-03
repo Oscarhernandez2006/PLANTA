@@ -64,6 +64,7 @@ interface ClienteResumen {
   canalesKg: number;
   productos: number;
   productosKg: number;
+  conInventario?: boolean;
 }
 
 const PIEZA: Record<Canal['pieza'], string> = { canal: 'CANAL', cizq: 'CIZQ', cder: 'CDER' };
@@ -176,7 +177,6 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
         b.productos +
         (SUBPRODUCTOS_ACTIVO ? b.subproductos : 0) +
         (verTodo ? b.canalesDespachadas + b.canalesProcesadas + b.productosDespachados : 0);
-      if (!total) continue;
       const c = m.get(b.clienteId) ?? {
         id: b.clienteId,
         nombre: b.cliente,
@@ -192,9 +192,11 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
       c.canalesKg += b.canalesKg;
       c.productos += b.productos;
       c.productosKg += b.productosKg;
+      // Todas las bodegas del cliente se pueden elegir; la de inventario se marca con su total.
+      if (total) c.conInventario = true;
       m.set(b.clienteId, c);
     }
-    return [...m.values()].sort((a, b) => b.canalesKg + b.productosKg - (a.canalesKg + a.productosKg));
+    return [...m.values()].filter((c) => c.conInventario).sort((a, b) => b.canalesKg + b.productosKg - (a.canalesKg + a.productosKg));
   }, [bodegas.data, verTodo]);
 
   const extra = useMemo(() => {
@@ -484,7 +486,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
           <h2 className="truncate text-lg font-bold uppercase">{cliente.nombre}</h2>
           <p className="text-sm text-muted-foreground">{cliente.nit ? `NIT ${cliente.nit}` : 'Sin NIT registrado'}</p>
         </div>
-        {cliente.bodegas.length > 1 ? (
+        {cliente.bodegas.length ? (
           <label className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
             Bodega
             <select
@@ -495,7 +497,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
               }}
               className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-semibold normal-case text-foreground outline-none focus:border-primary"
             >
-              <option value="todas">Todas ({cliente.bodegas.length})</option>
+              {cliente.bodegas.length > 1 && <option value="todas">Todas ({cliente.bodegas.length})</option>}
               {cliente.bodegas.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.code} - {b.nombre}
