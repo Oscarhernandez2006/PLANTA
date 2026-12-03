@@ -66,7 +66,43 @@ export function datosEtiquetaAcond(e: EtiquetaAcond, ocNumber: number): Etiqueta
     ref: e.ref ?? '',
     codigo: e.codigo,
     diseno: e.diseno,
+    // Bruto = neto + tara: la etiqueta muestra tara, bruto y neto igual que la de desposte.
+    taraKg: e.taraKg,
   };
+}
+
+// La tara se recuerda en el equipo: no cambia al pasar de producto ni después de etiquetar.
+const CLAVE_TARA = 'sigpro.acondicionamiento.tara';
+function leerTara() {
+  try {
+    return localStorage.getItem(CLAVE_TARA) ?? '0.00';
+  } catch {
+    return '0.00';
+  }
+}
+function guardarTara(valor: string) {
+  try {
+    localStorage.setItem(CLAVE_TARA, valor);
+  } catch {
+    // Sin almacenamiento: solo se pierde la comodidad de recordar la tara.
+  }
+}
+
+// La ref se recuerda por orden, como en desposte: no se borra al cambiar de producto.
+const claveRef = (ordenId: string) => `sigpro.acondicionamiento.ref.${ordenId}`;
+function leerRef(ordenId: string) {
+  try {
+    return localStorage.getItem(claveRef(ordenId)) ?? '';
+  } catch {
+    return '';
+  }
+}
+function guardarRef(ordenId: string, valor: string) {
+  try {
+    localStorage.setItem(claveRef(ordenId), valor);
+  } catch {
+    // Sin almacenamiento: solo se pierde la comodidad de recordar la ref.
+  }
 }
 
 export function zplEtiquetaAcond(e: EtiquetaAcond, ocNumber: number, logo: string) {
@@ -87,12 +123,14 @@ export function EmbalajeAcondicionamiento({
     producto.refrigeradoDias > 0 || producto.congeladoDias === 0 ? 'refrigerado' : 'congelado',
   );
   const [alVacio, setAlVacio] = useState(/VAC[IÍ]O/i.test(producto.nombre));
-  const [tara, setTara] = useState('0.00');
+  const [tara, setTara] = useState(leerTara);
+  useEffect(() => guardarTara(tara), [tara]);
   const [tecladoTara, setTecladoTara] = useState(false);
   const [tecladoBruto, setTecladoBruto] = useState(false);
   const [tecladoNeto, setTecladoNeto] = useState(false);
   const [netoManual, setNetoManual] = useState<string | null>(null);
-  const [ref, setRef] = useState('');
+  const [ref, setRef] = useState(() => leerRef(orden.id));
+  useEffect(() => guardarRef(orden.id, ref), [orden.id, ref]);
   const keyboard = useKeyboard();
   const { peso: bruto, setPeso: setBruto, leyendo, error, leerBascula } = useBascula('0.00');
   const [alerta, setAlerta] = useState<{ id: number; texto: string } | null>(null);

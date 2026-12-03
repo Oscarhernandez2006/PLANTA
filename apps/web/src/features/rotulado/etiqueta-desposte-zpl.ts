@@ -166,12 +166,12 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     ajustado(170, 176, 24, 294, 'PESO NETO'),
     ajustado(170, 197, 56, 294, `${kg(datos.netoKg, 2)} kg`),
     caja(19, 254, 445, 3, 3),
-    ajustado(19, 261, 16, 445, `REF. ${datos.ref || '---'} | BOVINO | ${numeroPieza}${pesos}`),
+    ajustado(19, 261, 16, 445, `REF. ${datos.ref || '---'} | ${numeroPieza}${pesos}`),
     caja(19, 282, 445, 3, 3),
     // Fechas
-    ajustado(19, 289, 18, 147, 'SACRIFICIO'),
-    ajustado(166, 289, 18, 150, 'PRODUCCIÓN'),
-    ajustado(316, 289, 18, 148, 'VENCIMIENTO'),
+    ajustado(19, 289, 18, 147, 'F. SACRIFICIO'),
+    ajustado(166, 289, 18, 150, 'F. EMPAQUE'),
+    ajustado(316, 289, 18, 148, 'F. VENCIMIENTO'),
     ajustado(19, 309, 21, 147, fecha(datos.sacrificio)),
     ajustado(166, 309, 21, 150, fecha(datos.produccion)),
     ajustado(316, 309, 21, 148, fecha(datos.vencimiento)),
@@ -183,10 +183,10 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     ajustado(19, 353, 15, 445, 'Cocinar completamente antes de consumir.'),
     caja(19, 368, 445, 3, 3),
     // Empresa
-    ajustado(19, 374, 16, 445, 'AGROPECUARIA SANTACRUZ LTDA. · Planta 466BD'),
-    ajustado(19, 390, 14, 445, 'Km3 vía Oriental · Malambo, Atlántico · Tel.6053766701'),
+    ajustado(19, 373, 16, 445, 'Procesado y empacado por Agropecuaria Santacruz Ltda. · Planta 466BD'),
+    ajustado(19, 392, 13, 445, 'Km3 vía Oriental · Malambo, Atlántico · Tel.6053766701'),
     caja(19, 405, 445, 3, 3),
-    // QR, código de barras y logo
+    // QR, código de barras y origen
     { t: 'qr', x: 41, y: 381, aumento: 3, valor: codigo, vistaY: 410 },
     caja(127, 412, 3, 58, 3),
     {
@@ -200,7 +200,8 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     },
     ajustado(130, 452, 18, 212, codigo),
     caja(342, 412, 3, 58, 3),
-    { t: 'logo', x: 360, y: 416 },
+    ajustado(345, 418, 20, 119, 'ORIGEN'),
+    ajustado(345, 440, 26, 119, 'BOVINO'),
   ];
 }
 
