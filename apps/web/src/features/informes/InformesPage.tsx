@@ -21,12 +21,13 @@ import { Input, Select } from '@/components/ui/input';
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
 import { cn, plantToday as today } from '@/lib/utils';
 import { useAuth } from '../auth/auth-context';
-import logoSantaCruz from '@/assets/logo-santacruz.png';
+import { AccionesInforme, EstadoHoja, HOJA_CAB, HOJA_CEL, HojaInforme, TotalesHoja } from './hoja-informe';
 import { descargarDespachoPdf } from './despacho-canales-export';
 import { descargarListadoExcel, descargarListadoPdf, type ListadoInforme } from './listado-export';
 import { desplazarFecha, pesoInforme, ResumenInforme } from './resumen-informe';
 import { DescargasDesposte } from './DescargasDesposte';
 import { InformeDespachos } from './InformeDespachos';
+import { InformeTrasladosProceso } from './InformeTrasladosProceso';
 import {
   columnasInternas,
   descargarInternoExcel,
@@ -95,6 +96,7 @@ const INFORMES = [
   { key: 'proceso-general', label: 'Proceso general', descripcion: 'Trazabilidad por orden de beneficio', disponible: true },
   { key: 'produccion', label: 'Producción', descripcion: 'Órdenes, piezas y rotulado', disponible: true },
   { key: 'despachos', label: 'Despachos', descripcion: 'Guías de transporte / remisiones', disponible: true },
+  { key: 'traslados-proceso', label: 'Traslados a proceso', descripcion: 'Canales de M.P. a desposte (OD)', disponible: true },
 ] as const;
 
 type InformeKey = (typeof INFORMES)[number]['key'];
@@ -103,7 +105,7 @@ type InformeKey = (typeof INFORMES)[number]['key'];
 const GRUPOS_INFORME = {
   beneficio: { titulo: 'Informe Beneficio', informes: ['sacrificio', 'canal-caliente', 'proceso-general'] },
   desposte: { titulo: 'Informe Desposte', informes: ['produccion'] },
-  logistica: { titulo: 'Informes Logística', informes: ['despachos'] },
+  logistica: { titulo: 'Informes Logística', informes: ['despachos', 'traslados-proceso'] },
 } as const satisfies Record<string, { titulo: string; informes: readonly InformeKey[] }>;
 
 export type GrupoInforme = keyof typeof GRUPOS_INFORME;
@@ -202,6 +204,7 @@ export function InformesPage({ grupo }: { grupo: GrupoInforme }) {
           {seleccionado === 'sacrificio' && <InformeSacrificio />}
           {seleccionado === 'proceso-general' && <InformeProceso />}
           {seleccionado === 'despachos' && <InformeDespachos />}
+          {seleccionado === 'traslados-proceso' && <InformeTrasladosProceso />}
           {actual && !actual.disponible && (
             <section className="order-2 flex min-h-60 flex-col items-center justify-center gap-2 rounded-xl bg-card p-6 text-center shadow-sm lg:col-start-2 lg:row-start-2">
               <FileText className="size-7 text-primary" />
@@ -212,23 +215,6 @@ export function InformesPage({ grupo }: { grupo: GrupoInforme }) {
       </div>
     </div>
     </PeriodoInforme.Provider>
-  );
-}
-
-/** Encabezado de los informes: logo y datos de la empresa (igual que en PDF y Excel). */
-function EncabezadoInforme() {
-  return (
-    <div className="flex items-center gap-3 rounded-md border border-border px-3 py-2.5 sm:gap-4 sm:px-4">
-      <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="h-10 w-auto shrink-0 sm:h-14" />
-      <div className="min-w-0 flex-1 text-center leading-tight">
-        <p className="text-sm font-bold tracking-wide sm:text-base">AGROPECUARIA SANTA CRUZ LTDA</p>
-        <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-          NIT. 830.505.537-2 · KM 3 VÍA ORIENTAL TEL. 3766701 · MALAMBO - ATLÁNTICO
-        </p>
-      </div>
-      {/* Contrapeso del logo para que el texto quede centrado. */}
-      <div className="hidden w-24 shrink-0 sm:block" />
-    </div>
   );
 }
 
@@ -547,46 +533,6 @@ function InformeProduccion() {
   );
 }
 
-function DatoInforme({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn('min-w-0', className)}>
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="truncate text-sm font-semibold tabular-nums">{children}</div>
-    </div>
-  );
-}
-
-function Kpi({ label, valor, sub, destacado }: { label: string; valor: string; sub?: string; destacado?: boolean }) {
-  return (
-    <div className={cn('rounded-xl border px-4 py-3', destacado ? 'border-primary/30 bg-primary/5' : 'border-border bg-card')}>
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn('text-xl font-bold tabular-nums', destacado && 'text-primary')}>{valor}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
-
-function Chip({ children, alerta }: { children: React.ReactNode; alerta?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'rounded-md px-2.5 py-1 text-xs font-medium ring-1',
-        alerta ? 'bg-amber-50 text-amber-800 ring-amber-300' : 'bg-background text-muted-foreground ring-border',
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 function DetalleProduccionDialog({
   orden,
   onClose,
@@ -608,8 +554,8 @@ function DetalleProduccionDialog({
     dateStyle: 'short',
     timeStyle: 'short',
   });
-  const cab = 'border border-border bg-muted px-3 py-2 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground';
-  const cel = 'border border-border px-3 py-2 text-center';
+  const cab = cn(HOJA_CAB, 'text-xs uppercase');
+  const cel = cn(HOJA_CEL, 'text-center');
 
   async function exportar(tipo: 'pdf' | 'excel') {
     if (!d) return;
@@ -627,23 +573,15 @@ function DetalleProduccionDialog({
       open
       onClose={onClose}
       title={`Informe de producción consecutivo: ${consecutivoProduccion(orden)} | ${generado}`}
-      className="max-w-6xl"
+      className="max-w-[min(96vw,80rem)]"
       scrollInterno
-    >
-      <div className="space-y-5">
-        <EncabezadoInforme />
-        <DescargasDesposte opNumber={orden.opNumber} />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => detalle.refetch()}
-            disabled={detalle.isFetching}
-            title="Actualizar"
-          >
-            <RefreshCw className={cn('size-4', detalle.isFetching && 'animate-spin')} />
-            Actualizar
-          </Button>
+      acciones={
+        <AccionesInforme
+          exportando={exportando}
+          disabled={!d}
+          onExportar={exportar}
+          actualizar={{ cargando: detalle.isFetching, onClick: () => void detalle.refetch() }}
+        >
           <Button
             variant="outline"
             size="icon"
@@ -654,91 +592,92 @@ function DetalleProduccionDialog({
           >
             <Paperclip className="size-4" />
           </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('pdf')}
-            disabled={!d || exportando !== null}
-            title="Exportar a PDF"
-          >
-            <FileDown className="size-4 text-red-700" />
-            {exportando === 'pdf' ? 'Generando…' : 'PDF'}
-          </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('excel')}
-            disabled={!d || exportando !== null}
-            title="Exportar a Excel"
-          >
-            <FileSpreadsheet className="size-4 text-emerald-700" />
-            {exportando === 'excel' ? 'Generando…' : 'Excel'}
-          </Button>
-        </div>
-
-        {detalle.isLoading || !d || !an ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Cargando…</p>
+        </AccionesInforme>
+      }
+    >
+      <div className="space-y-4">
+        <DescargasDesposte opNumber={orden.opNumber} />
+        {!d || !an ? (
+          <EstadoHoja cargando={detalle.isLoading} error={detalle.isError} />
         ) : (
-          <>
+          <HojaInforme
+            titulo={`INFORME DE PRODUCCIÓN CONSECUTIVO: ${consecutivoProduccion(d)}`}
+            operario={user?.fullName ?? ''}
+            className="min-w-[64rem]"
+          >
             {/* Datos de la orden y trazabilidad */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-5 py-4 sm:grid-cols-4">
-              <DatoInforme label="Cliente">{d.cliente}</DatoInforme>
-              <DatoInforme label="Producto terminado">{d.productoTerminado ?? '—'}</DatoInforme>
-              <DatoInforme label="Consecutivo">
-                <span className="text-primary">{consecutivoProduccion(d)}</span>
-              </DatoInforme>
-              <DatoInforme label="Estado">{ESTADO_OP_LABEL[d.status]}</DatoInforme>
-              <DatoInforme label="Fecha de sacrificio">{d.fechaSacrificio ?? '—'}</DatoInforme>
-              <DatoInforme label="Fecha de ingreso">{d.fechaIngreso ?? '—'}</DatoInforme>
-              <DatoInforme label="Fecha de proceso">{d.processDate}</DatoInforme>
-              <DatoInforme label="Cierre">
-                {d.cerradaAt
-                  ? `${new Date(d.cerradaAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}${d.cerradaPor ? ` · ${d.cerradaPor}` : ''}`
-                  : '—'}
-              </DatoInforme>
-              <DatoInforme label="Lote">{d.opNumber}</DatoInforme>
-              <DatoInforme label="Órdenes de beneficio">
-                {d.obReferencias?.length ? d.obReferencias.map((n) => `OB${n}`).join(', ') : '—'}
-              </DatoInforme>
-              <DatoInforme label={d.guias && d.guias.length > 1 ? 'Guías' : 'Guía'} className="sm:col-span-2">
-                {d.guias?.length ? d.guias.join(', ') : '—'}
-              </DatoInforme>
-            </div>
+            <table className="w-full table-fixed border-collapse text-center">
+              <tbody>
+                {[
+                  [
+                    ['CLIENTE', d.cliente],
+                    ['PRODUCTO TERMINADO', d.productoTerminado ?? '—'],
+                    ['CONSECUTIVO', consecutivoProduccion(d)],
+                    ['ESTADO', ESTADO_OP_LABEL[d.status]],
+                  ],
+                  [
+                    ['FECHA DE SACRIFICIO', d.fechaSacrificio ?? '—'],
+                    ['FECHA DE INGRESO', d.fechaIngreso ?? '—'],
+                    ['FECHA DE PROCESO', d.processDate],
+                    [
+                      'CIERRE',
+                      d.cerradaAt
+                        ? `${new Date(d.cerradaAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}${d.cerradaPor ? ` · ${d.cerradaPor}` : ''}`
+                        : '—',
+                    ],
+                  ],
+                  [
+                    ['LOTE', d.opNumber],
+                    ['ÓRDENES DE BENEFICIO', d.obReferencias?.length ? d.obReferencias.map((n) => `OB${n}`).join(', ') : '—'],
+                    [d.guias && d.guias.length > 1 ? 'GUÍAS' : 'GUÍA', d.guias?.length ? d.guias.join(', ') : '—'],
+                  ],
+                ].map((fila, n) => (
+                  <Fragment key={n}>
+                    <tr>
+                      {fila.map(([k], x) => (
+                        <td key={String(k)} colSpan={fila.length === 3 && x === 2 ? 2 : 1} className={cn(HOJA_CAB, 'text-xs')}>{k}</td>
+                      ))}
+                    </tr>
+                    <tr>
+                      {fila.map(([k, v], x) => (
+                        <td key={String(k)} colSpan={fila.length === 3 && x === 2 ? 2 : 1} className={cn(HOJA_CEL, 'tabular-nums')}>{v}</td>
+                      ))}
+                    </tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
 
-            {/* Resumen */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <Kpi label="Materia prima" valor={`${kg(an.mpKg)} kg`} sub={`${an.canales} canales`} />
-              <Kpi label="Producido" valor={`${kg(an.producidoKg)} kg`} sub={`${an.unds} unds`} />
-              <Kpi label="Rendimiento" valor={`${kg(an.rendimiento)} %`} destacado />
-              <Kpi
-                label="Diferencia"
-                valor={`${kg(an.diferenciaKg)} kg`}
-                sub="hueso, grasa y merma"
-              />
-              <Kpi label="Canastillas" valor={String(an.canastillas)} />
-              <Kpi
-                label="Prom. por canal"
-                valor={`${kg(an.canales ? an.producidoKg / an.canales : 0)} kg`}
-                sub={`${an.canales ? (an.unds / an.canales).toLocaleString('es-CO', { maximumFractionDigits: 1 }) : 0} unds`}
-              />
-            </div>
+            <TotalesHoja
+              titulo="RESUMEN"
+              datos={[
+                ['MATERIA PRIMA', `${kg(an.mpKg)} kg · ${an.canales} canales`],
+                ['PRODUCIDO', `${kg(an.producidoKg)} kg · ${an.unds} unds`],
+                ['RENDIMIENTO', `${kg(an.rendimiento)} %`],
+                ['DIFERENCIA (HUESO, GRASA Y MERMA)', `${kg(an.diferenciaKg)} kg`],
+                ['CANASTILLAS', an.canastillas],
+                [
+                  'PROM. POR CANAL',
+                  `${kg(an.canales ? an.producidoKg / an.canales : 0)} kg · ${an.canales ? (an.unds / an.canales).toLocaleString('es-CO', { maximumFractionDigits: 1 }) : 0} unds`,
+                ],
+              ]}
+            />
 
-            {/* Control */}
             {d.control && (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Control:</span>
-                <Chip alerta={d.control.noImpresas > 0}>{d.control.noImpresas} etiquetas no impresas</Chip>
-                <Chip alerta={d.control.sobrantes > 0}>{d.control.sobrantes} sobrantes</Chip>
-                <Chip alerta={d.control.borradas > 0}>{d.control.borradas} etiquetas borradas</Chip>
-                <Chip alerta={(d.control.reimpresiones ?? 0) > 0}>{d.control.reimpresiones ?? 0} reimpresiones</Chip>
-                {d.control.estaciones.length > 0 && (
-                  <Chip>Estaciones: {d.control.estaciones.join(', ')}</Chip>
-                )}
-              </div>
+              <TotalesHoja
+                titulo="CONTROL"
+                datos={[
+                  ['NO IMPRESAS', <span className={cn(d.control.noImpresas > 0 && 'text-amber-700')}>{d.control.noImpresas}</span>],
+                  ['SOBRANTES', <span className={cn(d.control.sobrantes > 0 && 'text-amber-700')}>{d.control.sobrantes}</span>],
+                  ['BORRADAS', <span className={cn(d.control.borradas > 0 && 'text-amber-700')}>{d.control.borradas}</span>],
+                  ['REIMPRESIONES', <span className={cn((d.control.reimpresiones ?? 0) > 0 && 'text-amber-700')}>{d.control.reimpresiones ?? 0}</span>],
+                  ['ESTACIONES', d.control.estaciones.length ? d.control.estaciones.join(', ') : '—'],
+                ]}
+              />
             )}
 
-            <div className="scrollbar-app overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse text-sm">
+            <div>
+              <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
                     <th colSpan={5} className={cab}>
@@ -756,13 +695,13 @@ function DetalleProduccionDialog({
                 <tbody className="tabular-nums">
                   {d.detalle.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className={cn(cel, 'py-6 text-muted-foreground')}>
+                      <td colSpan={5} className={cn(cel, 'py-6 text-gray-500')}>
                         La orden de despacho aún no tiene canales pesadas en Canal Fría.
                       </td>
                     </tr>
                   ) : (
                     d.detalle.map((r, i) => (
-                      <tr key={r.codigo} className="even:bg-muted/30">
+                      <tr key={r.codigo} className="hover:bg-primary/5">
                         <td className={cel}>{String(i + 1).padStart(2, '0')}</td>
                         <td className={cel}>{r.codigo}</td>
                         <td className={cel}>{r.producto}</td>
@@ -782,8 +721,8 @@ function DetalleProduccionDialog({
               </table>
             </div>
 
-            <div className="scrollbar-app overflow-x-auto">
-              <table className="w-full min-w-[60rem] border-collapse text-sm">
+            <div>
+              <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
                     <th colSpan={10} className={cab}>
@@ -806,7 +745,7 @@ function DetalleProduccionDialog({
                 <tbody className="tabular-nums">
                   {d.etiquetado.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className={cn(cel, 'py-6 text-muted-foreground')}>
+                      <td colSpan={10} className={cn(cel, 'py-6 text-gray-500')}>
                         Aún no hay productos etiquetados en Desposte Etiquetado para esta orden.
                       </td>
                     </tr>
@@ -827,7 +766,7 @@ function DetalleProduccionDialog({
                           return (
                             <Fragment key={clave}>
                               <tr
-                                className={cn('even:bg-muted/30', desplegable && 'cursor-pointer hover:bg-muted/50')}
+                                className={cn('hover:bg-primary/5', desplegable && 'cursor-pointer')}
                                 onClick={
                                   desplegable
                                     ? () =>
@@ -931,8 +870,8 @@ function DetalleProduccionDialog({
             </div>
 
             {an.tiendas.length > 1 && (
-              <div className="scrollbar-app overflow-x-auto">
-                <table className="w-full min-w-[28rem] border-collapse text-sm">
+              <div>
+                <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr>
                       <th colSpan={4} className={cab}>Resumen por tienda</th>
@@ -946,7 +885,7 @@ function DetalleProduccionDialog({
                   </thead>
                   <tbody className="tabular-nums">
                     {an.tiendas.map((t) => (
-                      <tr key={t.tienda} className="even:bg-muted/30">
+                      <tr key={t.tienda} className="hover:bg-primary/5">
                         <td className={cn(cel, 'text-left')}>{t.tienda}</td>
                         <td className={cel}>{t.canastillas}</td>
                         <td className={cel}>{t.unds}</td>
@@ -957,7 +896,7 @@ function DetalleProduccionDialog({
                 </table>
               </div>
             )}
-          </>
+          </HojaInforme>
         )}
       </div>
       {preparando && (
@@ -1015,7 +954,7 @@ function DetalleCanalCalienteDialog({
   const r = detalle.data ? resumenInterno(detalle.data) : null;
   const enc = detalle.data ? encabezadoInterno(detalle.data) : null;
   const columnas = columnasInternas(r?.modo ?? 'medias');
-  const celda = 'border-b border-border px-2.5 py-2';
+  const celda = HOJA_CEL;
   const k1 = (n: number) => n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const pc = (n: number | null) => (n == null ? '—' : `${k1(n)} %`);
 
@@ -1037,91 +976,91 @@ function DetalleCanalCalienteDialog({
       onClose={onClose}
       title={`Canal caliente · Orden de beneficio ${formatOB(orden.reference)}`}
       description={enc ? `${enc.sacrificio} · Reporte interno` : 'Reporte interno'}
-      className="max-w-7xl"
+      className="max-w-[min(96vw,90rem)]"
       scrollInterno
+      acciones={
+        <AccionesInforme
+          exportando={exportando}
+          disabled={!piezas.length}
+          onExportar={exportar}
+          actualizar={{ cargando: detalle.isFetching, onClick: () => void detalle.refetch() }}
+        >
+          <Button
+            variant="ghost"
+            className="h-9"
+            onClick={() => exportar('cliente')}
+            disabled={!piezas.length || exportando !== null}
+            title="Formato de despacho de canales para el cliente"
+          >
+            <FileDown className="size-4" />
+            {exportando === 'cliente' ? 'Generando…' : 'Formato cliente'}
+          </Button>
+        </AccionesInforme>
+      }
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="max-w-3xl text-sm text-muted-foreground">{enc?.lote ?? clienteConDestino(orden)}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="h-9" onClick={() => exportar('excel')} disabled={!piezas.length || exportando !== null}>
-              <FileSpreadsheet className="size-4 text-emerald-700" />
-              {exportando === 'excel' ? 'Generando…' : 'Excel'}
-            </Button>
-            <Button variant="outline" className="h-9" onClick={() => exportar('pdf')} disabled={!piezas.length || exportando !== null}>
-              <FileDown className="size-4 text-red-700" />
-              {exportando === 'pdf' ? 'Generando…' : 'PDF'}
-            </Button>
-            <Button
-              variant="ghost"
-              className="h-9"
-              onClick={() => exportar('cliente')}
-              disabled={!piezas.length || exportando !== null}
-              title="Formato de despacho de canales para el cliente"
-            >
-              <FileDown className="size-4" />
-              {exportando === 'cliente' ? 'Generando…' : 'Formato cliente'}
-            </Button>
-          </div>
-        </div>
+      {!detalle.data || !r || !enc ? (
+        <EstadoHoja cargando={detalle.isLoading} error={detalle.isError} />
+      ) : (
+        <HojaInforme titulo={enc.titulo} operario={user?.fullName ?? ''} className="min-w-[66rem]">
+          <table className="w-full table-fixed border-collapse text-center">
+            <tbody>
+              <tr>
+                <td className={HOJA_CAB}>SACRIFICIO</td>
+                <td colSpan={3} className={HOJA_CAB}>DATOS DE LA ORDEN</td>
+              </tr>
+              <tr>
+                <td className={HOJA_CEL}>{enc.sacrificio}</td>
+                <td colSpan={3} className={HOJA_CEL}>{enc.lote || clienteConDestino(orden)}</td>
+              </tr>
+            </tbody>
+          </table>
 
-        {r && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            {[
-              ['Animales', String(r.animales.length)],
-              [r.piezasLabel, String(r.piezas)],
-              ['Peso vivo', `${k1(r.vivo)} kg`],
-              ['Canal caliente', `${k1(r.canal)} kg`],
-              ['Rendimiento', pc(r.rendimiento)],
-              ['Promedio canal', `${k1(r.promCanal)} kg`],
-              ['Con alerta', String(r.conAlerta)],
-            ].map(([l, v]) => (
-              <div key={l} className="rounded-lg border border-border px-3 py-2">
-                <p className="text-xs text-muted-foreground">{l}</p>
-                <p className={cn('text-lg font-semibold tabular-nums', l === 'Con alerta' && r.conAlerta > 0 && 'text-amber-700')}>{v}</p>
-              </div>
-            ))}
-          </div>
-        )}
+          <TotalesHoja
+            titulo="RESUMEN"
+            datos={[
+              ['ANIMALES', r.animales.length],
+              [r.piezasLabel.toUpperCase(), r.piezas],
+              ['PESO VIVO(kg)', k1(r.vivo)],
+              ['CANAL CALIENTE(kg)', k1(r.canal)],
+              ['RENDIMIENTO', pc(r.rendimiento)],
+              ['PROM. CANAL(kg)', k1(r.promCanal)],
+              ['CON ALERTA', <span className={cn(r.conAlerta > 0 && 'text-amber-700')}>{r.conAlerta}</span>],
+            ]}
+          />
 
-        <div className="scrollbar-app max-h-[420px] overflow-auto rounded-md border border-border">
-          <table className="w-full border-collapse text-sm whitespace-nowrap">
-            <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold text-foreground/70">
+          <table className="w-full border-collapse text-xs whitespace-nowrap">
+            <thead>
               <tr>
                 {columnas.map((c) => (
-                  <th key={c.key} className={cn(celda, c.numerica && 'text-right')}>{c.titulo}</th>
+                  <th key={c.key} className={cn(HOJA_CAB, 'uppercase')}>{c.titulo}</th>
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {detalle.isLoading ? (
+            <tbody className="text-center">
+              {r.animales.length === 0 ? (
                 <tr>
-                  <td colSpan={columnas.length} className="py-6 text-center text-muted-foreground">Cargando…</td>
-                </tr>
-              ) : !r || r.animales.length === 0 ? (
-                <tr>
-                  <td colSpan={columnas.length} className="py-6 text-center text-muted-foreground">Esta orden no tiene canales pesadas.</td>
+                  <td colSpan={columnas.length} className={cn(celda, 'py-6 text-gray-500')}>Esta orden no tiene canales pesadas.</td>
                 </tr>
               ) : (
                 r.animales.map((a) => (
-                  <tr key={a.turno} className={cn('even:bg-muted/25 hover:bg-muted/50', a.alertas.length && 'bg-amber-50 even:bg-amber-50')} title={a.alertas.join(' · ') || undefined}>
+                  <tr key={a.turno} className={cn('hover:bg-primary/5', a.alertas.length && 'bg-amber-50')} title={a.alertas.join(' · ') || undefined}>
                     {columnas.map(({ key }) => {
                       switch (key) {
                         case 'turno':
                           return <td key={key} className={cn(celda, 'font-semibold tabular-nums')}>{a.turno}</td>;
                         case 'tipo':
-                          return <td key={key} className={cn(celda, 'text-xs')}>{a.tipo}</td>;
+                          return <td key={key} className={celda}>{a.tipo}</td>;
                         case 'presentacion':
-                          return <td key={key} className={cn(celda, 'text-xs')}>{a.completa ? 'Completa' : 'Media'}</td>;
+                          return <td key={key} className={celda}>{a.completa ? 'Completa' : 'Media'}</td>;
                         case 'vivo':
                           return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.vivoKg != null ? k1(a.vivoKg) : '—'}</td>;
                         case 'codigo':
                         case 'izqCod':
-                          return <td key={key} className={cn(celda, 'font-mono text-xs')}>{a.izq?.barcode ?? '—'}</td>;
+                          return <td key={key} className={cn(celda, 'font-mono')}>{a.izq?.barcode ?? '—'}</td>;
                         case 'izqKg':
                           return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.izq && !a.completa ? k1(a.izq.pesoKg) : '—'}</td>;
                         case 'derCod':
-                          return <td key={key} className={cn(celda, 'font-mono text-xs')}>{a.der?.barcode ?? '—'}</td>;
+                          return <td key={key} className={cn(celda, 'font-mono')}>{a.der?.barcode ?? '—'}</td>;
                         case 'derKg':
                           return <td key={key} className={cn(celda, 'text-right tabular-nums')}>{a.der ? k1(a.der.pesoKg) : '—'}</td>;
                         case 'canal':
@@ -1140,10 +1079,10 @@ function DetalleCanalCalienteDialog({
                             </td>
                           );
                         case 'cava':
-                          return <td key={key} className={cn(celda, 'whitespace-nowrap text-xs')}>{a.cava}</td>;
+                          return <td key={key} className={celda}>{a.cava}</td>;
                         case 'hora':
                           return (
-                            <td key={key} className={cn(celda, 'whitespace-nowrap text-xs text-muted-foreground')}>
+                            <td key={key} className={cn(celda, 'text-gray-600')}>
                               {a.hora} · {a.operario}
                             </td>
                           );
@@ -1154,49 +1093,77 @@ function DetalleCanalCalienteDialog({
               )}
             </tbody>
           </table>
-        </div>
 
-        {r && r.animales.length > 0 && (
-          <div className="grid gap-3 text-sm md:grid-cols-3">
-            <div className="rounded-lg border border-border p-3">
-              <p className="mb-1.5 font-semibold">Por tipo</p>
-              {r.porTipo.map((t) => (
-                <p key={t.tipo} className="flex justify-between tabular-nums">
-                  <span>{t.tipo} · {t.n}</span>
-                  <span className="font-medium">{pc(t.rendimiento)}</span>
-                </p>
-              ))}
+          {r.animales.length > 0 && (
+            <div className="grid grid-cols-3 items-start gap-3">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th colSpan={2} className={HOJA_CAB}>POR TIPO</th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {r.porTipo.map((t) => (
+                    <tr key={t.tipo}>
+                      <td className={HOJA_CEL}>{t.tipo} · {t.n}</td>
+                      <td className={cn(HOJA_CEL, 'text-right font-semibold')}>{pc(t.rendimiento)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th colSpan={2} className={HOJA_CAB}>POR CAVA</th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {r.porCava.map((c) => (
+                    <tr key={c.cava}>
+                      <td className={HOJA_CEL}>{c.cava} · {c.medias} {r.piezasLabel.toLowerCase()}</td>
+                      <td className={cn(HOJA_CEL, 'text-right font-semibold')}>{k1(c.kg)} kg</td>
+                    </tr>
+                  ))}
+                  {r.modo !== 'completa' && (
+                    <tr>
+                      <td colSpan={2} className={cn(HOJA_CEL, 'text-xs text-gray-600')}>
+                        Media con cola {k1(r.promIzq)} kg · sin cola {k1(r.promDer)} kg (promedio)
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th className={HOJA_CAB}>EXTREMOS Y ALERTAS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.mejor && (
+                    <tr>
+                      <td className={HOJA_CEL}>Mejor: turno {r.mejor.turno} ({pc(r.mejor.rendimiento)})</td>
+                    </tr>
+                  )}
+                  {r.peor && (
+                    <tr>
+                      <td className={HOJA_CEL}>Más bajo: turno {r.peor.turno} ({pc(r.peor.rendimiento)})</td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className={cn(HOJA_CEL, r.conAlerta ? 'font-semibold text-amber-800' : 'text-gray-600')}>
+                      {r.conAlerta ? `⚠ ${r.conAlerta} animal(es) con alerta` : 'Sin alertas'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className={cn(HOJA_CEL, 'text-xs text-gray-600')}>Alerta si el {textoAlerta(r.modo)}.</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <div className="rounded-lg border border-border p-3">
-              <p className="mb-1.5 font-semibold">Por cava</p>
-              {r.porCava.map((c) => (
-                <p key={c.cava} className="flex justify-between tabular-nums">
-                  <span>{c.cava} · {c.medias} {r.piezasLabel.toLowerCase()}</span>
-                  <span className="font-medium">{k1(c.kg)} kg</span>
-                </p>
-              ))}
-              {r.modo !== 'completa' && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Media con cola {k1(r.promIzq)} kg · sin cola {k1(r.promDer)} kg (promedio)
-                </p>
-              )}
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <p className="mb-1.5 font-semibold">Extremos y alertas</p>
-              {r.mejor && <p>Mejor: turno {r.mejor.turno} ({pc(r.mejor.rendimiento)})</p>}
-              {r.peor && <p>Más bajo: turno {r.peor.turno} ({pc(r.peor.rendimiento)})</p>}
-              <p className={cn('mt-1', r.conAlerta ? 'font-medium text-amber-800' : 'text-muted-foreground')}>
-                {r.conAlerta
-                  ? `⚠ ${r.conAlerta} animal(es) con alerta`
-                  : 'Sin alertas'}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Alerta si el {textoAlerta(r.modo)}.
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </HojaInforme>
+      )}
     </Dialog>
   );
 }
@@ -1230,8 +1197,8 @@ function DetalleSacrificioDialog({
   const [exportando, setExportando] = useState<'pdf' | 'excel' | null>(null);
   const d = detalle.data;
   const filas = d ? filasSacrificio(d) : [];
-  const cab = 'border border-border bg-muted px-2 py-2 text-xs font-semibold uppercase';
-  const cel = 'border border-border px-2 py-1.5';
+  const cab = cn(HOJA_CAB, 'text-xs uppercase');
+  const cel = HOJA_CEL;
 
   async function exportar(tipo: 'pdf' | 'excel') {
     if (!d) return;
@@ -1250,56 +1217,24 @@ function DetalleSacrificioDialog({
       onClose={onClose}
       title={`Reporte beneficio de animales orden/lote No. ${formatOB(orden.reference)}`}
       description={`${orden.cliente} · ${orden.date}${d?.finca ? ` · ${d.finca}` : ''}`}
-      className="max-w-6xl"
+      className="max-w-[min(96vw,80rem)]"
       scrollInterno
+      acciones={
+        <AccionesInforme
+          exportando={exportando}
+          disabled={!filas.length}
+          onExportar={exportar}
+          actualizar={{ cargando: detalle.isFetching, onClick: () => void detalle.refetch() }}
+        />
+      }
     >
-      <div className="space-y-4">
-        <EncabezadoInforme />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => detalle.refetch()}
-            disabled={detalle.isFetching}
-            title="Actualizar"
-          >
-            <RefreshCw className={cn('size-4', detalle.isFetching && 'animate-spin')} />
-            Actualizar
-          </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('excel')}
-            disabled={!filas.length || exportando !== null}
-            title="Exportar a Excel"
-          >
-            <FileSpreadsheet className="size-4 text-emerald-700" />
-            {exportando === 'excel' ? 'Generando…' : 'Excel'}
-          </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('pdf')}
-            disabled={!filas.length || exportando !== null}
-            title="Exportar a PDF"
-          >
-            <FileDown className="size-4 text-red-700" />
-            {exportando === 'pdf' ? 'Generando…' : 'PDF'}
-          </Button>
-        </div>
-
-        {detalle.isLoading || !d ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Cargando…</p>
+        {!d ? (
+          <EstadoHoja cargando={detalle.isLoading} error={detalle.isError} />
         ) : (
-          <>
-            <div className="scrollbar-app overflow-x-auto">
-              <table className="w-full min-w-[32rem] border-collapse text-center text-sm">
+          <HojaInforme titulo={tituloSacrificio(d)} operario={user?.fullName ?? ''} className="min-w-[62rem]">
+            <div>
+              <table className="w-full border-collapse text-center text-sm">
                 <tbody>
-                  <tr>
-                    <td className={cn(cab, 'text-center text-base')} colSpan={3}>
-                      {tituloSacrificio(d)}
-                    </td>
-                  </tr>
                   <tr>
                     <th className={cn(cab, 'w-1/5 text-center')}>Fecha de proceso</th>
                     <th className={cn(cab, 'text-center')} colSpan={2}>
@@ -1333,9 +1268,9 @@ function DetalleSacrificioDialog({
               </table>
             </div>
 
-            <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md border border-border">
-              <table className="w-full min-w-[56rem] border-collapse text-sm">
-                <thead className="sticky top-0">
+            <div>
+              <table className="w-full border-collapse text-sm">
+                <thead>
                   <tr>
                     <th className={cn(cab, 'text-center')} rowSpan={2}>No.</th>
                     {GRUPOS_SACRIFICIO.slice(0, 3).map((g) => (
@@ -1358,7 +1293,7 @@ function DetalleSacrificioDialog({
                 </thead>
                 <tbody className="text-center tabular-nums">
                   {filas.map((f) => (
-                    <tr key={f.turno} className="even:bg-muted/30">
+                    <tr key={f.turno} className="hover:bg-primary/5">
                       <td className={cel}>{f.no}</td>
                       <td className={cel}>{f.ref}</td>
                       <td className={cel}>{f.tipo}</td>
@@ -1382,8 +1317,8 @@ function DetalleSacrificioDialog({
             {(() => {
               const c = conteoAnimales(d);
               return (
-                <div className="scrollbar-app overflow-x-auto">
-                  <table className="w-full min-w-[40rem] border-collapse text-center text-sm">
+                <div>
+                  <table className="w-full border-collapse text-center text-sm">
                     <thead>
                       <tr>
                         <th className={cn(cab, 'text-center')} colSpan={8}>Animales</th>
@@ -1416,37 +1351,20 @@ function DetalleSacrificioDialog({
               );
             })()}
 
-            <div className="scrollbar-app overflow-x-auto">
-              <table className="w-full min-w-[40rem] border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th className={cn(cab, 'text-center')} colSpan={7}>Totales</th>
-                  </tr>
-                  <tr>
-                    {['Animales', 'PEP(kg)', 'PIEL(kg)', 'SEBO(kg)', 'PEC(kg)', 'PROM(kg)', 'RND(%)'].map((c) => (
-                      <th key={c} className={cn(cab, 'text-center')}>
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="text-center text-base font-bold tabular-nums">
-                    <td className={cel}>{d.totales.animales}</td>
-                    <td className={cel}>{num(d.totales.pepKg)}</td>
-                    <td className={cel}>{num(d.totales.pielKg)}</td>
-                    <td className={cel}>{num(d.totales.seboKg)}</td>
-                    <td className={cel}>{num(d.totales.pecKg)}</td>
-                    <td className={cel}>{num(d.totales.promedioKg)}</td>
-                    <td className={cel}>{num(d.totales.rendimiento)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs font-semibold text-muted-foreground">{LEYENDA_SACRIFICIO}</p>
-          </>
+            <TotalesHoja
+              datos={[
+                ['ANIMALES', d.totales.animales],
+                ['PEP(kg)', num(d.totales.pepKg)],
+                ['PIEL(kg)', num(d.totales.pielKg)],
+                ['SEBO(kg)', num(d.totales.seboKg)],
+                ['PEC(kg)', num(d.totales.pecKg)],
+                ['PROM(kg)', num(d.totales.promedioKg)],
+                ['RND(%)', num(d.totales.rendimiento)],
+              ]}
+            />
+            <p className="text-xs font-semibold text-gray-600">{LEYENDA_SACRIFICIO}</p>
+          </HojaInforme>
         )}
-      </div>
     </Dialog>
   );
 }
@@ -1484,8 +1402,8 @@ function DetalleProcesoDialog({
   const { user } = useAuth();
   const [exportando, setExportando] = useState<'pdf' | 'excel' | null>(null);
   const d = detalle.data;
-  const cab = 'border border-border bg-muted px-2 py-1.5 text-[11px] font-semibold uppercase';
-  const cel = 'border border-border px-2 py-1';
+  const cab = cn(HOJA_CAB, 'text-[11px] uppercase');
+  const cel = HOJA_CEL;
 
   async function exportar(tipo: 'pdf' | 'excel') {
     if (!d) return;
@@ -1506,55 +1424,24 @@ function DetalleProcesoDialog({
       description={`${orden.cliente} · ${orden.date} · Guía ${orden.guias.join(', ') || '—'}`}
       className="max-w-[min(96vw,1500px)]"
       scrollInterno
+      acciones={
+        <AccionesInforme
+          exportando={exportando}
+          disabled={!d}
+          onExportar={exportar}
+          actualizar={{ cargando: detalle.isFetching, onClick: () => void detalle.refetch() }}
+        />
+      }
     >
-      <div className="space-y-5">
-        <EncabezadoInforme />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => detalle.refetch()}
-            disabled={detalle.isFetching}
-            title="Actualizar"
-          >
-            <RefreshCw className={cn('size-4', detalle.isFetching && 'animate-spin')} />
-            Actualizar
-          </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('excel')}
-            disabled={!d || exportando !== null}
-            title="Exportar a Excel"
-          >
-            <FileSpreadsheet className="size-4 text-emerald-700" />
-            {exportando === 'excel' ? 'Generando…' : 'Excel'}
-          </Button>
-          <Button
-            variant="outline"
-            className="h-9"
-            onClick={() => exportar('pdf')}
-            disabled={!d || exportando !== null}
-            title="Exportar a PDF"
-          >
-            <FileDown className="size-4 text-red-700" />
-            {exportando === 'pdf' ? 'Generando…' : 'PDF'}
-          </Button>
-        </div>
-
-        {detalle.isLoading || !d ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Cargando…</p>
+        {!d ? (
+          <EstadoHoja cargando={detalle.isLoading} error={detalle.isError} />
         ) : (
-          <>
-            {/* Totales */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {totalesResumen(d).map(([k, v]) => (
-                <div key={k} className="rounded-md border border-border bg-muted/30 px-3 py-2">
-                  <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{k}</div>
-                  <div className="text-lg font-semibold tabular-nums">{v}</div>
-                </div>
-              ))}
-            </div>
+          <HojaInforme
+            titulo={`INFORME DE PROCESO GENERAL OS No. ${formatOB(d.orden.reference)}`}
+            operario={user?.fullName ?? ''}
+            className="min-w-[72rem]"
+          >
+            <TotalesHoja datos={totalesResumen(d)} />
 
             {/* Orden, guía y peso en pie */}
             <div className="grid gap-3 lg:grid-cols-3">
@@ -1570,7 +1457,7 @@ function DetalleProcesoDialog({
                   <tbody>
                     {b.datos.map(([k, v]) => (
                       <tr key={k}>
-                        <td className={cn(cel, 'w-32 bg-muted/40 font-medium sm:w-44')}>{k}</td>
+                        <td className={cn(cel, 'w-32 bg-gray-100 font-semibold sm:w-44')}>{k}</td>
                         <td className={cn(cel, 'tabular-nums')}>{v}</td>
                       </tr>
                     ))}
@@ -1580,8 +1467,8 @@ function DetalleProcesoDialog({
             </div>
 
             {/* Personal */}
-            <div className="scrollbar-app overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse text-sm">
+            <div>
+              <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
                     {personal(d).map(([k]) => (
@@ -1605,10 +1492,10 @@ function DetalleProcesoDialog({
 
             {/* Proceso por animal */}
             <div>
-              <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wide">Proceso por animal</h3>
-              <div className="scrollbar-app max-h-[60vh] overflow-auto rounded-md border border-border">
+              <div className={cn(cab, 'border-b-0 text-xs')}>PROCESO POR ANIMAL</div>
+              <div>
                 <table className="w-full border-collapse text-xs">
-                  <thead className="sticky top-0">
+                  <thead>
                     <tr>
                       {COLUMNAS_ANIMALES.map((c) => (
                         <th key={c.key} className={cn(cab, 'whitespace-nowrap text-center')}>
@@ -1620,13 +1507,13 @@ function DetalleProcesoDialog({
                   <tbody className="tabular-nums">
                     {d.animales.length === 0 ? (
                       <tr>
-                        <td colSpan={COLUMNAS_ANIMALES.length} className={cn(cel, 'py-6 text-center text-muted-foreground')}>
+                        <td colSpan={COLUMNAS_ANIMALES.length} className={cn(cel, 'py-6 text-center text-gray-500')}>
                           Aún no hay animales sacrificados en esta orden.
                         </td>
                       </tr>
                     ) : (
                       filasAnimales(d).map((f) => (
-                        <tr key={f.turno} className="even:bg-muted/30">
+                        <tr key={f.turno} className="hover:bg-primary/5">
                           {COLUMNAS_ANIMALES.map((c) => (
                             <td
                               key={c.key}
@@ -1650,14 +1537,14 @@ function DetalleProcesoDialog({
 
             {/* Subproductos */}
             <div>
-              <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wide">Subproductos</h3>
+              <div className={cn(cab, 'border-b-0 text-xs')}>SUBPRODUCTOS</div>
               {d.subproductos.length === 0 ? (
-                <p className="rounded-md border border-border px-3 py-4 text-center text-sm text-muted-foreground">
+                <p className="border border-gray-800 px-3 py-4 text-center text-sm text-gray-500">
                   No hay subproductos registrados en esta orden.
                 </p>
               ) : (
-                <div className="scrollbar-app overflow-x-auto">
-                  <table className="w-full min-w-[36rem] border-collapse text-sm">
+                <div>
+                  <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr>
                         {COLUMNAS_SUBPRODUCTOS.map((c) => (
@@ -1669,7 +1556,7 @@ function DetalleProcesoDialog({
                     </thead>
                     <tbody className="tabular-nums">
                       {filasSubproductos(d).map((s) => (
-                        <tr key={s.codigo + s.producto} className="even:bg-muted/30">
+                        <tr key={s.codigo + s.producto} className="hover:bg-primary/5">
                           <td className={cn(cel, 'text-center')}>{s.codigo}</td>
                           <td className={cel}>{s.producto}</td>
                           <td className={cn(cel, 'text-center')}>{s.unidad}</td>
@@ -1684,10 +1571,9 @@ function DetalleProcesoDialog({
               )}
             </div>
 
-            <p className="text-xs font-semibold text-muted-foreground">{LEYENDA_PROCESO}</p>
-          </>
+            <p className="text-xs font-semibold text-gray-600">{LEYENDA_PROCESO}</p>
+          </HojaInforme>
         )}
-      </div>
     </Dialog>
   );
 }

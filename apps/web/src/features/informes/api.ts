@@ -79,6 +79,8 @@ export interface DetallePieza {
   pesoKg: number;
   /** Peso vivo vigente del animal (repesado si lo hubo). */
   vivoKg: number | null;
+  /** El peso vivo es el promedio de la guía (no se pesó uno a uno). */
+  vivoPromediado?: boolean;
   cava: string | null;
   weighedAt: string;
   operario: string | null;
@@ -414,5 +416,68 @@ export function useDetalleProceso(ordenId: string) {
     queryKey: ['informes', 'proceso-general', 'detalle', ordenId],
     queryFn: async () =>
       (await api.get<DetalleProceso>(`/informes/proceso-general/${ordenId}`)).data,
+  });
+}
+
+export type EstadoOD = 'activo' | 'inactivo' | 'facturado';
+
+export interface TrasladoProcesoRow {
+  id: string;
+  odNumber: number;
+  fecha: string;
+  status: EstadoOD;
+  cliente: string;
+  clienteNit: string | null;
+  creadoPor: string;
+  ordenesProduccion: number[];
+  piezas: number;
+  pesadasFrio: number;
+  calienteKg: number;
+  frioKg: number;
+  mermaKg: number | null;
+  mermaPct: number | null;
+}
+
+export interface PiezaTrasladoProceso {
+  id: string;
+  lote: string;
+  fechaSacrificio: string;
+  codigo: string | null;
+  turno: number;
+  genero: string | null;
+  barcode: string;
+  tipo: string;
+  calienteKg: number;
+  frioKg: number | null;
+  mermaKg: number | null;
+  mermaPct: number | null;
+  observaciones: string | null;
+  recibida: boolean;
+}
+
+export interface DetalleTrasladoProceso {
+  id: string;
+  odNumber: number;
+  fecha: string;
+  status: EstadoOD;
+  cliente: string;
+  clienteNit: string | null;
+  creadoPor: string;
+  piezas: PiezaTrasladoProceso[];
+}
+
+/** La clave incluye 'listado-paginado' para que el botón Actualizar de Informes la refresque. */
+export function useTrasladosProceso(hasta: string, desde?: string) {
+  return useQuery({
+    queryKey: ['informes', 'traslados-proceso', 'listado-paginado', hasta, desde],
+    queryFn: async () =>
+      (await api.get<TrasladoProcesoRow[]>('/informes/traslados-proceso', { params: { hasta, desde } })).data,
+  });
+}
+
+export function useDetalleTrasladoProceso(id: string) {
+  return useQuery({
+    queryKey: ['informes', 'traslados-proceso', 'detalle', id],
+    queryFn: async () => (await api.get<DetalleTrasladoProceso>(`/informes/traslados-proceso/${id}`)).data,
   });
 }

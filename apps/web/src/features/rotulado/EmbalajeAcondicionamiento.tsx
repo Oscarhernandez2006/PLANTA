@@ -105,8 +105,8 @@ function guardarRef(ordenId: string, valor: string) {
   }
 }
 
-export function zplEtiquetaAcond(e: EtiquetaAcond, ocNumber: number, logo: string) {
-  return generarEtiquetaDesposteZpl(datosEtiquetaAcond(e, ocNumber), logo);
+export function zplEtiquetaAcond(e: EtiquetaAcond, ocNumber: number, logo: string, copias = 1) {
+  return generarEtiquetaDesposteZpl(datosEtiquetaAcond(e, ocNumber), logo, copias);
 }
 
 export function EmbalajeAcondicionamiento({
@@ -183,9 +183,9 @@ export function EmbalajeAcondicionamiento({
   const totalNeto = etiquetas.reduce((s, e) => s + e.netoKg, 0);
   const prefijo = orden.cliente.nit ?? '';
 
-  async function imprimirEtiqueta(e: EtiquetaAcond) {
+  async function imprimirEtiqueta(e: EtiquetaAcond, copias = 1) {
     const logo = await obtenerLogoEtiquetaZpl();
-    return printRaw(impresora, zplEtiquetaAcond(e, orden.ocNumber, logo));
+    return printRaw(impresora, zplEtiquetaAcond(e, orden.ocNumber, logo, copias));
   }
 
   async function reimprimir(e: EtiquetaAcond) {
@@ -247,7 +247,8 @@ export function EmbalajeAcondicionamiento({
         estacion: equipo.hostname ?? undefined,
       });
       if (imprimir) {
-        const r = await imprimirEtiqueta(e).catch(() => ({ ok: false, error: '' }));
+        // Dos copias iguales: una para la bolsa del producto y otra para la canastilla.
+        const r = await imprimirEtiqueta(e, 2).catch(() => ({ ok: false, error: '' }));
         if (!r.ok) {
           setAlerta({
             id: Date.now(),

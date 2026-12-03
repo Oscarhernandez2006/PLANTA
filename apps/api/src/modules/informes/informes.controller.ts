@@ -73,6 +73,16 @@ export class InformesController {
     return this.service.produccionDetalle(user, opId);
   }
 
+  @Get('traslados-proceso')
+  trasladosProceso(@CurrentUser() user: AuthContext, @Query() query: QueryInformeDto) {
+    return this.service.trasladosProceso(user, query.hasta, query.desde);
+  }
+
+  @Get('traslados-proceso/:id')
+  trasladoProcesoDetalle(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.trasladoProcesoDetalle(user, id);
+  }
+
   @Get('desposte/:opNumber/piezas')
   piezasDesposte(@CurrentUser() user: AuthContext, @Param('opNumber', ParseIntPipe) opNumber: number) {
     return this.service.piezasDesposte(user, opNumber);

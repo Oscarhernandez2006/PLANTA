@@ -7,6 +7,8 @@ import { plantDateOnly } from '../../common/plant-date';
 import { agruparCanales } from '../../common/canales-traslado';
 import { SUBPRODUCTO_ITEM_BY_TIPO } from '../subproductos/subproducto-items';
 import { consultarListadoInforme, type QueryListadoInforme, type TipoListado } from './listado-informe';
+import { barcodeDe, itemInclude } from '../dispatch-order/dispatch-order.service';
+import { canalRecibidaRow, canalRecibidaSelect } from '../canal-receipt/recibo-despacho';
 
 /** Días hacia atrás que abarca el informe desde la fecha elegida. */
 const DIAS_INFORME = 60;
@@ -158,7 +160,7 @@ export class InformesService {
     const [vivos, camiones, operarios] = await Promise.all([
       this.prisma.pesoEnPie.findMany({
         where: { ordenBeneficioId: orden.id, deletedAt: null },
-        select: { ordenSequence: true, pesoTotalKg: true },
+        select: { ordenSequence: true, pesoTotalKg: true, tipoPesaje: true },
       }),
       this.prisma.pesoCamion.findMany({
         where: { plantId: ctx.plantId, deletedAt: null, guia: { in: orden.guias } },
@@ -172,6 +174,7 @@ export class InformesService {
       }),
     ]);
     const vivoPorSeq = new Map(vivos.map((v) => [v.ordenSequence, Number(v.pesoTotalKg ?? 0)]));
+    const promediadoPorSeq = new Map(vivos.map((v) => [v.ordenSequence, v.tipoPesaje === 'promediado']));
     const nombreOperario = new Map(operarios.map((u) => [u.id, u.fullName]));
     const unicos = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x?.trim()))];
     const horas = orden.eventos.map((e) => e.stunnedAt.getTime()).sort((a, b) => a - b);
@@ -206,6 +209,7 @@ export class InformesService {
             producto: nombrePorCodigo.get(prod.codigo) ?? prod.nombre,
             pesoKg: Number(p.pesoKg),
             vivoKg: vivoPorSeq.get(e.sequence) ?? null,
+            vivoPromediado: promediadoPorSeq.get(e.sequence) ?? false,
             cava: p.cava,
             weighedAt: p.weighedAt.toISOString(),
             operario: nombreOperario.get(p.operatorId) ?? null,
@@ -1132,6 +1136,159 @@ export class InformesService {
         piezasDespachadas: piezasTodas.filter((p) => p.despacho).length,
         subproductosKg: r2([...subMap.values()].reduce((s, x) => s + x.kg, 0)),
       },
+    };
+  }
+  /** Logística → Traslados a proceso: órdenes OD (despacho de M.P. a proceso) por fecha de traslado. */
+  async trasladosProceso(ctx: AuthContext, hasta?: string, desde?: string) {
+    const { inicio, fin } = periodoInforme(hasta, desde);
+    const ordenes = await this.prisma.dispatchOrder.findMany({
+      where: { plantId: ctx.plantId, deletedAt: null, processDate: { gte: inicio, lte: fin } },
+      select: {
+        id: true,
+        odNumber: true,
+        processDate: true,
+        registrationDate: true,
+        status: true,
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+        items: { select: { pesoCalienteKg: true, despachoKg: true } },
+        canalesRecibidas: { select: { pesoKg: true, despachoKg: true } },
+        productionOrders: { where: { deletedAt: null }, select: { opNumber: true } },
+      },
+      orderBy: [{ processDate: 'desc' }, { odNumber: 'desc' }],
+    });
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    return ordenes.map((o) => {
+      const items = [
+        ...o.items.map((i) => ({ caliente: Number(i.pesoCalienteKg), frio: i.despachoKg })),
+        ...o.canalesRecibidas.map((i) => ({ caliente: Number(i.pesoKg), frio: i.despachoKg })),
+      ];
+      const pesadas = items.filter((i) => i.frio != null);
+      const calientePesadas = pesadas.reduce((s, i) => s + i.caliente, 0);
+      const frioKg = pesadas.reduce((s, i) => s + Number(i.frio), 0);
+      return {
+        id: o.id,
+        odNumber: o.odNumber,
+        fecha: o.processDate.toISOString().slice(0, 10),
+        status: o.status,
+        cliente: o.cliente.concepto,
+        clienteNit: o.cliente.nit,
+        creadoPor: o.createdBy.fullName,
+        ordenesProduccion: o.productionOrders.map((p) => p.opNumber).sort((a, b) => a - b),
+        piezas: items.length,
+        pesadasFrio: pesadas.length,
+        calienteKg: r2(items.reduce((s, i) => s + i.caliente, 0)),
+        frioKg: r2(frioKg),
+        mermaKg: pesadas.length ? r2(calientePesadas - frioKg) : null,
+        mermaPct: calientePesadas > 0 ? r2(((calientePesadas - frioKg) / calientePesadas) * 100) : null,
+      };
+    });
+  }
+
+  /** Reporte de traslado de canales a desposte de una OD: cada pieza con su sacrificio, pesajes y merma. */
+  async trasladoProcesoDetalle(ctx: AuthContext, id: string) {
+    const orden = await this.prisma.dispatchOrder.findFirst({
+      where: { id, plantId: ctx.plantId, deletedAt: null },
+      select: {
+        id: true,
+        odNumber: true,
+        processDate: true,
+        status: true,
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+      },
+    });
+    if (!orden) throw new NotFoundException('Orden de despacho no encontrada.');
+    const [items, recibidas] = await Promise.all([
+      this.prisma.dispatchOrderItem.findMany({
+        where: { dispatchOrderId: id },
+        include: itemInclude,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.canalReceiptItem.findMany({
+        where: { dispatchOrderId: id },
+        select: canalRecibidaSelect,
+        orderBy: { despachadoAt: 'asc' },
+      }),
+    ]);
+
+    // Código y sexo del animal: viene del pesaje en pie asignado a la orden de beneficio.
+    const obIds = [...new Set(items.map((i) => i.canalPieza.evento.ordenBeneficioId))];
+    const pies = obIds.length
+      ? await this.prisma.pesoEnPie.findMany({
+          where: { ordenBeneficioId: { in: obIds }, ordenSequence: { not: null } },
+          select: { ordenBeneficioId: true, ordenSequence: true, reference: true, tipoAnimal: true },
+        })
+      : [];
+    const piePorAnimal = new Map(pies.map((p) => [`${p.ordenBeneficioId}:${p.ordenSequence}`, p]));
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const merma = (caliente: number, frio: number | null) =>
+      frio == null
+        ? { mermaKg: null, mermaPct: null }
+        : { mermaKg: r2(caliente - frio), mermaPct: caliente > 0 ? r2(((caliente - frio) / caliente) * 100) : null };
+
+    const propias = items
+      .map((i) => {
+        const p = i.canalPieza;
+        const e = p.evento;
+        const pie = piePorAnimal.get(`${e.ordenBeneficioId}:${e.sequence}`);
+        const caliente = Number(i.pesoCalienteKg);
+        const frio = i.despachoKg == null ? null : Number(i.despachoKg);
+        const clase = e.canalAnimalTipo?.toUpperCase() ?? null;
+        const sexo = pie?.tipoAnimal?.trim().toUpperCase() || null;
+        return {
+          id: i.id,
+          lote: String(e.ordenBeneficio.reference),
+          fechaSacrificio: e.ordenBeneficio.date.toISOString().slice(0, 10),
+          codigo: pie ? String(pie.reference) : null,
+          turno: p.turno ?? e.sequence,
+          genero: sexo && clase ? `${sexo}/${clase}` : (clase ?? sexo),
+          barcode: barcodeDe(i),
+          tipo: PRODUCTO_POR_PIEZA[p.pieza].nombre,
+          orden: ORDEN_PIEZA[p.pieza],
+          calienteKg: caliente,
+          frioKg: frio,
+          ...merma(caliente, frio),
+          observaciones: p.observaciones?.trim() || null,
+          recibida: false,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.fechaSacrificio.localeCompare(b.fechaSacrificio) ||
+          Number(a.lote) - Number(b.lote) ||
+          a.turno - b.turno ||
+          a.orden - b.orden,
+      );
+    const terceros = recibidas.map((r) => {
+      const row = canalRecibidaRow(r);
+      return {
+        id: row.itemId,
+        lote: `RC${row.reference}`,
+        fechaSacrificio: row.date,
+        codigo: null,
+        turno: row.sequence,
+        genero: null,
+        barcode: row.barcode,
+        tipo: PRODUCTO_POR_PIEZA.canal.nombre,
+        orden: 0,
+        calienteKg: row.pesoKg,
+        frioKg: row.despachoKg,
+        ...merma(row.pesoKg, row.despachoKg),
+        observaciones: row.observaciones,
+        recibida: true,
+      };
+    });
+    const piezas = [...propias, ...terceros].map(({ orden: _orden, ...p }) => p);
+    return {
+      id: orden.id,
+      odNumber: orden.odNumber,
+      fecha: orden.processDate.toISOString().slice(0, 10),
+      status: orden.status,
+      cliente: orden.cliente.concepto,
+      clienteNit: orden.cliente.nit,
+      creadoPor: orden.createdBy.fullName,
+      piezas,
     };
   }
 }

@@ -62,6 +62,7 @@ export function ProductosPage() {
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [estado, setEstado] = useState<'todos' | 'activos' | 'inactivos'>('activos');
   const [agrupar, setAgrupar] = useState(true);
+  const [soloConStock, setSoloConStock] = useState(true);
   const [cerradas, setCerradas] = useState<Set<string>>(new Set());
   const [orden, setOrden] = useState<Orden>({ campo: 'codigo', asc: true });
   const [exportando, setExportando] = useState(false);
@@ -77,7 +78,11 @@ export function ProductosPage() {
 
   const q = busqueda.trim();
   const codigoBarras = codigoDeBarcode(q);
-  const porEstado = rows.filter((p) => estado === 'todos' || (estado === 'activos' ? p.active : !p.active));
+  const porEstado = rows.filter(
+    (p) =>
+      (estado === 'todos' || (estado === 'activos' ? p.active : !p.active)) &&
+      (!soloConStock || (stock.get(p.id)?.unds ?? 0) > 0),
+  );
   const filtradas = porEstado
     .filter(
       (p) =>
@@ -270,6 +275,15 @@ export function ProductosPage() {
           <label className="flex cursor-pointer items-center gap-2 px-2 text-sm font-medium">
             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} />
             Agrupar por categoría
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 px-2 text-sm font-medium" title="Oculta los productos sin existencias (en 0)">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--primary)]"
+              checked={soloConStock}
+              onChange={(e) => setSoloConStock(e.target.checked)}
+            />
+            Solo con inventario
           </label>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" className="h-10" onClick={() => void exportar()} disabled={exportando || !filtradas.length}>

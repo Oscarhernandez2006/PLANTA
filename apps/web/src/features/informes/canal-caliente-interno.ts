@@ -70,8 +70,10 @@ export function animalesInternos(d: DetalleCanalCaliente): AnimalInterno[] {
       const rendimiento = vivoKg ? (canalKg / vivoKg) * 100 : null;
       const difKg = izq && der ? Math.abs(izq.pesoKg - der.pesoKg) : null;
       const alertas: string[] = [];
-      if (rendimiento != null && rendimiento < RANGO_RENDIMIENTO.min) alertas.push('Rendimiento bajo');
-      if (rendimiento != null && rendimiento > RANGO_RENDIMIENTO.max) alertas.push('Rendimiento alto');
+      // Con peso vivo promediado el rendimiento por animal es aproximado: solo alerta si se pesó uno a uno.
+      const rendimientoAlerta = ps[0].vivoPromediado ? null : rendimiento;
+      if (rendimientoAlerta != null && rendimientoAlerta < RANGO_RENDIMIENTO.min) alertas.push('Rendimiento bajo');
+      if (rendimientoAlerta != null && rendimientoAlerta > RANGO_RENDIMIENTO.max) alertas.push('Rendimiento alto');
       if (difKg != null && difKg > DIF_MEDIAS_MAX_KG) alertas.push('Medias desiguales');
       if (!completa && (!izq || !der)) alertas.push('Falta una media');
       const primera = [...ps].sort((a, b) => a.weighedAt.localeCompare(b.weighedAt))[0];
