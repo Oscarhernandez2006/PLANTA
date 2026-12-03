@@ -277,19 +277,21 @@ model Bodega {
   transfersSalida            BodegaTransfer[]            @relation("bodegaTransferOrigen")
   transfersEntrada           BodegaTransfer[]            @relation("bodegaTransferDestino")
   recibosCanales             CanalReceiptOrder[]
+  canalesRecibidas           CanalReceiptItem[]
   recibosPosta               PostaReceiptOrder[]
 
   @@unique([clienteId, nombre])
   @@map("bodega")
 }
 
-// Remisión de Traslado Bodega a Bodega (TBB): mueve productos disponibles de un cliente
+// Remisión de Traslado Bodega a Bodega (TBB): mueve posta por canastilla o canales por pieza
 // de una bodega a otra del mismo cliente. Queda guardada para consultar la trazabilidad
 // (quién movió qué, de dónde y a dónde) con el detalle de lo movido.
 model BodegaTransfer {
   id              String   @id @default(uuid()) @db.Uuid
   plantId         String   @map("plant_id") @db.Uuid
   tbbNumber       Int      @map("tbb_number")
+  tipo            String   @default("posta")
   clienteId       String   @map("cliente_id") @db.Uuid
   origenBodegaId  String   @map("origen_bodega_id") @db.Uuid
   destinoBodegaId String   @map("destino_bodega_id") @db.Uuid
@@ -306,33 +308,40 @@ model BodegaTransfer {
 
   @@unique([plantId, tbbNumber])
   @@index([plantId, clienteId])
+  @@index([plantId, tipo])
   @@map("bodega_transfer")
 }
 
-// Ítem movido en una remisión TBB: referencia la etiqueta (Rotulado o Acondicionamiento)
+// Ítem movido en una remisión TBB: referencia la etiqueta o pieza de canal
 // y guarda una copia de sus datos para que la remisión sea estable aunque el producto
 // se mueva, transforme o borre después.
 model BodegaTransferItem {
-  id               String   @id @default(uuid()) @db.Uuid
-  bodegaTransferId String   @map("bodega_transfer_id") @db.Uuid
-  etiquetaId       String?  @map("etiqueta_id") @db.Uuid
-  acondEtiquetaId  String?  @map("acond_etiqueta_id") @db.Uuid
-  codigo           String?
-  productCodigo    String   @map("product_codigo")
-  productNombre    String   @map("product_nombre")
-  tiendaCodigo     String?  @map("tienda_codigo")
-  tienda           String?
-  pieza            Int
-  netoKg           Decimal  @map("neto_kg") @db.Decimal(12, 2)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                 String   @id @default(uuid()) @db.Uuid
+  bodegaTransferId   String   @map("bodega_transfer_id") @db.Uuid
+  etiquetaId         String?  @map("etiqueta_id") @db.Uuid
+  acondEtiquetaId    String?  @map("acond_etiqueta_id") @db.Uuid
+  canalPiezaId       String?  @map("canal_pieza_id") @db.Uuid
+  canalReceiptItemId String?  @map("canal_receipt_item_id") @db.Uuid
+  codigo             String?
+  productCodigo      String   @map("product_codigo")
+  productNombre      String   @map("product_nombre")
+  tiendaCodigo       String?  @map("tienda_codigo")
+  tienda             String?
+  pieza              Int
+  netoKg             Decimal  @map("neto_kg") @db.Decimal(12, 2)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  bodegaTransfer BodegaTransfer             @relation(fields: [bodegaTransferId], references: [id], onDelete: Cascade)
-  etiqueta       RotuladoEtiqueta?          @relation(fields: [etiquetaId], references: [id])
-  acondEtiqueta  AcondicionamientoEtiqueta? @relation(fields: [acondEtiquetaId], references: [id])
+  bodegaTransfer   BodegaTransfer             @relation(fields: [bodegaTransferId], references: [id], onDelete: Cascade)
+  etiqueta         RotuladoEtiqueta?          @relation(fields: [etiquetaId], references: [id])
+  acondEtiqueta    AcondicionamientoEtiqueta? @relation(fields: [acondEtiquetaId], references: [id])
+  canalPieza       CanalPieza?                @relation(fields: [canalPiezaId], references: [id])
+  canalReceiptItem CanalReceiptItem?          @relation(fields: [canalReceiptItemId], references: [id])
 
   @@index([bodegaTransferId])
   @@index([etiquetaId])
   @@index([acondEtiquetaId])
+  @@index([canalPiezaId])
+  @@index([canalReceiptItemId])
   @@map("bodega_transfer_item")
 }
 
@@ -1147,6 +1156,8 @@ model PostaReceiptItem {
 model CanalReceiptItem {
   id                   String    @id @default(uuid()) @db.Uuid
   receiptOrderId       String    @map("receipt_order_id") @db.Uuid
+  // Ubicación actual tras un TBB; nula conserva la bodega original del recibo.
+  bodegaId             String?   @map("bodega_id") @db.Uuid
   plantId              String    @map("plant_id") @db.Uuid
   codigo               Int
   cava                 Int
@@ -1163,15 +1174,18 @@ model CanalReceiptItem {
   despachadoAt         DateTime? @map("despachado_at") @db.Timestamptz(6)
   despachadoById       String?   @map("despachado_by") @db.Uuid
 
-  receiptOrder       CanalReceiptOrder   @relation(fields: [receiptOrderId], references: [id], onDelete: Cascade)
-  plant              Plant               @relation(fields: [plantId], references: [id])
-  createdBy          AppUser             @relation("canalReceiptItemCreatedBy", fields: [createdById], references: [id])
-  dispatchOrder      DispatchOrder?      @relation(fields: [dispatchOrderId], references: [id])
-  canalDispatchOrder CanalDispatchOrder? @relation(fields: [canalDispatchOrderId], references: [id])
+  receiptOrder       CanalReceiptOrder    @relation(fields: [receiptOrderId], references: [id], onDelete: Cascade)
+  bodega             Bodega?              @relation(fields: [bodegaId], references: [id])
+  transfers          BodegaTransferItem[]
+  plant              Plant                @relation(fields: [plantId], references: [id])
+  createdBy          AppUser              @relation("canalReceiptItemCreatedBy", fields: [createdById], references: [id])
+  dispatchOrder      DispatchOrder?       @relation(fields: [dispatchOrderId], references: [id])
+  canalDispatchOrder CanalDispatchOrder?  @relation(fields: [canalDispatchOrderId], references: [id])
 
   @@index([receiptOrderId])
   @@index([dispatchOrderId])
   @@index([canalDispatchOrderId])
+  @@index([bodegaId])
   @@map("canal_receipt_item")
 }
 
@@ -1771,6 +1785,7 @@ model CanalPieza {
   despacho      DispatchOrderItem?
   despachoCanal CanalDispatchOrderItem?
   ediciones     CanalPiezaEdicion[]
+  transfers     BodegaTransferItem[]
 
   @@unique([eventoId, pieza])
   @@index([eventoId])

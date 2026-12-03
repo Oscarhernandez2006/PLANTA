@@ -47,4 +47,30 @@ describe('alertas de vencimiento del inventario', () => {
     ]));
     expect(resumen.alertas.productosPorVencer).toHaveLength(3);
   });
+
+  it('cuenta una canal recibida trasladada en su bodega actual, no en la original del recibo', async () => {
+    const cliente = { id: 'cliente', nit: '1', concepto: 'CLIENTE' };
+    const bodegas = [
+      { id: 'origen', code: 1, nombre: 'ORIGEN', cliente },
+      { id: 'destino', code: 2, nombre: 'DESTINO', cliente },
+    ];
+    jest.spyOn(db.bodega, 'findMany').mockImplementation(jest.fn().mockResolvedValue(bodegas));
+    jest.spyOn(db.rotuladoEtiqueta, 'groupBy').mockImplementation(jest.fn().mockResolvedValue([]));
+    jest.spyOn(db.acondicionamientoEtiqueta, 'groupBy').mockImplementation(jest.fn().mockResolvedValue([]));
+    posta.mockImplementation(jest.fn().mockResolvedValue([]));
+    jest.spyOn(db.canalReceiptItem, 'findMany').mockImplementation(jest.fn().mockResolvedValue([{
+      id: 'recibida', codigo: 1, pesoKg: 50, despachoKg: null, cava: 1, createdAt: new Date(),
+      bodega: { id: 'destino', nombre: 'DESTINO' }, dispatchOrder: null, canalDispatchOrder: null,
+      receiptOrder: {
+        receiptNumber: 9, processDate: new Date('2026-12-01T00:00:00Z'),
+        cliente, bodega: { id: 'origen', nombre: 'ORIGEN' },
+      },
+    }]));
+
+    const filas = await service.bodegas({ plantId: 'planta', userId: 'usuario', role: UserRole.admin });
+    expect(filas).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'origen', canales: 0, canalesKg: 0 }),
+      expect.objectContaining({ id: 'destino', canales: 1, canalesKg: 50 }),
+    ]));
+  });
 });

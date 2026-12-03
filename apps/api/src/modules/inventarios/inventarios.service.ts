@@ -12,6 +12,7 @@ import { plantDateOnly } from '../../common/plant-date';
 import { SUBPRODUCTO_ITEM_BY_TIPO } from '../subproductos/subproducto-items';
 import { peorSemaforo, semaforoCanal, semaforoVencimiento, type Semaforo } from './semaforo';
 import { codigoRemision } from '../canal-dispatch-order/remision.service';
+import { canalRecibidaEnBodega } from '../canal-receipt/recibo-despacho';
 
 // Producto despachado en una orden DC cerrada: ya no está en inventario.
 const despachoActivoONulo = {
@@ -406,6 +407,7 @@ export class InventariosService {
         despachoKg: true,
         createdAt: true,
         receiptOrder: reciboSelect,
+        bodega: { select: { id: true, nombre: true } },
         dispatchOrder: { select: { odNumber: true, status: true, updatedAt: true } },
         canalDispatchOrder: { select: { dcNumber: true, tipo: true, status: true, updatedAt: true } },
       },
@@ -448,8 +450,8 @@ export class InventariosService {
     return {
       reference: o.receiptNumber,
       cliente: o.cliente.concepto,
-      bodegaId: o.bodega?.id ?? null,
-      bodega: o.bodega?.nombre ?? null,
+      bodegaId: (r.bodega ?? o.bodega)?.id ?? null,
+      bodega: (r.bodega ?? o.bodega)?.nombre ?? null,
       date: o.processDate.toISOString().slice(0, 10),
       pesoKg: Number(r.pesoKg),
       pesoFrioKg: r.despachoKg === null ? null : Number(r.despachoKg),
@@ -918,7 +920,7 @@ export class InventariosService {
       return acc;
     };
     for (const r of recibidas) {
-      const acc = reciboDe(r.receiptOrder.bodega?.id ?? null);
+      const acc = reciboDe((r.bodega ?? r.receiptOrder.bodega)?.id ?? null);
       if (!acc) continue;
       const f = this.reciboCanalFila(r);
       if (f.enDespacho?.cerrada) acc.despachadas += 1;
@@ -1146,7 +1148,7 @@ export class InventariosService {
 
     // Lo recibido de terceros que entró a esta bodega al cerrar su recibo.
     const [recibidas, posta] = await Promise.all([
-      this.canalesRecibidas(ctx, { receiptOrder: { ...reciboEnInventario, bodegaId: b.id } }, true),
+      this.canalesRecibidas(ctx, { AND: [canalRecibidaEnBodega(b.id)] }, true),
       this.productosPosta(ctx, { receiptOrder: { ...reciboEnInventario, bodegaId: b.id } }, true),
     ]);
     const canalesRecibo = recibidas.map((r) => {

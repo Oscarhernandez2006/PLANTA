@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
+export type TipoInventarioBodega = 'posta' | 'canales';
+
 export interface OpEnBodega {
   productionOrderId: string;
   opNumber: number;
@@ -60,10 +62,25 @@ export interface ResultadoMovimiento {
   destino: string;
 }
 
-export function useOpsEnBodega() {
+export interface ItemMovimientoBodega {
+  id: string;
+  codigo: string | null;
+  productCodigo: string;
+  productNombre: string;
+  tiendaCodigo: string | null;
+  tienda: string | null;
+  pieza: number;
+  netoKg: number;
+}
+
+export interface DetalleMovimientoBodega extends MovimientoBodega {
+  items: ItemMovimientoBodega[];
+}
+
+export function useOpsEnBodega(tipo: TipoInventarioBodega = 'posta') {
   return useQuery({
-    queryKey: ['traslados-bodega', 'ops'],
-    queryFn: async () => (await api.get<OpEnBodega[]>('/traslados-bodega/ops')).data,
+    queryKey: ['traslados-bodega', 'ops', tipo],
+    queryFn: async () => (await api.get<OpEnBodega[]>('/traslados-bodega/ops', { params: { tipo } })).data,
   });
 }
 
@@ -82,49 +99,66 @@ export interface ProductosCliente {
 }
 
 export interface EtiquetaProducto extends EtiquetaMovible {
+  bodegaId: string;
   productionOrderId: string;
   opNumber: number;
+  fechaSacrificio: string | null;
+  fechaProduccion: string;
+  fechaVencimiento: string | null;
+  ordenTipo?: 'beneficio' | 'recibo';
 }
 
-export function useProductosCliente(clienteId: string | null) {
+export function useEtiquetasCliente(clienteId: string, bodegaId?: string, enabled = true, tipo: TipoInventarioBodega = 'posta') {
   return useQuery({
-    queryKey: ['traslados-bodega', 'productos', clienteId],
-    enabled: !!clienteId,
-    queryFn: async () => (await api.get<ProductosCliente>(`/traslados-bodega/clientes/${clienteId}/productos`)).data,
+    queryKey: ['traslados-bodega', 'etiquetas-cliente', clienteId, bodegaId, tipo],
+    enabled,
+    queryFn: async () => (await api.get<EtiquetaProducto[]>(
+      `/traslados-bodega/clientes/${clienteId}/etiquetas`, { params: { bodegaId, tipo } },
+    )).data,
   });
 }
 
-export function useEtiquetasProducto(clienteId: string, productId: string, bodegaId: string | null) {
+export function useProductosCliente(clienteId: string | null, tipo: TipoInventarioBodega = 'posta') {
   return useQuery({
-    queryKey: ['traslados-bodega', 'etiquetas-producto', clienteId, productId, bodegaId],
+    queryKey: ['traslados-bodega', 'productos', clienteId, tipo],
+    enabled: !!clienteId,
+    queryFn: async () => (await api.get<ProductosCliente>(`/traslados-bodega/clientes/${clienteId}/productos`, { params: { tipo } })).data,
+  });
+}
+
+export function useEtiquetasProducto(clienteId: string, productId: string, bodegaId: string | null, tipo: TipoInventarioBodega = 'posta') {
+  return useQuery({
+    queryKey: ['traslados-bodega', 'etiquetas-producto', clienteId, productId, bodegaId, tipo],
     enabled: !!bodegaId,
     queryFn: async () =>
       (
         await api.get<EtiquetaProducto[]>(`/traslados-bodega/clientes/${clienteId}/productos/${productId}/etiquetas`, {
-          params: { bodegaId },
+          params: { bodegaId, tipo },
         })
       ).data,
   });
 }
 
-export function useHistorialBodega(enabled: boolean) {
+export function useHistorialBodega(enabled: boolean, tipo: TipoInventarioBodega = 'posta') {
   return useQuery({
-    queryKey: ['traslados-bodega', 'historial'],
+    queryKey: ['traslados-bodega', 'historial', tipo],
     enabled,
-    queryFn: async () => (await api.get<MovimientoBodega[]>('/traslados-bodega')).data,
+    queryFn: async () => (await api.get<MovimientoBodega[]>('/traslados-bodega', { params: { tipo } })).data,
   });
 }
 
-export function useMoverEtiquetas() {
+export function useDetalleMovimientoBodega(id: string, tipo: TipoInventarioBodega = 'posta') {
+  return useQuery({
+    queryKey: ['traslados-bodega', 'detalle', id, tipo],
+    queryFn: async () => (await api.get<DetalleMovimientoBodega>(`/traslados-bodega/${id}`, { params: { tipo } })).data,
+  });
+}
+
+export function useMoverEtiquetasLote(tipo: TipoInventarioBodega = 'posta') {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: {
-      productionOrderId?: string;
-      origenBodegaId: string;
-      destinoBodegaId: string;
-      etiquetaIds: string[];
-      observaciones?: string;
-    }) => (await api.post<ResultadoMovimiento>('/traslados-bodega', body)).data,
+    mutationFn: async (movimientos: { origenBodegaId: string; destinoBodegaId: string; etiquetaIds: string[] }[]) =>
+      (await api.post<ResultadoMovimiento[]>('/traslados-bodega/lote', { movimientos, tipo })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['traslados-bodega'] });
       qc.invalidateQueries({ queryKey: ['inventarios'] });

@@ -20,6 +20,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const piezaRC = (orden: number, codigo: number) => `RC${orden}-${pad(codigo)}`;
 export const piezaRP = (orden: number, codigo: number) => `RP${orden}-${pad(codigo)}`;
 
+export function canalRecibidaEnBodega(bodegaId: string): Prisma.CanalReceiptItemWhereInput {
+  return { OR: [{ bodegaId }, { bodegaId: null, receiptOrder: { bodegaId } }] };
+}
+
 export const canalRecibidaSelect = {
   id: true,
   codigo: true,

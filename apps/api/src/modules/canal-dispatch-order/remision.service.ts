@@ -1,23 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
+import { barcodeCanal } from '../../common/canal-barcode';
 
 const PRODUCTO_PIEZA: Record<string, string> = {
   canal: 'CANAL BOVINO',
   cizq: 'MEDIA CANAL BOVINO IZQ.',
   cder: 'MEDIA CANAL BOVINO DER.',
 };
-
-/** Código del presinto de la canal (mismo formato que `barcodeDe` en dispatch-order.service). */
-function barcodeCanal(p: {
-  pieza: string;
-  turno: number | null;
-  evento: { sequence: number; canalTipo: string | null; ordenBeneficio: { reference: string | number } };
-}) {
-  const digito = p.evento.canalTipo === 'canal_completa' ? 1 : p.pieza === 'cizq' ? 2 : 3;
-  const lado = p.pieza === 'cizq' ? 'I' : p.pieza === 'cder' ? 'D' : '';
-  return `${p.evento.ordenBeneficio.reference}-${p.turno ?? p.evento.sequence}${digito}${lado}`;
-}
 
 const fechaISO = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 

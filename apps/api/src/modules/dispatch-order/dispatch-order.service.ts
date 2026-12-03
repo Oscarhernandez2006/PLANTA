@@ -7,7 +7,7 @@ import {
 import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
-import { parseCanalBarcode } from '../../common/canal-barcode';
+import { barcodeCanal, parseCanalBarcode } from '../../common/canal-barcode';
 import {
   canalRecibidaDisponible,
   canalRecibidaRow,
@@ -64,11 +64,7 @@ export function itemRow(i: ItemConPieza, barcode: string) {
 
 /** Código de barras del presinto a partir de los datos de la pieza (mismo formato que Canal Caliente). */
 export function barcodeDe(i: ItemConPieza) {
-  const p = i.canalPieza;
-  const tipo = p.evento.canalTipo;
-  const digito = tipo === 'canal_completa' ? 1 : p.pieza === 'cizq' ? 2 : 3;
-  const lado = p.pieza === 'cizq' ? 'I' : p.pieza === 'cder' ? 'D' : '';
-  return `${p.evento.ordenBeneficio.reference}-${p.turno ?? p.evento.sequence}${digito}${lado}`;
+  return barcodeCanal(i.canalPieza);
 }
 
 @Injectable()
