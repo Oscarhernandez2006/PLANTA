@@ -103,7 +103,7 @@ export function useItemsTraslado(otId: string | null) {
 export function useRegistrarTraslado(otId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { codigo: string; pesoKg: number; taraKg: number; pin?: string }) =>
+    mutationFn: async (input: { codigo: string; pesoKg?: number; taraKg?: number; pin?: string }) =>
       (await api.post<ItemTraslado>(`/transfer-orders/${otId}/items`, input)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['transfer-orders', otId, 'items'] }),
   });

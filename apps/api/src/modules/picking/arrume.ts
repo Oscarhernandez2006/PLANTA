@@ -67,7 +67,7 @@ export async function exigirSinArrumeAbierto(db: Db, orden: OrdenArrume) {
     statusCode: 400,
     error: DIFERENCIA_ARRUME,
     message:
-      r.canastillas && excedeTolerancia(r.diferenciaKg)
+      'transferOrderId' in orden && r.canastillas && excedeTolerancia(r.diferenciaKg)
         ? `No se puede cerrar la orden. ${mensajeDiferencia(r.diferenciaKg)} Corrige la diferencia y termina el arrume.`
         : 'No se puede cerrar la orden: hay un arrume sin terminar. Termínalo o cancélalo.',
   });

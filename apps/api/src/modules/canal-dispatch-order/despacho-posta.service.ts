@@ -321,7 +321,8 @@ export class DespachoPostaService {
     id: string,
     dto: { codigo: string; pesoKg: number; taraKg: number; pin?: string; pickingId?: string; loteEsperado?: string },
   ) {
-    const [item] = await this.registrarVarios(ctx, id, [dto], { validarPicking: true });
+    // Posta registra cualquier etiqueta aunque no esté en el picking (sin clave del supervisor).
+    const [item] = await this.registrarVarios(ctx, id, [dto]);
     return item;
   }
 

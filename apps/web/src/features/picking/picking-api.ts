@@ -202,8 +202,9 @@ export interface PesoArrume {
 export function useArrumeAbierto(tipo: TipoPicking, ordenId: string | null) {
   return useQuery({
     queryKey: ['arrume', tipo, ordenId],
+    /** Arrume abierto y merma (kg) de los arrumes ya terminados de la orden. */
     queryFn: async () =>
-      (await api.get<{ arrume: Arrume | null }>(`/picking/${tipo}/${ordenId}/arrume`)).data.arrume,
+      (await api.get<{ arrume: Arrume | null; mermaKg?: number }>(`/picking/${tipo}/${ordenId}/arrume`)).data,
     enabled: !!ordenId,
   });
 }
@@ -241,9 +242,22 @@ export function useRepesarArrume(tipo: TipoPicking, ordenId: string) {
 export function useAgregarArrume(tipo: TipoPicking, ordenId: string) {
   const invalidar = useInvalidarArrume(tipo, ordenId);
   return useMutation({
-    mutationFn: async ({ id, ...dto }: { id: string; codigo: string; pin?: string; pickingId?: string }) =>
+    mutationFn: async ({
+      id,
+      ...dto
+    }: {
+      id: string;
+      codigo: string;
+      pin?: string;
+      pickingId?: string;
+      loteEsperado?: string;
+    }) =>
       (
-        await api.post<{ arrume: Arrume; advertenciaInventario: string | null; item: { productoNombre: string; netoEtiquetaKg: number } }>(
+        await api.post<{
+          arrume: Arrume;
+          advertenciaInventario: string | null;
+          item: { productoNombre: string; netoEtiquetaKg: number; lote?: string | null; loteEsperado?: string | null };
+        }>(
           `/picking/arrumes/${id}/codigos`,
           dto,
         )

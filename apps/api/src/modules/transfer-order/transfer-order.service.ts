@@ -399,9 +399,12 @@ export class TransferOrderService {
     return info;
   }
 
-  /** Registra el producto en la orden con el peso nuevo (neto = peso - tara). */
+  /**
+   * Pistolea el producto a la orden (queda en proceso hasta acondicionarse). Sin peso usa el neto
+   * de la etiqueta. Se registra aunque no esté en el picking (sin clave del supervisor).
+   */
   async registrar(ctx: AuthContext, otId: string, dto: RegistrarTrasladoDto) {
-    const [item] = await this.registrarVarios(ctx, otId, [dto], { validarPicking: true });
+    const [item] = await this.registrarVarios(ctx, otId, [dto]);
     return item;
   }
 
@@ -416,11 +419,6 @@ export class TransferOrderService {
     if (ot.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de traslado no est\u00e1 activa.');
     }
-    const netos = lineas.map((l) => {
-      const neto = Number((l.pesoKg - l.taraKg).toFixed(2));
-      if (neto <= 0) throw new BadRequestException(`El peso neto de ${l.codigo} debe ser mayor que cero.`);
-      return neto;
-    });
 
     let actual = '';
     try {
@@ -429,12 +427,16 @@ export class TransferOrderService {
           // Una pieza y su canastilla no pueden trasladarse a la vez desde dos estaciones.
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`traslado:${ctx.plantId}`}))`;
           const creados = [];
-          for (const [i, l] of lineas.entries()) {
+          for (const l of lineas) {
             actual = l.codigo;
             const info = await this.resolverEtiqueta(tx, ctx, ot, l.codigo);
             if (opciones.validarPicking) {
               await validarEnPicking(tx, this.prisma, ctx.plantId, { transferOrderId: ot.id }, info.codigo, l.pin);
             }
+            const pesoKg = l.pesoKg ?? info.netoEtiquetaKg;
+            const taraKg = l.pesoKg == null ? 0 : (l.taraKg ?? 0);
+            const netoKg = Number((pesoKg - taraKg).toFixed(2));
+            if (netoKg <= 0) throw new BadRequestException(`El peso neto de ${l.codigo} debe ser mayor que cero.`);
             creados.push(
               await tx.transferOrderItem.create({
                 data: {
@@ -444,9 +446,9 @@ export class TransferOrderService {
                   codigo: info.codigo,
                   productId: info.productId,
                   unds: info.unds,
-                  pesoKg: l.pesoKg,
-                  taraKg: l.taraKg,
-                  netoKg: netos[i],
+                  pesoKg,
+                  taraKg,
+                  netoKg,
                   netoEtiquetaKg: info.netoEtiquetaKg,
                   arrumeId: opciones.arrumeId ?? null,
                   createdById: ctx.userId,

@@ -66,16 +66,16 @@ export function AppShell() {
 
   const Icono = itemActual?.icon;
   const barraBtn =
-    'flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-accent active:bg-accent sm:px-3.5';
+    'flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors hover:bg-accent active:bg-accent sm:px-3.5';
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
-      <header className="flex h-16 shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 text-foreground shadow-sm sm:h-20 sm:gap-2 sm:px-3">
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 text-foreground shadow-sm sm:h-14 sm:gap-2 sm:px-3">
         <div className="mr-1 flex shrink-0 items-center gap-2.5 sm:mr-3">
           <div className="brillo-diamante shrink-0 rounded-full">
-            <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="size-11 object-contain sm:size-16" />
+            <img src={logoSantaCruz} alt="Agropecuaria Santa Cruz" className="size-9 object-contain sm:size-11" />
           </div>
-          <span className="texto-diamante hidden font-['Montserrat'] text-2xl font-extrabold leading-none tracking-tight sm:inline lg:text-[2rem]">
+          <span className="texto-diamante hidden font-['Montserrat'] text-2xl font-extrabold leading-none tracking-tight sm:inline lg:text-[1.65rem]">
             SIGPRO
           </span>
         </div>
@@ -94,9 +94,9 @@ export function AppShell() {
           onClick={irAlInicio}
           aria-label="Inicio"
           title="Inicio (limpia los módulos abiertos)"
-          className={cn(barraBtn, 'w-11 justify-center px-0')}
+          className={cn(barraBtn, 'w-9 justify-center px-0 sm:px-0')}
         >
-          <Home className="size-5" />
+          <Home className="size-5 shrink-0" />
         </button>
 
         {Icono && (
@@ -116,7 +116,7 @@ export function AppShell() {
             {versionApp && <span>· v{versionApp}</span>}
           </div>
           <div className="hidden items-center gap-2.5 sm:flex">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
               {user ? initials(user.fullName) : '—'}
             </div>
             <div className="hidden min-w-0 leading-tight md:block">

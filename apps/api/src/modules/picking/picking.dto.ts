@@ -59,6 +59,12 @@ export class AgregarArrumeDto {
   @IsOptional()
   @IsUUID()
   pickingId?: string;
+
+  /** Despacho posta: lote que se está despachando (se marca la etiqueta si es de otro lote). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  loteEsperado?: string;
 }
 
 export class AutorizarCierreDto {

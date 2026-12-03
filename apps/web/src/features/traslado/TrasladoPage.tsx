@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
   Gauge,
   Inbox,
-  Layers,
   LayoutGrid,
   List,
   LoaderCircle,
@@ -22,7 +20,6 @@ import {
   X,
 } from 'lucide-react';
 import { useBascula } from '@/components/bascula/Bascula';
-import { NumericKeypad } from '@/components/keyboard/NumericKeypad';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Combobox } from '@/components/ui/combobox';
@@ -36,10 +33,10 @@ import {
   useItemsTraslado,
   useOrdenesTrasladoActivas,
   useQuitarTraslado,
+  useRegistrarTraslado,
   type ItemTraslado,
   type OrdenTraslado,
 } from '../registrar/orden-traslado-api';
-import { buscarProductoPosta, useRegistrarProductoPosta } from '../registrar/despacho-canales-api';
 import { Mensaje } from '../rotulado/ui';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { PreordenesDialog } from '../picking/PreordenesDialog';
@@ -61,8 +58,11 @@ import { CierreDespachoDialog } from '../guias-transporte/components';
 const TARAS = [1.5, 1.75, 1.8, 2.02, 0];
 
 /** Registro de Despacho Posta cuyo lote no es el escrito en la terminal. */
-const otroLote = (i: ItemTraslado) =>
+const otroLote = (i: Pick<ItemTraslado, 'lote' | 'loteEsperado'>) =>
   !!i.loteEsperado && !!i.lote && i.loteEsperado.replace(/\s/g, '') !== i.lote.replace(/\s/g, '').toUpperCase();
+
+/** Código de barras normalizado para comparar (sin guiones ni espacios). */
+const codigoLimpio = (c: string) => c.toUpperCase().replace(/[^0-9A-Z]/g, '');
 
 const kg = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -72,8 +72,7 @@ const mensajeApi = (err: unknown, porDefecto: string) => {
   return Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : porDefecto;
 };
 
-/** La API rechaza la etiqueta porque no está en el picking de la orden (se puede autorizar con PIN). */
-const esFueraDePicking = (err: unknown) => isAxiosError(err) && err.response?.data?.error === 'FUERA_DE_PICKING';
+const pideTienda = (err: unknown) => isAxiosError(err) && err.response?.data?.error === 'ELEGIR_TIENDA';
 
 /** Registros agrupados por producto: empaques (etiquetas), unidades y kilos netos. */
 function agrupar(items: ItemTraslado[]) {
@@ -109,12 +108,15 @@ function TablaProductos({
   movimiento,
   pesoLabel = 'Peso (kg)',
   pesos,
+  enPicking,
 }: {
   items: ItemTraslado[];
   movimiento?: boolean;
   pesoLabel?: string;
   /** Muestra tara, bruto y neto de cada registro (Despacho Posta). */
   pesos?: boolean;
+  /** Códigos (normalizados) alistados en las pre-órdenes: esas filas se ven en verde. */
+  enPicking?: Set<string>;
 }) {
   const filas = [...items].sort(
     (a, b) =>
@@ -149,10 +151,20 @@ function TablaProductos({
         {filas.map((f) => (
           <tr
             key={f.id}
-            title={pesos && otroLote(f) ? `No pertenece al lote ${f.loteEsperado}` : undefined}
+            title={
+              pesos && otroLote(f)
+                ? `No pertenece al lote ${f.loteEsperado}`
+                : enPicking?.has(codigoLimpio(f.codigo))
+                  ? 'Coincide con el picking (pre-órdenes)'
+                  : undefined
+            }
             className={cn(
               'h-11 [&>td]:px-3',
-              pesos && otroLote(f) ? 'bg-red-100 text-red-800 hover:bg-red-200/70' : 'hover:bg-muted/40',
+              pesos && otroLote(f)
+                ? 'bg-red-100 text-red-800 hover:bg-red-200/70'
+                : enPicking?.has(codigoLimpio(f.codigo))
+                  ? 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200/70'
+                  : 'hover:bg-muted/40',
             )}
           >
             <td className="font-mono font-semibold text-primary">{f.codigo}</td>
@@ -189,15 +201,6 @@ function TablaProductos({
         ))}
       </tbody>
     </table>
-  );
-}
-
-function Dato({ label, valor, className }: { label: string; valor: React.ReactNode; className?: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
-      <p className={cn('truncate text-lg font-bold tabular-nums', className)}>{valor}</p>
-    </div>
   );
 }
 
@@ -396,6 +399,11 @@ export interface ConfigRegistroProductos<O extends OrdenRegistro> {
   pesajeIndividualPorEtiqueta?: boolean;
   /** La orden se alista con picking en la terminal y se despacha por arrumes pesados en la báscula. */
   pickingTipo: TipoPicking;
+  /** Traslado: se pistolea la etiqueta directo a la orden, sin báscula (queda en proceso hasta acondicionarse). */
+  useRegistrar?: (ordenId: string) => {
+    mutateAsync: (v: { codigo: string }) => Promise<ItemTraslado>;
+    isPending: boolean;
+  };
 }
 
 const CONFIG_TRASLADO: ConfigRegistroProductos<OrdenTraslado> = {
@@ -410,7 +418,16 @@ const CONFIG_TRASLADO: ConfigRegistroProductos<OrdenTraslado> = {
   useQuitar: useQuitarTraslado,
   useCerrar: useCerrarTraslado,
   pickingTipo: 'traslado',
+  useRegistrar: useRegistrarTraslado,
 };
+
+const SIN_REGISTRO = {
+  mutateAsync: async (): Promise<ItemTraslado> => {
+    throw new Error('Sin registro directo.');
+  },
+  isPending: false,
+};
+const useSinRegistro = () => SIN_REGISTRO;
 
 const SIN_CIERRE: Mutacion<{ id: string; pin?: string }> = {
   mutate: () => undefined,
@@ -433,36 +450,44 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const tipo = config.pickingTipo;
   const [vista, setVista] = useState<'ordenes' | 'orden'>('ordenes');
   const [orden, setOrden] = useState<O | null>(null);
-  // Despacho Posta: báscula + tara y al pistolear la etiqueta se registra de una vez.
+  // Despacho Posta: arrume en la báscula (cero + tara por canastilla) y se pistolean sus canastillas.
   const modoPesajeIndividual = Boolean(config.pesajeIndividualPorEtiqueta);
   const [tabPosta, setTabPosta] = useState<'registro' | 'totales'>('registro');
   const [loteEscrito, setLoteEscrito] = useState('');
+  // Posta: con el modo eliminar activo, cada código pistoleado sale de la orden.
+  const [modoEliminar, setModoEliminar] = useState(false);
   const ordenId = orden?.id ?? '';
   const ordenes = config.useOrdenes();
   const items = config.useItems(orden?.id ?? null);
   const quitar = config.useQuitar(ordenId);
   const cerrar = (config.useCerrar ?? useSinCierre)();
+  const registrar = (config.useRegistrar ?? useSinRegistro)(ordenId);
 
   const arrumeQ = useArrumeAbierto(tipo, orden?.id ?? null);
-  const arrume = arrumeQ.data ?? null;
+  const arrume = arrumeQ.data?.arrume ?? null;
+  const mermaOrdenKg = arrumeQ.data?.mermaKg ?? 0;
+  // Arrume vigente para el pistoleo (incluye el recién creado mientras se recarga la consulta).
+  const arrumeActual = useRef<Arrume | null>(null);
+  if (!arrumeQ.isFetching) arrumeActual.current = arrume;
   const iniciar = useIniciarArrume(tipo, ordenId);
   const repesar = useRepesarArrume(tipo, ordenId);
   const agregar = useAgregarArrume(tipo, ordenId);
-  const registrarEtiqueta = useRegistrarProductoPosta(ordenId);
   const terminar = useTerminarArrume(tipo, ordenId);
   const cancelarArrume = useCancelarArrume(tipo, ordenId);
   const invalidarArrume = useInvalidarArrume(tipo, ordenId);
 
   const [codigo, setCodigo] = useState('');
   const { peso, setPeso, leyendo, error: errorBascula, leerBascula } = useBascula('0.00');
-  const [tara, setTara] = useState(TARAS[0]);
+  // Posta arranca sin tara (0.0); Traslado con la primera tara.
+  const taraInicial = modoPesajeIndividual ? 0 : TARAS[0];
+  const [tara, setTara] = useState(taraInicial);
   const [estiba, setEstiba] = useState('0');
-  const [tecladoPeso, setTecladoPeso] = useState(false);
-  const [repesando, setRepesando] = useState(false);
   const [alerta, setAlerta] = useState<{ id: number; texto: string; ok?: boolean } | null>(null);
   const [alertaDiferencia, setAlertaDiferencia] = useState<string | null>(null);
   const [confirmarQuitar, setConfirmarQuitar] = useState<PorQuitar | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  // Posta: peso leído de la báscula esperando que se confirme como bruto del arrume.
+  const [confirmarBruto, setConfirmarBruto] = useState<number | null>(null);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   // Cierre con pre-órdenes sin alistar al 100 %: pide la clave del supervisor antes de cerrar.
   const [pedirPinCierre, setPedirPinCierre] = useState(false);
@@ -470,22 +495,24 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const [ordenCompra, setOrdenCompra] = useState(false);
   // Etiqueta fuera del picking esperando la clave del supervisor.
   const [fueraPicking, setFueraPicking] = useState<{ codigo: string; mensaje: string } | null>(null);
-  const [buscandoProducto, setBuscandoProducto] = useState(false);
   const picking = usePicking(tipo, orden?.id ?? null);
-  const registrandoCodigo = modoPesajeIndividual
-    ? buscandoProducto || registrarEtiqueta.isPending
-    : agregar.isPending;
+  const registrandoCodigo = agregar.isPending || registrar.isPending || (modoPesajeIndividual && iniciar.isPending);
   // Posta con varias pre-órdenes (tiendas): la canastilla autorizada va a la remisión de una tienda.
   const tiendasFuera = tipo === 'posta' ? (picking.data?.preordenes ?? []) : [];
   const elegirTienda = tiendasFuera.length >= 2;
   const [tiendaFuera, setTiendaFuera] = useState('');
+  // Posta: etiqueta que no está en ninguna pre-orden y la orden tiene varias tiendas.
+  const [tiendaPara, setTiendaPara] = useState<{ codigo: string; mensaje: string } | null>(null);
   const preordenesIncompletas = (picking.data?.preordenes ?? []).filter(
     (p) => p.porcentaje != null && p.porcentaje < 100,
   );
   const codigoRef = useRef<HTMLInputElement>(null);
+  const codigosPicking = useMemo(
+    () => new Set((picking.data?.items ?? []).map((i) => codigoLimpio(i.codigo))),
+    [picking.data],
+  );
 
   const lista = items.data ?? [];
-  const pesoKg = Number(peso) || 0;
   const estibaKg = Number(estiba) || 0;
   const totales = useMemo(
     () => ({
@@ -523,43 +550,18 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     setOrden(o);
     setCodigo('');
     setLoteEscrito('');
+    setModoEliminar(false);
     setTabPosta('registro');
-    setTara(TARAS[0]);
-    setRepesando(false);
+    setTara(taraInicial);
     setPeso('0.00');
     setEstiba('0');
     setVista('orden');
   }
 
-  /** Paso 1: el arrume completo está en la báscula; se guarda su peso y sus taras. */
-  function guardarPeso() {
-    if (pesoKg <= 0) return avisar('Sube el arrume a la báscula y captura el peso.');
-    const dto = { pesoBrutoKg: pesoKg, taraCanastillaKg: tara, taraEstibaKg: estibaKg };
-    const opts = {
-      onSuccess: (a: Arrume) => {
-        avisar(
-          repesando ? `Arrume N.º ${a.numero} pesado de nuevo: ${kg(a.pesoBrutoKg)} kg.` : `Arrume N.º ${a.numero} pesado: ahora pistolea sus canastillas.`,
-          true,
-        );
-        setRepesando(false);
-        setPeso('0.00');
-        enfocarCodigo();
-      },
-      onError: (err: unknown) => avisar(mensajeApi(err, 'No se pudo guardar el peso del arrume.')),
-    };
-    if (arrume) repesar.mutate({ id: arrume.id, ...dto }, opts);
-    else iniciar.mutate(dto, opts);
-  }
-
-  function empezarRepesaje() {
-    if (!arrume) return;
-    setPeso(arrume.pesoBrutoKg.toFixed(2));
-    setTara(arrume.taraCanastillaKg);
-    setEstiba(String(arrume.taraEstibaKg));
-    setRepesando(true);
-  }
-
-  /** Despacho Posta registra con el peso de la báscula y la tara; Traslado mete la canastilla al arrume. */
+  /**
+   * Despacho Posta: el bruto confirmado abre el arrume y cada canastilla pistoleada descuenta
+   * su neto (y su tara). Traslado mete la canastilla al arrume ya pesado.
+   */
   async function pistolear(valor: string, pin?: string, pickingId?: string) {
     if (modoPesajeIndividual) {
       const rechazar = (texto: string) => {
@@ -568,62 +570,44 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         enfocarCodigo();
         return null;
       };
-      if (pesoKg <= 0) return rechazar('Primero lee la báscula: el peso debe ser mayor a cero.');
-      if (pesoKg - tara <= 0) return rechazar('El peso de la báscula debe ser mayor que la tara.');
-      setBuscandoProducto(true);
+      const a = arrumeActual.current;
+      if (!a) return rechazar('Primero sube el arrume a la báscula, lee el peso y confirma el peso bruto.');
       try {
-        const etiqueta = await buscarProductoPosta(ordenId, valor, pin);
-        const item = await registrarEtiqueta.mutateAsync({
+        const r = await agregar.mutateAsync({
+          id: a.id,
           codigo: valor,
-          pesoKg,
-          taraKg: tara,
           pin,
           pickingId,
           loteEsperado: loteEscrito.trim() || undefined,
         });
         setCodigo('');
-        setPeso('0.00');
-        setTecladoPeso(false);
-        if (otroLote(item)) {
-          avisar(`${item.productoNombre} registrado, pero es del lote ${item.lote}: no pertenece al lote ${item.loteEsperado}.`);
+        if (otroLote(r.item)) {
+          avisar(`${r.item.productoNombre} registrado, pero es del lote ${r.item.lote}: no pertenece al lote ${r.item.loteEsperado}.`);
         } else {
-          avisar(`${item.productoNombre} · neto ${kg(item.netoKg)} kg registrado.`, true);
+          avisar(`${r.item.productoNombre} · ${kg(r.item.netoEtiquetaKg)} kg en el arrume N.º ${r.arrume.numero}.`, true);
         }
-        if (etiqueta.advertenciaInventario) setTimeout(() => avisar(etiqueta.advertenciaInventario!), 1500);
+        if (r.advertenciaInventario) setTimeout(() => avisar(r.advertenciaInventario!), 1500);
         enfocarCodigo();
         return null;
       } catch (err) {
-        if (!pin && esFueraDePicking(err)) {
-          setTiendaFuera('');
-          setFueraPicking({ codigo: valor, mensaje: mensajeApi(err, `${valor} no fue alistado en el picking.`) });
+        if (!pickingId && pideTienda(err)) {
+          setTiendaPara({ codigo: valor, mensaje: mensajeApi(err, `${valor} no se alistó en ninguna pre-orden.`) });
           return null;
         }
         const texto = mensajeApi(err, 'No se pudo registrar el producto.');
         if (!pin) rechazar(texto);
         return texto;
-      } finally {
-        setBuscandoProducto(false);
       }
     }
 
-    if (!arrume) {
-      avisar('Primero sube el arrume a la báscula y captura el peso.');
-      return null;
-    }
     try {
-      const r = await agregar.mutateAsync({ id: arrume.id, codigo: valor, pin, pickingId });
+      const r = await registrar.mutateAsync({ codigo: valor });
       setCodigo('');
-      avisar(`${r.item.productoNombre} · ${kg(r.item.netoEtiquetaKg)} kg en el arrume.`, true);
-      if (r.advertenciaInventario) setTimeout(() => avisar(r.advertenciaInventario!), 1500);
+      avisar(`${r.productoNombre} · ${kg(r.netoEtiquetaKg)} kg en la orden.`, true);
       enfocarCodigo();
       return null;
     } catch (err) {
-      if (!pin && esFueraDePicking(err)) {
-        setTiendaFuera('');
-        setFueraPicking({ codigo: valor, mensaje: mensajeApi(err, `${valor} no fue prealistada en el picking.`) });
-        return null;
-      }
-      const texto = mensajeApi(err, 'No se pudo registrar la canastilla.');
+      const texto = mensajeApi(err, 'No se pudo registrar el producto.');
       if (!pin) {
         setCodigo('');
         avisar(texto);
@@ -633,9 +617,29 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     }
   }
 
+  /** Modo eliminar (posta): el código pistoleado sale de la orden y regresa al inventario. */
+  async function eliminarPorCodigo(valor: string) {
+    const item = lista.find((i) => codigoLimpio(i.codigo) === codigoLimpio(valor));
+    setCodigo('');
+    if (!item) {
+      avisar(`${valor} no está registrado en esta orden.`);
+      return enfocarCodigo();
+    }
+    try {
+      await quitar.mutateAsync(item.id);
+      invalidarArrume();
+      avisar(`${item.productoNombre} (${item.codigo}) eliminado de la orden: regresa al inventario.`, true);
+    } catch (err) {
+      avisar(mensajeApi(err, 'No se pudo eliminar la etiqueta.'));
+    }
+    enfocarCodigo();
+  }
+
   function leerCodigo() {
     const valor = codigo.trim().toUpperCase();
-    if (valor && !registrandoCodigo) void pistolear(valor);
+    if (!valor || registrandoCodigo || quitar.isPending) return;
+    if (modoEliminar) void eliminarPorCodigo(valor);
+    else void pistolear(valor);
   }
 
   /** El supervisor autoriza meter un producto que no está en el picking. */
@@ -651,10 +655,20 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     return error;
   }
 
-  /** Paso 3: cuadra el arrume; con más de 1 kg de diferencia no se termina. */
+  /** Paso 3: cuadra el arrume (Traslado: con más de 1 kg de diferencia no se termina; Posta: queda la merma). */
   function terminarArrume() {
     if (!arrume) return;
     if (!arrume.canastillas) return avisar('Pistolea las canastillas del arrume antes de terminarlo.');
+    if (modoPesajeIndividual) {
+      return terminar.mutate(arrume.id, {
+        onSuccess: (a) => {
+          avisar(`Arrume N.º ${a.numero} confirmado: ${a.canastillas} canastilla(s) · merma ${kg(a.diferenciaKg)} kg.`, true);
+          setPeso('0.00');
+          enfocarCodigo();
+        },
+        onError: (err) => avisar(mensajeApi(err, 'No se pudo confirmar el arrume.')),
+      });
+    }
     if (excede(arrume)) {
       return setAlertaDiferencia(
         `Hay una diferencia superior a ${tolerancia(arrume)} kilos (${kg(arrume.diferenciaKg)} kg) entre el peso del arrume y el de las etiquetas.`,
@@ -677,6 +691,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   }
 
   function pedirCierre() {
+    if (arrume && modoPesajeIndividual) {
+      return avisar(`No se puede cerrar la orden: confirma o cancela el arrume N.º ${arrume.numero}.`);
+    }
     if (arrume) {
       return setAlertaDiferencia(
         arrume.canastillas && excede(arrume)
@@ -702,97 +719,83 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     return null;
   }
 
-  const indicadores = modoPesajeIndividual || config.indicadoresDespacho
+  const indicadores = modoPesajeIndividual
     ? [
         { label: 'Canastillas', valor: String(totales.empaques) },
         { label: 'Unds', valor: String(totales.unds) },
         { label: 'Tara (kg)', valor: kg(totales.tara) },
         { label: 'Neto (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
         { label: 'Bruto (kg)', valor: kg(totales.bruto), color: 'text-red-600' },
-        { label: modoPesajeIndividual ? 'Diff. (kg)' : 'Diferencia (kg)', valor: kg(totales.diff), color: 'text-blue-700' },
+        { label: 'Merma (kg)', valor: kg(mermaOrdenKg), color: 'text-blue-700' },
       ]
-    : [
-        { label: 'Empaques', valor: String(totales.empaques) },
+    : config.indicadoresDespacho
+    ? [
+        { label: 'Canastillas', valor: String(totales.empaques) },
         { label: 'Unds', valor: String(totales.unds) },
-        { label: 'Total tara (kg)', valor: kg(totales.tara) },
+        { label: 'Tara (kg)', valor: kg(totales.tara) },
         { label: 'Neto (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
         { label: 'Bruto (kg)', valor: kg(totales.bruto), color: 'text-red-600' },
         { label: 'Diferencia (kg)', valor: kg(totales.diff), color: 'text-blue-700' },
+      ]
+    : [
+        { label: 'Etiquetas', valor: String(totales.empaques) },
+        { label: 'Unds', valor: String(totales.unds) },
+        { label: 'Neto (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
       ];
 
-  const guardandoPeso = iniciar.isPending || repesar.isPending;
-
-  /** Peso del arrume en la báscula y sus taras (al iniciarlo o al volver a pesarlo). */
-  const bloquePeso = (
-    <>
-      <div>
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Peso bruto del arrume</span>
-        <div className="relative mt-1 flex items-baseline justify-center gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3 focus-within:border-primary">
-          <input
-            value={peso}
-            onChange={(e) => setPeso(soloDecimal(e.target.value))}
-            onClick={() => setTecladoPeso(true)}
-            onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') guardarPeso();
-            }}
-            inputMode="none"
-            aria-label="Peso bruto del arrume en kg"
-            className="w-full min-w-0 bg-transparent text-right text-4xl font-bold sm:text-5xl tabular-nums text-foreground outline-none"
-          />
-          <span className="text-2xl font-semibold text-muted-foreground">kg</span>
-          {tecladoPeso && <NumericKeypad value={peso} onChange={setPeso} onClose={() => setTecladoPeso(false)} />}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tara por canastilla (kg)</span>
-          <div className="mt-1 grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
-            {TARAS.map((t) => (
-              <button
-                key={t}
-                onClick={() => setTara(t)}
-                aria-pressed={tara === t}
-                className={cn(
-                  'h-10 rounded-md text-sm font-bold tabular-nums transition-colors',
-                  tara === t ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground',
-                )}
-              >
-                {t === 0 ? '0.0' : t.toFixed(2)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estiba (kg)</span>
-          <Input
-            value={estiba}
-            onChange={(e) => setEstiba(soloDecimal(e.target.value))}
-            onFocus={(e) => e.currentTarget.select()}
-            className="mt-1 h-12 text-right text-lg font-bold tabular-nums"
-            aria-label="Tara de la estiba en kg"
-          />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Button variant="outline" className="h-14 text-base" onClick={leerBascula} disabled={leyendo}>
-          {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
-          Leer báscula
-        </Button>
-        <Button className="h-14 text-base" onClick={guardarPeso} disabled={pesoKg <= 0 || guardandoPeso}>
-          {guardandoPeso ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
-          {arrume ? 'Guardar peso' : 'Capturar peso'}
-        </Button>
-      </div>
-    </>
-  );
-
   const Icono = config.icono;
-  const bloqueado = registrandoCodigo || !!arrume;
+  const bloqueado = registrandoCodigo;
 
-  /** Despacho Posta (diseño FrigoAPP): báscula + tara, se pistolea y queda registrado. */
+  /** Posta: el cero (canastilla base) se descuenta una vez por arrume; si ya está abierto, se actualiza. */
+  function actualizarCero() {
+    if (!arrume || estibaKg === arrume.taraEstibaKg) return;
+    repesar.mutate(
+      { id: arrume.id, pesoBrutoKg: arrume.pesoBrutoKg, taraCanastillaKg: arrume.taraCanastillaKg, taraEstibaKg: estibaKg },
+      { onError: (err) => avisar(mensajeApi(err, 'No se pudo actualizar el cero del arrume.')) },
+    );
+  }
+
+  /** Posta: lee la báscula; con un arrume abierto, es su nuevo peso bruto. */
+  async function leerBasculaPosta() {
+    const v = await leerBascula();
+    if (v != null && !arrume) {
+      if (v <= 0) avisar('Sube el arrume a la báscula: el peso debe ser mayor a cero.');
+      else setConfirmarBruto(v);
+      return;
+    }
+    if (v != null && arrume) {
+      if (v <= 0) avisar('El peso de la báscula debe ser mayor a cero.');
+      else
+        repesar.mutate(
+          { id: arrume.id, pesoBrutoKg: v, taraCanastillaKg: arrume.taraCanastillaKg, taraEstibaKg: estibaKg },
+          {
+            onSuccess: (a) => avisar(`Arrume N.º ${a.numero} pesado de nuevo: ${kg(a.pesoBrutoKg)} kg.`, true),
+            onError: (err) => avisar(mensajeApi(err, 'No se pudo guardar el peso del arrume.')),
+          },
+        );
+    }
+    enfocarCodigo();
+  }
+
+  /** Posta: el peso de la báscula pasa a ser el bruto del arrume (con el cero y la tara elegidos). */
+  function abrirArrumePosta() {
+    if (confirmarBruto == null) return;
+    if (confirmarBruto - estibaKg <= 0) return avisar('El peso bruto debe ser mayor que el cero.');
+    iniciar.mutate(
+      { pesoBrutoKg: confirmarBruto, taraCanastillaKg: tara, taraEstibaKg: estibaKg },
+      {
+        onSuccess: (a) => {
+          arrumeActual.current = a;
+          setConfirmarBruto(null);
+          avisar(`Arrume N.º ${a.numero}: bruto ${kg(a.pesoBrutoKg)} kg. Ahora pistolea sus etiquetas.`, true);
+          enfocarCodigo();
+        },
+        onError: (err) => avisar(mensajeApi(err, 'No se pudo confirmar el peso bruto.')),
+      },
+    );
+  }
+
+  /** Despacho Posta (diseño FrigoAPP): arrume en la báscula, se confirma el bruto, se pistolean sus canastillas y se confirma. */
   const vistaPosta = (o: O) => (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm sm:gap-4">
@@ -809,7 +812,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </div>
         <Button
           variant="outline"
-          className="h-12 px-4 text-base"
+          className={cn('h-12 px-4 text-base', !modoPesajeIndividual && 'hidden')}
           onClick={() => setOrdenCompra(true)}
           title="Órdenes de compra del cliente (una pre-orden por tienda): la terminal muestra el avance del picking"
         >
@@ -834,21 +837,41 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </Button>
       </div>
 
-      {arrume && (
-        <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2">
-          <TriangleAlert className="size-5 shrink-0 text-amber-700" />
-          <p className="flex-1 text-sm font-medium text-amber-900">
-            Hay un arrume anterior abierto (N.º {arrume.numero}). Cancélalo para seguir despachando.
-          </p>
-          <Button variant="outline" onClick={() => setConfirmarCancelar(true)} disabled={cancelarArrume.isPending}>
-            <Trash2 className="size-4" />
-            Cancelar arrume
-          </Button>
+      {modoPesajeIndividual && arrume && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+          <span className="mr-1 text-sm font-bold uppercase tracking-wide text-primary">Arrume N.º {arrume.numero}</span>
+          {[
+            { label: 'Bruto', valor: kg(arrume.pesoBrutoKg) },
+            {
+              label: `Tara (${arrume.canastillas}×${arrume.taraCanastillaKg.toFixed(2)}${arrume.taraEstibaKg ? ` + ${arrume.taraEstibaKg.toFixed(2)}` : ''})`,
+              valor: kg(arrume.taraTotalKg),
+            },
+            { label: 'Neto báscula', valor: kg(arrume.netoKg), color: 'text-emerald-700' },
+            { label: 'Neto etiquetas', valor: kg(arrume.netoEtiquetasKg) },
+            { label: 'Merma', valor: kg(arrume.diferenciaKg), color: 'text-blue-700' },
+          ].map((c) => (
+            <div key={c.label} className="flex items-baseline gap-2 rounded-md bg-card px-2.5 py-1 shadow-sm">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</span>
+              <span className={cn('text-base font-bold tabular-nums', c.color)}>{c.valor}</span>
+            </div>
+          ))}
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" className="h-11" onClick={() => setConfirmarCancelar(true)} disabled={cancelarArrume.isPending}>
+              <Trash2 className="size-4" />
+              Cancelar
+            </Button>
+            <Button className="h-11 px-4" onClick={terminarArrume} disabled={terminar.isPending || !arrume.canastillas}>
+              {terminar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
+              Confirmar arrume
+            </Button>
+          </div>
         </div>
       )}
 
-      {/* Captura: Lote · Cero · Código de barras · Quitar · Tara · Báscula · Leer báscula */}
+      {/* Captura: Lote · Cero (canastilla base) · Código de barras · Quitar · Tara · Báscula · Leer báscula */}
       <div className="flex shrink-0 flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
+        {modoPesajeIndividual && (
+          <>
         <div className="w-40">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Lote</span>
           <input
@@ -861,17 +884,24 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-lg font-bold uppercase tabular-nums outline-none placeholder:font-normal focus:border-primary"
           />
         </div>
-        <Button
-          variant="outline"
-          className="h-12 px-3 text-base font-bold"
-          onClick={() => {
-            setPeso('0.00');
-            enfocarCodigo();
-          }}
-          title="Poner el peso de la báscula en cero"
-        >
-          Cero
-        </Button>
+        <div className="w-24">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cero (kg)</span>
+          <input
+            value={estiba}
+            onChange={(e) => setEstiba(soloDecimal(e.target.value))}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={actualizarCero}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') enfocarCodigo();
+            }}
+            inputMode="decimal"
+            title="Tara de la canastilla base: se descuenta una sola vez por arrume"
+            aria-label="Cero: tara de la canastilla base en kg"
+            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-right text-lg font-bold tabular-nums outline-none focus:border-primary"
+          />
+        </div>
+          </>
+        )}
         <label className="block min-w-64 flex-1">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Código de barras</span>
           <div className="mt-1 flex h-12 items-center gap-2 rounded-lg border-2 border-input bg-background px-3 focus-within:border-primary">
@@ -885,22 +915,35 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               }}
               autoFocus
               disabled={bloqueado}
-              placeholder="Pistolea la etiqueta"
+              placeholder={modoEliminar ? 'Pistolea la etiqueta a eliminar' : 'Pistolea la etiqueta'}
               className="h-full w-full min-w-0 bg-transparent text-lg font-bold tabular-nums outline-none placeholder:text-base placeholder:font-normal"
             />
-            {registrandoCodigo && <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />}
+            {(registrandoCodigo || quitar.isPending) && (
+              <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />
+            )}
           </div>
         </label>
         <Button
           variant="outline"
-          className="h-12 w-12 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-          onClick={() => lista[0] && setConfirmarQuitar({ ...lista[0], kg: lista[0].netoKg })}
-          disabled={!lista.length || quitar.isPending}
-          title="Quitar el último registro"
-          aria-label="Quitar el último registro"
+          className={cn(
+            'h-12 w-12 p-0',
+            modoEliminar
+              ? 'border-red-600 bg-red-600 text-white hover:bg-red-700 hover:text-white'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          )}
+          onClick={() => {
+            setModoEliminar((m) => !m);
+            setCodigo('');
+            enfocarCodigo();
+          }}
+          aria-pressed={modoEliminar}
+          title={modoEliminar ? 'Dejar de eliminar: volver a registrar en la orden' : 'Eliminar etiquetas de la orden'}
+          aria-label={modoEliminar ? 'Dejar de eliminar etiquetas' : 'Eliminar etiquetas de la orden'}
         >
           <Trash2 className="size-5" />
         </Button>
+        {modoPesajeIndividual && (
+          <>
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tara (kg)</span>
           <div className="mt-1 flex h-12 gap-1 rounded-lg bg-muted p-1">
@@ -912,13 +955,17 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                   setTara(t);
                   enfocarCodigo();
                 }}
-                aria-pressed={tara === t}
+                disabled={!!arrume}
+                title={arrume ? 'La tara se cambia en el siguiente arrume' : undefined}
+                aria-pressed={(arrume ? arrume.taraCanastillaKg : tara) === t}
                 className={cn(
-                  'rounded-md px-2 text-sm font-bold tabular-nums transition-colors',
-                  tara === t ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground',
+                  'rounded-md px-2 text-sm font-bold tabular-nums transition-colors disabled:cursor-not-allowed',
+                  (arrume ? arrume.taraCanastillaKg : tara) === t
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-card hover:text-foreground',
                 )}
               >
-                {t.toFixed(2)}
+                {t === 0 ? '0.0' : t.toFixed(2)}
               </button>
             ))}
           </div>
@@ -926,7 +973,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         <div className="w-40">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Báscula (kg)</span>
           <input
-            value={peso}
+            value={arrume ? arrume.pesoBrutoKg.toFixed(2) : peso}
             readOnly
             tabIndex={-1}
             aria-label="Peso de la báscula en kg"
@@ -936,17 +983,26 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         <Button
           variant="outline"
           className="h-12 w-12 p-0"
-          onClick={async () => {
-            await leerBascula();
-            enfocarCodigo();
-          }}
-          disabled={leyendo}
-          title="Leer báscula"
+          onClick={leerBasculaPosta}
+          disabled={leyendo || repesar.isPending}
+          title={arrume ? `Volver a pesar el arrume N.º ${arrume.numero}` : 'Leer báscula y confirmar el peso bruto del arrume'}
           aria-label="Leer báscula"
         >
           {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
         </Button>
+          </>
+        )}
       </div>
+
+      {modoEliminar && (
+        <div role="status" className="flex shrink-0 items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-red-800">
+          <Trash2 className="size-5 shrink-0" />
+          <p className="flex-1 text-sm font-semibold">
+            Eliminando etiquetas: cada código que pistolees sale de la orden y regresa al inventario.
+          </p>
+          <span className="text-xs font-medium">Vuelve a presionar el botón de eliminar para registrar de nuevo.</span>
+        </div>
+      )}
 
       <div className="flex min-h-[28rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm lg:min-h-0">
         <div className="flex shrink-0 gap-1 border-b border-border px-3 pt-2">
@@ -983,7 +1039,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           </h3>
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-lg border border-border">
             {tabPosta === 'registro' ? (
-              <TablaProductos items={lista} pesos />
+              <TablaProductos items={lista} pesos={modoPesajeIndividual} enPicking={codigosPicking} />
             ) : !lista.length ? (
               <Mensaje text="Aún no hay productos registrados en esta orden." />
             ) : (
@@ -1060,231 +1116,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           refrescando={ordenes.isFetching}
           onRefrescar={() => void ordenes.refetch()}
         />
-      ) : modoPesajeIndividual ? (
-        vistaPosta(orden)
       ) : (
-        <>
-          {/* Encabezado de la orden abierta */}
-          <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-            <Button variant="outline" className="h-12 px-3 text-base sm:px-4" onClick={() => setVista('ordenes')}>
-              <ArrowLeft className="size-5" />
-              Órdenes
-            </Button>
-            <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-xl font-bold tabular-nums text-primary">{config.numero(orden)}</span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-lg font-semibold uppercase">{orden.cliente.concepto}</div>
-              <div className="text-sm text-muted-foreground">
-                {config.tipoTexto} · <b className="tabular-nums text-foreground">{totales.empaques}</b>{' '}
-                {modoPesajeIndividual ? 'etiqueta(s)' : 'empaque(s)'} ·{' '}
-                <b className="tabular-nums text-foreground">{kg(totales.kg)}</b> kg
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              className="h-12 px-5 text-base"
-              onClick={() => setOrdenCompra(true)}
-              title="Órdenes de compra del cliente (una pre-orden por tienda): la terminal muestra el avance del picking"
-            >
-              <ClipboardList className="size-5" />
-              Pre-órdenes
-              {!!picking.data?.preordenes.length && (
-                <span className="rounded-md bg-muted px-1.5 text-sm tabular-nums">
-                  {picking.data.preordenes.length}
-                  {picking.data.porcentaje != null ? ` · ${picking.data.porcentaje.toLocaleString('es-CO')}%` : ''}
-                </span>
-              )}
-            </Button>
-            <Button
-              variant={lista.length && !arrume ? 'default' : 'outline'}
-              className="h-12 px-5 text-base"
-              onClick={pedirCierre}
-              disabled={!lista.length || cerrar.isPending}
-              title={lista.length ? 'Cerrar la orden' : 'La orden no tiene productos'}
-            >
-              {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
-              Cerrar orden
-            </Button>
-          </div>
-
-          <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_440px]">
-            {/* Productos registrados */}
-            <div className="flex min-h-[28rem] flex-col rounded-xl border border-border bg-card lg:min-h-0">
-              <h3 className="shrink-0 px-4 pt-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Productos <span className="tabular-nums text-foreground">({lista.length} registro(s) · {agrupar(lista).length} referencia(s))</span>
-              </h3>
-              <div className="scrollbar-app m-4 mt-2 min-h-0 flex-1 overflow-auto rounded-lg border border-border">
-                <TablaProductos
-                  items={lista}
-                  pesoLabel={modoPesajeIndividual ? 'Peso despacho (kg)' : undefined}
-                />
-              </div>
-              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border p-3 sm:grid-cols-3 xl:grid-cols-6">
-                {indicadores.map((c) => (
-                  <div key={c.label} className="rounded-lg bg-muted/40 px-3 py-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</p>
-                    <p className={cn('text-right text-lg font-bold tabular-nums sm:text-xl', c.color)}>{c.valor}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-{/* Traslado: flujo por arrumes pesados en la báscula. */}
-            <div className="scrollbar-app flex flex-col gap-4 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5 lg:min-h-0">
-              {arrumeQ.isLoading ? (
-                <Mensaje text="Cargando…" />
-              ) : !arrume ? (
-                <>
-                  <div>
-                    <h3 className="flex items-center gap-2 text-base font-bold">
-                      <Layers className="size-5 text-primary" />
-                      Nuevo arrume
-                    </h3>
-                    <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-muted-foreground">
-                      <li>Sube el arrume completo a la báscula y captura el peso.</li>
-                      <li>Pistolea todas sus canastillas.</li>
-                      <li>Termina el arrume: la diferencia no puede superar 1,0 kg.</li>
-                    </ol>
-                  </div>
-                  {bloquePeso}
-                  <Button
-                    variant="outline"
-                    className="mt-auto h-11 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    onClick={() =>
-                      lista[0] &&
-                      setConfirmarQuitar({ ...lista[0], kg: lista[0].netoKg })
-                    }
-                    disabled={!lista.length || quitar.isPending}
-                  >
-                    <Trash2 className="size-4" />
-                    Quitar último registro
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <h3 className="flex flex-1 items-center gap-2 text-base font-bold">
-                      <Layers className="size-5 text-primary" />
-                      Arrume N.º {arrume.numero}
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">ABIERTO</span>
-                    </h3>
-                    {!repesando && (
-                      <Button variant="outline" size="sm" onClick={empezarRepesaje}>
-                        <RefreshCw className="size-4" />
-                        Volver a pesar
-                      </Button>
-                    )}
-                  </div>
-
-                  {repesando ? (
-                    <>
-                      {bloquePeso}
-                      <Button variant="ghost" onClick={() => setRepesando(false)}>
-                        Cancelar
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        <Dato label="Bruto" valor={kg(arrume.pesoBrutoKg)} />
-                        <Dato
-                          label={`Tara (${arrume.canastillas}×${arrume.taraCanastillaKg}${arrume.taraEstibaKg ? ` + ${arrume.taraEstibaKg}` : ''})`}
-                          valor={kg(arrume.taraTotalKg)}
-                        />
-                        <Dato label="Neto báscula" valor={kg(arrume.netoKg)} className="text-emerald-700" />
-                        <Dato label="Canastillas" valor={arrume.canastillas} />
-                        <Dato label="Neto etiquetas" valor={kg(arrume.netoEtiquetasKg)} />
-                        <Dato
-                          label="Diferencia"
-                          valor={kg(arrume.diferenciaKg)}
-                          className={excede(arrume) ? 'text-red-600' : 'text-emerald-700'}
-                        />
-                      </div>
-                      {arrume.canastillas > 0 && (
-                        <p
-                          role="status"
-                          className={cn(
-                            'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold',
-                            excede(arrume) ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700',
-                          )}
-                        >
-                          {excede(arrume) ? <TriangleAlert className="size-4 shrink-0" /> : <CheckCircle2 className="size-4 shrink-0" />}
-                          {excede(arrume)
-                            ? `Diferencia superior a ${tolerancia(arrume)} kg: pistolea las que faltan o revisa el arrume.`
-                            : `Diferencia dentro de ${tolerancia(arrume)} kg: puedes terminar el arrume.`}
-                        </p>
-                      )}
-
-                      <label className="block">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Código de barras</span>
-                        <div className="mt-1 flex h-14 items-center gap-2 rounded-xl border-2 border-input bg-background px-3 focus-within:border-primary">
-                          <ScanBarcode className="size-6 shrink-0 text-muted-foreground" />
-                          <input
-                            ref={codigoRef}
-                            value={codigo}
-                            onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^0-9ACRP-]/g, ''))}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') leerCodigo();
-                            }}
-                            autoFocus
-                            placeholder="Pistolea las canastillas del arrume"
-                            className="h-full w-full min-w-0 bg-transparent text-xl font-bold tabular-nums outline-none placeholder:text-base placeholder:font-normal"
-                          />
-                          {registrandoCodigo && <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" />}
-                        </div>
-                      </label>
-
-                      <div className="scrollbar-app min-h-24 flex-1 overflow-auto rounded-lg border border-border">
-                        {arrume.items.length ? (
-                          <ul className="divide-y divide-border text-sm">
-                            {arrume.items.map((i) => (
-                              <li key={i.id} className="flex items-center gap-2 px-3 py-2">
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate font-semibold uppercase">{i.productoNombre}</p>
-                                  <p className="text-xs tabular-nums text-muted-foreground">
-                                    {i.codigo} · {i.unds} und
-                                  </p>
-                                </div>
-                                <span className="font-bold tabular-nums">{kg(i.netoEtiquetaKg)}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmarQuitar({ ...i, kg: i.netoEtiquetaKg })}
-                                  aria-label={`Quitar ${i.codigo}`}
-                                  className="rounded-md p-1 text-muted-foreground hover:bg-red-50 hover:text-red-600"
-                                >
-                                  <X className="size-4" />
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                            Pistolea las canastillas que están en la báscula.
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-                        <Button
-                          variant="outline"
-                          className="h-14 text-red-600 hover:bg-red-50 hover:text-red-700"
-                          onClick={() => setConfirmarCancelar(true)}
-                          disabled={cancelarArrume.isPending}
-                        >
-                          <Trash2 className="size-4" />
-                          Cancelar
-                        </Button>
-                        <Button className="h-14 text-base" onClick={terminarArrume} disabled={terminar.isPending || !arrume.canastillas}>
-                          {terminar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
-                          Terminar arrume
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </>
+        vistaPosta(orden)
       )}
 
       {ordenCompra && orden && (
@@ -1298,6 +1131,87 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           }}
           onMensaje={(texto) => avisar(texto, true)}
         />
+      )}
+
+      {confirmarBruto != null && (
+        <Dialog open onClose={() => setConfirmarBruto(null)} title="Confirmar peso bruto" className="max-w-md">
+          <div className="space-y-4">
+            <div className="rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3 text-right">
+              <p className="text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">Peso bruto (báscula)</p>
+              <p className="text-5xl font-bold tabular-nums">
+                {kg(confirmarBruto)} <span className="text-2xl font-semibold text-muted-foreground">kg</span>
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-sm">
+              <div className="rounded-lg bg-muted px-3 py-2">
+                <p className="text-[11px] font-semibold uppercase text-muted-foreground">Lote</p>
+                <p className="truncate font-bold">{loteEscrito.trim() || '—'}</p>
+              </div>
+              <label className="block rounded-lg bg-muted px-3 py-2">
+                <span className="text-[11px] font-semibold uppercase text-muted-foreground">Cero (kg)</span>
+                <input
+                  value={estiba}
+                  onChange={(e) => setEstiba(soloDecimal(e.target.value))}
+                  onFocus={(e) => e.currentTarget.select()}
+                  inputMode="decimal"
+                  aria-label="Cero: tara de la canastilla base en kg"
+                  className="w-full bg-transparent text-right font-bold tabular-nums outline-none"
+                />
+              </label>
+              <div className="rounded-lg bg-muted px-3 py-2 text-right">
+                <p className="text-left text-[11px] font-semibold uppercase text-muted-foreground">Tara canastilla</p>
+                <p className="font-bold tabular-nums">{tara === 0 ? '0.0' : tara.toFixed(2)}</p>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              A este bruto se le descuenta el cero una vez y, por cada etiqueta pistoleada, su peso neto y la tara de la
+              canastilla. Lo que quede es la merma del arrume.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="outline" className="h-12 text-base" onClick={() => setConfirmarBruto(null)}>
+                Cancelar
+              </Button>
+              <Button className="h-12 text-base" onClick={abrirArrumePosta} disabled={iniciar.isPending} autoFocus>
+                {iniciar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
+                Confirmar peso bruto
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
+      {tiendaPara && (
+        <Dialog
+          open
+          onClose={() => {
+            setTiendaPara(null);
+            setCodigo('');
+            enfocarCodigo();
+          }}
+          title="¿A qué tienda va?"
+          className="max-w-lg"
+        >
+          <div className="space-y-3">
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{tiendaPara.mensaje}</p>
+            <div className="grid gap-2">
+              {tiendasFuera.map((p) => (
+                <Button
+                  key={p.id}
+                  variant="outline"
+                  className="h-12 justify-start text-base"
+                  disabled={registrandoCodigo}
+                  onClick={async () => {
+                    const codigoTienda = tiendaPara.codigo;
+                    setTiendaPara(null);
+                    await pistolear(codigoTienda, undefined, p.id);
+                  }}
+                >
+                  {[p.tiendaCodigo, p.tiendaNombre].filter(Boolean).join(' - ') || p.nombre}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </Dialog>
       )}
 
       {fueraPicking && (
@@ -1394,7 +1308,6 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                   cancelarArrume.mutate(arrume.id, {
                     onSuccess: () => {
                       setConfirmarCancelar(false);
-                      setRepesando(false);
                       avisar('Arrume cancelado.', true);
                     },
                     onError: (err) => {
@@ -1419,7 +1332,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               {confirmarQuitar.productoCodigo} · <b>{confirmarQuitar.productoNombre}</b> ·{' '}
               {confirmarQuitar.unds} und · {kg(confirmarQuitar.kg)} kg ({confirmarQuitar.codigo}). Sale de la orden y
               vuelve a quedar disponible en el inventario.
-              {!modoPesajeIndividual && ' Si era de un arrume ya terminado, el arrume se abre de nuevo para volver a pesarlo.'}
+              {' Si era de un arrume ya terminado, el arrume se abre de nuevo para volver a pesarlo.'}
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setConfirmarQuitar(null)}>

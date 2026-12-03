@@ -24,8 +24,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /**
  * Despacho por arrume (posta y traslado): se sube el arrume completo a la báscula, se captura
  * el peso y se pistolean sus canastillas (cada una se registra en la orden con el neto de su
- * etiqueta). Al terminarlo, si la diferencia con el neto pesado es de máximo 1 kg, el neto y la
- * tara se reparten entre sus etiquetas; si no, no se termina y la orden no se puede cerrar.
+ * etiqueta). Traslado: al terminarlo, si la diferencia con el neto pesado es de máximo 1 kg, el
+ * neto y la tara se reparten entre sus etiquetas; si no, no se termina y la orden no se puede
+ * cerrar. Posta: las etiquetas conservan su neto y la diferencia queda como merma del arrume.
  */
 @Injectable()
 export class ArrumeService {
@@ -115,8 +116,16 @@ export class ArrumeService {
   async abierto(ctx: AuthContext, tipoParam: string, ordenId: string) {
     const tipo = this.tipo(tipoParam);
     await this.estadoOrden(ctx, tipo, ordenId);
-    const a = await arrumeAbierto(this.prisma, this.ref(tipo, ordenId));
-    return { arrume: a ? await this.dto(a) : null };
+    const [a, terminados] = await Promise.all([
+      arrumeAbierto(this.prisma, this.ref(tipo, ordenId)),
+      this.prisma.arrume.findMany({
+        where: { ...this.ref(tipo, ordenId), terminadoAt: { not: null } },
+        select: arrumeSelect,
+      }),
+    ]);
+    // Merma de la orden: diferencia (neto báscula - neto etiquetas) de los arrumes terminados.
+    const mermaKg = r2(terminados.reduce((s, t) => s + calcularArrume(t).diferenciaKg, 0));
+    return { arrume: a ? await this.dto(a) : null, mermaKg };
   }
 
   /** Paso 1: el arrume está en la báscula y se captura su peso bruto. */
@@ -155,7 +164,7 @@ export class ArrumeService {
     return this.recargar(id);
   }
 
-  /** Paso 2: se pistolea una canastilla del arrume; debe estar en el picking (o PIN del supervisor). */
+  /** Paso 2: se pistolea una canastilla del arrume; en Traslado debe estar en el picking (o PIN del supervisor). */
   async agregar(ctx: AuthContext, id: string, dto: AgregarArrumeDto) {
     const { a, tipo, ordenId } = await this.abiertoPorId(ctx, id);
     const codigo = dto.codigo.trim().toUpperCase();
@@ -165,8 +174,16 @@ export class ArrumeService {
         : await this.traslado.buscarEtiqueta(ctx, ordenId, codigo);
     const taraKg = Number(a.taraCanastillaKg);
     // Hasta terminar el arrume cada etiqueta queda con su propio neto.
-    const linea = { codigo: info.codigo, pesoKg: r2(info.netoEtiquetaKg + taraKg), taraKg, pin: dto.pin, pickingId: dto.pickingId };
-    const opciones = { validarPicking: true, arrumeId: a.id };
+    const linea = {
+      codigo: info.codigo,
+      pesoKg: r2(info.netoEtiquetaKg + taraKg),
+      taraKg,
+      pin: dto.pin,
+      pickingId: dto.pickingId,
+      loteEsperado: dto.loteEsperado,
+    };
+    // Posta registra cualquier etiqueta aunque no esté en el picking (sin clave del supervisor).
+    const opciones = { validarPicking: tipo !== 'posta', arrumeId: a.id };
     const [item] =
       tipo === 'posta'
         ? await this.posta.registrarVarios(ctx, ordenId, [linea], opciones)
@@ -174,11 +191,20 @@ export class ArrumeService {
     return { item, advertenciaInventario: info.advertenciaInventario, arrume: await this.recargar(id) };
   }
 
-  /** Paso 3: cuadra el arrume (máx. 1 kg de diferencia) y reparte el neto pesado entre sus etiquetas. */
+  /**
+   * Paso 3. Traslado: cuadra el arrume (máx. 1 kg de diferencia) y reparte el neto pesado entre
+   * sus etiquetas. Posta: se confirma sin límite; cada etiqueta queda con su neto y la
+   * diferencia es la merma del arrume.
+   */
   async terminar(ctx: AuthContext, id: string) {
     const { a, tipo } = await this.abiertoPorId(ctx, id);
     const r = calcularArrume(a);
     if (!r.canastillas) throw new BadRequestException('Pistolea las canastillas del arrume antes de terminarlo.');
+    if (tipo === 'posta') {
+      const { count } = await this.prisma.arrume.updateMany({ where: { id, terminadoAt: null }, data: { terminadoAt: new Date() } });
+      if (!count) throw new BadRequestException('El arrume ya está terminado.');
+      return this.recargar(id);
+    }
     if (excedeTolerancia(r.diferenciaKg)) {
       throw new BadRequestException({ statusCode: 400, error: DIFERENCIA_ARRUME, message: mensajeDiferencia(r.diferenciaKg) });
     }
@@ -197,8 +223,7 @@ export class ArrumeService {
       if (!count) throw new BadRequestException('El arrume ya está terminado.');
       for (const [k, i] of r.items.entries()) {
         const data = { pesoKg: lineas[k].pesoKg, taraKg: lineas[k].taraKg, netoKg: lineas[k].netoKg };
-        if (tipo === 'posta') await tx.dispatchProductItem.update({ where: { id: i.id }, data });
-        else await tx.transferOrderItem.update({ where: { id: i.id }, data });
+        await tx.transferOrderItem.update({ where: { id: i.id }, data });
       }
     });
     return this.recargar(id);

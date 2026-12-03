@@ -39,17 +39,20 @@ export class RegistrarTrasladoDto {
   @Matches(/^\d{4,12}$/, { message: 'PIN no válido.' })
   pin?: string;
 
+  /** Sin peso, el producto se traslada con el neto de su etiqueta (Traslado solo pistolea). */
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   @Max(999999)
-  pesoKg!: number;
+  pesoKg?: number;
 
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(999)
-  taraKg!: number;
+  taraKg?: number;
 }
 
 export class CreateTransferOrderDto {
