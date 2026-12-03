@@ -636,7 +636,13 @@ export class InformesService {
         : null,
       guia
         ? this.prisma.pesoEnPie.findMany({
-            where: { plantId: ctx.plantId, deletedAt: null, date: orden.date, guia },
+            // Pesados el día de la orden o asignados a ella (pudieron pesarse días antes y repesarse).
+            where: {
+              plantId: ctx.plantId,
+              deletedAt: null,
+              guia,
+              OR: [{ date: orden.date }, { ordenBeneficioId: orden.id }],
+            },
             select: {
               reference: true,
               guia: true,
@@ -860,17 +866,23 @@ export class InformesService {
     const guia = orden.guias.length === 1 ? orden.guias[0].trim() : null;
     const [camiones, animalesPie, previas, delDia, cliente] = await Promise.all([
       this.prisma.pesoCamion.findMany({
+        // Sin filtrar por fecha: la guía pudo llegar días antes del sacrificio.
         where: {
           plantId: ctx.plantId,
           deletedAt: null,
-          date: orden.date,
           guia: { in: orden.guias.map((g) => g.trim()) },
         },
         orderBy: { reference: 'asc' },
       }),
       guia
         ? this.prisma.pesoEnPie.findMany({
-            where: { plantId: ctx.plantId, deletedAt: null, date: orden.date, guia },
+            // Pesados el día de la orden o asignados a ella (pudieron pesarse días antes y repesarse).
+            where: {
+              plantId: ctx.plantId,
+              deletedAt: null,
+              guia,
+              OR: [{ date: orden.date }, { ordenBeneficioId: orden.id }],
+            },
             include: { repesajes: { orderBy: { ronda: 'asc' } } },
             orderBy: { reference: 'asc' },
           })

@@ -1478,7 +1478,13 @@ export class InventariosService {
       }),
       guia
         ? this.prisma.pesoEnPie.findMany({
-            where: { plantId: ctx.plantId, deletedAt: null, date: orden.date, guia },
+            // Pesados el día de la orden o asignados a ella (pudieron pesarse días antes y repesarse).
+            where: {
+              plantId: ctx.plantId,
+              deletedAt: null,
+              guia,
+              OR: [{ date: orden.date }, { ordenBeneficioId: orden.id }],
+            },
             include: { repesajes: { orderBy: { ronda: 'asc' } } },
             orderBy: { reference: 'asc' },
           })

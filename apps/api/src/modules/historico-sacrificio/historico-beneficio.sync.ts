@@ -110,7 +110,13 @@ export class HistoricoBeneficioSync {
           },
         }),
         this.prisma.pesoEnPie.findMany({
-          where: { plantId, deletedAt: null, date: orden.date, guia: guias[0] },
+          // Pesados el día de la orden o asignados a ella (pudieron pesarse días antes y repesarse).
+          where: {
+            plantId,
+            deletedAt: null,
+            guia: guias[0],
+            OR: [{ date: orden.date }, { ordenBeneficioId: orden.id }],
+          },
           select: { reference: true, pesoTotalKg: true, ordenBeneficioId: true, ordenSequence: true },
         }),
       ]);
@@ -125,10 +131,19 @@ export class HistoricoBeneficioSync {
           : (porRef.get(desfase + e.sequence) ?? 0);
       }
     } else if (guias.length > 1) {
-      const agg = await this.prisma.pesoEnPie.aggregate({
+      // Los animales asignados a la orden; si no hay asignación (órdenes antiguas), los de las guías ese día.
+      const asignados = await this.prisma.pesoEnPie.aggregate({
         _sum: { pesoTotalKg: true },
-        where: { plantId, deletedAt: null, date: orden.date, guia: { in: guias } },
+        _count: true,
+        where: { plantId, deletedAt: null, ordenBeneficioId: orden.id },
       });
+      const agg = asignados._count
+        ? asignados
+        : await this.prisma.pesoEnPie.aggregate({
+            _sum: { pesoTotalKg: true },
+            _count: true,
+            where: { plantId, deletedAt: null, date: orden.date, guia: { in: guias } },
+          });
       pesoPie = Number(agg._sum.pesoTotalKg ?? 0);
     }
 
