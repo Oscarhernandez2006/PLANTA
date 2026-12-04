@@ -5,7 +5,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
 import { cn, formatFechaDia } from '@/lib/utils';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { useAuth } from '../auth/auth-context';
 import { formatDC } from '../registrar/despacho-canales-api';
 import {
@@ -30,7 +30,7 @@ function haceDias(n: number) {
 /** Logística → Guías de transporte: crear, editar y consultar las guías (GM) y sus órdenes DC. */
 export function GuiasTransportePage() {
   const { user } = useAuth();
-  const puede = usePuede('/guias-transporte');
+  const { exigir } = usePermiso('/guias-transporte');
   const [buscar, setBuscar] = useState('');
   const [desde, setDesde] = useState(haceDias(30));
   const [hasta, setHasta] = useState(hoyISO());
@@ -186,19 +186,17 @@ export function GuiasTransportePage() {
                     <TD className="text-center tabular-nums">{g.despachos.length}</TD>
                     <TD>
                       <div className="flex justify-end">
-                        {puede('editar') && (
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={(e) => {
                             e.stopPropagation();
-                            abrir(g);
+                            if (exigir('editar')) abrir(g);
                           }}
                         >
                           <Pencil className="size-4" />
                           Editar
                         </Button>
-                        )}
                       </div>
                     </TD>
                   </TR>

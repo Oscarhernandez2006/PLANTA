@@ -16,7 +16,7 @@ import { KeyboardField } from '@/components/keyboard/KeyboardField';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { useProductosCliente, type ProductoAsignado } from '../conservacion/api';
 import { useDevice } from '../device/device-context';
@@ -391,7 +391,7 @@ export function RotuladoDespostePage() {
   const [producto, setProducto] = useState<ProductoAsignado | null>(null);
   const ordenes = useOrdenesProduccionActivas();
   const prefijo = orden?.cliente.nit ?? '';
-  const puedeReimprimir = usePuede('/rotulado-desposte')('reimprimir');
+  const { puede, exigir } = usePermiso('/rotulado-desposte');
 
   function elegirOrden(o: OrdenProduccion) {
     if (o.id !== orden?.id) setProducto(null);
@@ -410,12 +410,10 @@ export function RotuladoDespostePage() {
           seleccionadaId={orden?.id ?? null}
           onSelect={elegirOrden}
           extra={
-            puedeReimprimir && (
-              <Button variant="outline" className="h-11" onClick={() => setTab('reimpresion')}>
-                <Printer className="size-4" />
-                Reimpresión
-              </Button>
-            )
+            <Button variant="outline" className="h-11" onClick={() => exigir('reimprimir') && setTab('reimpresion')}>
+              <Printer className="size-4" />
+              Reimpresión
+            </Button>
           }
         />
       </div>
@@ -460,12 +458,12 @@ export function RotuladoDespostePage() {
         )}
         <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
           {vistas
-            .filter((v) => (!v.requiereOrden || orden) && (v.key !== 'reimpresion' || puedeReimprimir))
+            .filter((v) => (!v.requiereOrden || orden))
             .map((v) => (
               <button
                 key={v.key}
                 type="button"
-                onClick={() => setTab(v.key)}
+                onClick={() => (v.key !== 'reimpresion' || exigir('reimprimir')) && setTab(v.key)}
                 className={cn(
                   'flex h-10 items-center rounded-md px-4 text-sm font-semibold transition-colors',
                   tab === v.key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
@@ -477,7 +475,7 @@ export function RotuladoDespostePage() {
         </div>
       </div>
 
-      {tab === 'reimpresion' && puedeReimprimir ? (
+      {tab === 'reimpresion' && puede('reimprimir') ? (
         <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden">
           <ReimpresionDesposte />
         </div>

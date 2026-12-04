@@ -7,8 +7,9 @@ import logoSantaCruz from '@/assets/logo-santacruz.png';
 import { useAuth } from '@/features/auth/auth-context';
 import { useDevice } from '@/features/device/device-context';
 import { AvisoActualizacion, useActualizacion } from '@/components/update/ActualizacionApp';
-import { tieneModulo, moduloDeRuta } from '@/lib/permisos';
+import { tieneModulo, moduloDeRuta, avisarSinPermiso } from '@/lib/permisos';
 import { ROL_LABEL } from '@/lib/roles';
+import { AvisoPermiso } from './AvisoPermiso';
 import { MenuModulos, useModulosPermitidos } from './MenuModulos';
 
 function initials(name: string) {
@@ -53,6 +54,10 @@ export function AppShell() {
   useEffect(() => {
     setMenuAbierto(false);
   }, [moduloActual]);
+
+  useEffect(() => {
+    if (sinAcceso && moduloActual) avisarSinPermiso({ modulo: moduloActual });
+  }, [sinAcceso, moduloActual]);
 
   useEffect(() => {
     if (!menuAbierto) return;
@@ -157,6 +162,7 @@ export function AppShell() {
           <div aria-hidden style={{ height: 'var(--osk-height, 0px)' }} />
         </main>
       </div>
+      <AvisoPermiso />
     </div>
   );
 }

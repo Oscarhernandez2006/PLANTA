@@ -6,6 +6,7 @@ import {
 import { DispatchOrderStatus, PickingStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { verificarPinSupervisor } from '../../common/auth/supervisor-pin';
+import { asegurarModulo, MODULO_ETIQUETAS } from '../../common/auth/modulos';
 import { parseCanalBarcode } from '../../common/canal-barcode';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
@@ -2077,6 +2078,7 @@ export class InventariosService {
    * anulada con quién y cuándo la eliminó, y su trazabilidad se sigue consultando.
    */
   async eliminarEtiqueta(ctx: AuthContext, id: string, pin: string) {
+    await asegurarModulo(this.prisma, ctx, MODULO_ETIQUETAS);
     const dcSel = { select: { canalDispatchOrder: { select: { dcNumber: true } } } } as const;
     const otSel = { select: { transferOrder: { select: { otNumber: true } } } } as const;
     const [des, acond] = await Promise.all([

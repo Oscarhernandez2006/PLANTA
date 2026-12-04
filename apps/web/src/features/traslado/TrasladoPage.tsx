@@ -26,7 +26,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { cn, formatFechaDia, soloDecimal } from '@/lib/utils';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import {
   TIPO_ORDEN_TRASLADO,
   formatOT,
@@ -463,8 +463,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const quitar = config.useQuitar(ordenId);
   const cerrar = (config.useCerrar ?? useSinCierre)();
   const registrar = (config.useRegistrar ?? useSinRegistro)(ordenId);
-  const puedeModulo = usePuede(config.modulo ?? '');
-  const permite = (accion: 'eliminar' | 'cerrar') => !config.modulo || puedeModulo(accion);
+  const { exigir: exigirModulo } = usePermiso(config.modulo ?? '');
+  const exigir = (accion: 'eliminar' | 'cerrar') => !config.modulo || exigirModulo(accion);
 
   const arrumeQ = useArrumeAbierto(tipo, orden?.id ?? null);
   const arrume = arrumeQ.data?.arrume ?? null;
@@ -829,18 +829,16 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             </span>
           )}
         </Button>
-        {permite('cerrar') && (
         <Button
           variant={lista.length ? 'default' : 'outline'}
           className="h-12 px-4 text-base"
-          onClick={pedirCierre}
+          onClick={() => exigir('cerrar') && pedirCierre()}
           disabled={!lista.length || cerrar.isPending}
           title={lista.length ? 'Cerrar la orden' : 'La orden no tiene productos'}
         >
           {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
           Cerrar orden
         </Button>
-        )}
       </div>
 
       {modoPesajeIndividual && arrume && (
@@ -938,7 +936,6 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             )}
           </div>
         </label>
-        {permite('eliminar') && (
         <Button
           variant="outline"
           className={cn(
@@ -948,6 +945,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
           )}
           onClick={() => {
+            if (!modoEliminar && !exigir('eliminar')) return;
             setModoEliminar((m) => !m);
             setCodigo('');
             enfocarCodigo();
@@ -958,7 +956,6 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         >
           <Trash2 className="size-5" />
         </Button>
-        )}
         {modoPesajeIndividual && (
           <>
         <div className="w-24">

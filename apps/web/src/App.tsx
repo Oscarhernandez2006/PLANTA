@@ -20,6 +20,7 @@ import { CanalReciboPage } from './features/canal-recibo/CanalReciboPage';
 import { PostaReciboPage } from './features/recibo-posta/PostaReciboPage';
 import { CanalCalientePage } from './features/canal-caliente/CanalCalientePage';
 import { InventariosPage } from './features/inventarios/InventariosPage';
+import { EtiquetasPage } from './features/etiquetas/EtiquetasPage';
 import { PesoEnCamionPage } from './features/peso-en-camion/PesoEnCamionPage';
 import { PesoEnPiePage } from './features/peso-en-pie/PesoEnPiePage';
 import { ReciboCanalesPage } from './features/recibo-canales/ReciboCanalesPage';
@@ -78,6 +79,7 @@ const router = createRouter([
       { path: 'recibo-posta', element: <PostaReciboPage /> },
       { path: 'canal-caliente', element: <CanalCalientePage /> },
       { path: 'inventarios', element: <InventariosPage /> },
+      { path: 'etiquetas', element: <EtiquetasPage /> },
       { path: 'peso-en-camion', element: <PesoEnCamionPage /> },
       { path: 'peso-en-pie', element: <PesoEnPiePage /> },
       { path: 'recibo-de-canales', element: <ReciboCanalesPage /> },

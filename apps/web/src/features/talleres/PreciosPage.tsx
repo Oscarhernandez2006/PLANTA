@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn, plantToday } from '@/lib/utils';
 import { useClientesAdmin } from '../clientes/api';
 import { descargarExcel, FMT_KG } from './excel';
@@ -162,7 +162,7 @@ function EditorLista({ id, listas, onEliminada }: { id: string; listas: ListaPre
   const guardar = useGuardarPrecios();
   const editar = useEditarListaPrecios();
   const eliminar = useEliminarListaPrecios();
-  const puedeEliminar = usePuede('/talleres/precios')('eliminar');
+  const { exigir } = usePermiso('/talleres/precios');
   const [busqueda, setBusqueda] = useState('');
   const [soloSinPrecio, setSoloSinPrecio] = useState(false);
   const [cambios, setCambios] = useState<Map<string, string>>(new Map());
@@ -296,19 +296,18 @@ function EditorLista({ id, listas, onEliminada }: { id: string; listas: ListaPre
           <Button variant="outline" onClick={() => archivo.current?.click()} disabled={guardar.isPending}>
             <FileUp /> Cargar Excel
           </Button>
-          {puedeEliminar && (
-            <Button
-              variant="outline"
-              title="Eliminar lista"
-              onClick={async () => {
-                if (!window.confirm(`¿Eliminar la lista "${lista.nombre}"?`)) return;
-                await eliminar.mutateAsync(id);
-                onEliminada();
-              }}
-            >
-              <Trash2 />
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            title="Eliminar lista"
+            onClick={async () => {
+              if (!exigir('eliminar')) return;
+              if (!window.confirm(`¿Eliminar la lista "${lista.nombre}"?`)) return;
+              await eliminar.mutateAsync(id);
+              onEliminada();
+            }}
+          >
+            <Trash2 />
+          </Button>
           <Button onClick={guardarCambios} disabled={!cambios.size || guardar.isPending}>
             <Save /> Guardar {cambios.size ? `(${cambios.size})` : ''}
           </Button>

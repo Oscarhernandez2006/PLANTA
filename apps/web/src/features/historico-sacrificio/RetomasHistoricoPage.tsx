@@ -15,7 +15,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn, plantToday } from '@/lib/utils';
 import { decimal, fechaLarga, nombreTarifa, pesos } from './beneficio-api';
 import {
@@ -53,9 +53,7 @@ export function RetomasHistoricoPage() {
 
   const datos = useRetomas(desde, hasta);
   const borrar = useBorrarRetoma();
-  const puede = usePuede('/historico-sacrificio/retomas');
-  const puedeEditar = puede('editar');
-  const puedeEliminar = puede('eliminar');
+  const { exigir } = usePermiso('/historico-sacrificio/retomas');
 
   const filas = useMemo(() => {
     const q = buscar.trim().toUpperCase();
@@ -143,30 +141,26 @@ export function RetomasHistoricoPage() {
             Nuevo
           </Button>
           <span className="mx-1 h-10 w-px bg-border" />
-          {puedeEditar && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-12 [&_svg]:size-6"
-              title="Editar retoma seleccionada"
-              disabled={!seleccion}
-              onClick={() => seleccion && setForm({ fila: seleccion })}
-            >
-              <Pencil />
-            </Button>
-          )}
-          {puedeEliminar && (
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-12 text-red-600 hover:bg-red-50 hover:text-red-700 [&_svg]:size-6"
-              title="Borrar retoma seleccionada"
-              disabled={!seleccion || borrar.isPending}
-              onClick={borrarSeleccion}
-            >
-              {borrar.isPending ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-12 [&_svg]:size-6"
+            title="Editar retoma seleccionada"
+            disabled={!seleccion}
+            onClick={() => seleccion && exigir('editar') && setForm({ fila: seleccion })}
+          >
+            <Pencil />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-12 text-red-600 hover:bg-red-50 hover:text-red-700 [&_svg]:size-6"
+            title="Borrar retoma seleccionada"
+            disabled={!seleccion || borrar.isPending}
+            onClick={() => exigir('eliminar') && borrarSeleccion()}
+          >
+            {borrar.isPending ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+          </Button>
           <Button
             variant="outline"
             size="icon"
@@ -275,7 +269,7 @@ export function RetomasHistoricoPage() {
                     <tr
                       key={f.id}
                       onClick={() => setSeleccion(sel ? null : f)}
-                      onDoubleClick={puedeEditar ? () => setForm({ fila: f }) : undefined}
+                      onDoubleClick={() => exigir('editar') && setForm({ fila: f })}
                       className={cn(
                         'cursor-pointer [&>td]:border-b [&>td]:border-border',
                         sel ? 'bg-sky-100' : 'hover:bg-muted/40',

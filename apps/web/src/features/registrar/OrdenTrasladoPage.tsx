@@ -27,7 +27,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn, formatFechaDia, plantToday as today } from '@/lib/utils';
 import { formatOC } from './orden-acondicionamiento-api';
 import { useClientesActivos, type OrdenDespachoStatus } from './orden-despacho-api';
@@ -335,11 +335,11 @@ function DetalleOrdenDialog({
   const items = o?.items ?? [];
   const neto = items.reduce((s, i) => s + i.netoKg, 0);
   const tieneOc = !!o?.ordenesAcondicionamiento.length;
-  const puede = usePuede('/orden-traslado');
+  const { exigir } = usePermiso('/orden-traslado');
   const editable = estado === 'activo' || estado === 'inactivo';
-  const puedeEditar = editable && puede('editar');
-  const puedeAnular = editable && !items.length && !tieneOc && puede('anular');
-  const puedeReabrir = estado === 'facturado' && !tieneOc && puede('reabrir');
+  const puedeEditar = editable;
+  const puedeAnular = editable && !items.length && !tieneOc;
+  const puedeReabrir = estado === 'facturado' && !tieneOc;
 
   function empezarEdicion() {
     if (!o) return;
@@ -387,19 +387,19 @@ function DetalleOrdenDialog({
                 Duplicar
               </Button>
               {puedeEditar && !editando && (
-                <Button variant="outline" className="h-10 sm:h-9" onClick={empezarEdicion}>
+                <Button variant="outline" className="h-10 sm:h-9" onClick={() => exigir('editar') && empezarEdicion()}>
                   <Pencil className="size-4" />
                   Editar
                 </Button>
               )}
               {puedeReabrir && (
-                <Button variant="outline" className="h-10 sm:h-9" onClick={() => setPin('reabrir')}>
+                <Button variant="outline" className="h-10 sm:h-9" onClick={() => exigir('reabrir') && setPin('reabrir')}>
                   <LockOpen className="size-4" />
                   Reabrir
                 </Button>
               )}
               {puedeAnular && (
-                <Button variant="outline" className="h-10 text-red-600 hover:bg-red-50 sm:h-9 hover:text-red-700" onClick={() => setPedirMotivo(true)}>
+                <Button variant="outline" className="h-10 text-red-600 hover:bg-red-50 sm:h-9 hover:text-red-700" onClick={() => exigir('anular') && setPedirMotivo(true)}>
                   <Ban className="size-4" />
                   Anular
                 </Button>

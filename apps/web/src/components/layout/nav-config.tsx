@@ -1,4 +1,4 @@
-import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft } from 'lucide-react';
+import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft, ScanBarcode } from 'lucide-react';
 import { CanalFriaIcon } from '@/components/icons/CanalFriaIcon';
 import { CanalReciboIcon } from '@/components/icons/CanalReciboIcon';
 import { PostaReciboIcon } from '@/components/icons/PostaReciboIcon';
@@ -67,6 +67,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: '/rotulado-desposte', label: 'Desposte Etiquetado', icon: RotuladoDesposteIcon },
       { to: '/rotulado-acondicionamiento', label: 'Etiquetado Acondicionamiento', icon: RotuladoAcondicionamientoIcon },
+      { to: '/etiquetas', label: 'Etiquetas', icon: ScanBarcode },
       { to: '/informes/desposte', label: 'Informe Desposte', icon: FileBarChart },
     ],
   },

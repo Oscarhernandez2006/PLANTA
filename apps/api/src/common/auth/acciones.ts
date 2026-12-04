@@ -38,7 +38,11 @@ export async function asegurarAccion(prisma: PrismaService, ctx: AuthContext, mo
   });
   if (!yo?.active) throw new ForbiddenException('Usuario inactivo.');
   if (!yo.accesoTotal && yo.modulos.includes(accionDenegada(modulo, accion))) {
-    throw new ForbiddenException(`No tienes permiso para ${VERBO[accion]} en este módulo.`);
+    throw new ForbiddenException({
+      statusCode: 403,
+      message: `No tienes permiso para ${VERBO[accion]} en este módulo. Solicita que te activen el permiso en Configuración → Permisos.`,
+      permiso: { modulo, accion },
+    });
   }
 }
 

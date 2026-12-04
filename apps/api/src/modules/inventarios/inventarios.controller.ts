@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PinSupervisorDto } from '../canal-receipt/dto/create-canal-receipt-item.dto';
 import { InventariosService } from './inventarios.service';
 import { RequiereAccion } from '../../common/auth/acciones';
+import { MODULO_ETIQUETAS } from '../../common/auth/modulos';
 
 @UseGuards(JwtAuthGuard)
 @Controller('inventarios')
@@ -67,7 +68,7 @@ export class InventariosController {
     return this.service.trazabilidadEtiqueta(user, id);
   }
 
-  @RequiereAccion('/inventarios', 'eliminar')
+  @RequiereAccion(MODULO_ETIQUETAS, 'eliminar')
   @Delete('etiquetas/:id')
   eliminarEtiqueta(
     @CurrentUser() user: AuthContext,

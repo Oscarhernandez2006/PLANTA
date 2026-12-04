@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Building2, FileDown, LoaderCircle, Lock, MapPin, Plus, ScrollText, Search, Store, Trash2, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Combobox } from '@/components/ui/combobox';
 import { Input, Label } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { moduloDeRuta, tieneAccion } from '@/lib/permisos';
+import { avisarSinPermiso, moduloDeRuta, tieneAccion } from '@/lib/permisos';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { usePuntosEnvio } from '../clientes/api';
@@ -518,6 +518,12 @@ export function CierreDespachoDialog({
   const modulo = moduloDeRuta(useLocation().pathname);
   const puedeCerrar = !modulo?.startsWith('/despacho-') || tieneAccion(user, modulo, 'cerrar');
 
+  useEffect(() => {
+    if (puedeCerrar || !modulo) return;
+    avisarSinPermiso({ modulo, accion: 'cerrar' });
+    onClose();
+  }, [puedeCerrar, modulo, onClose]);
+
   async function confirmar() {
     if (porTienda) {
       let r;
@@ -561,20 +567,7 @@ export function CierreDespachoDialog({
     }
   }
 
-  if (!puedeCerrar) {
-    return (
-      <Dialog open onClose={onClose} title={`Cerrar orden ${numero}`} className="max-w-md">
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">No tienes permiso para cerrar despachos.</p>
-          <div className="flex justify-end">
-            <Button variant="outline" onClick={onClose}>
-              Cerrar
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-    );
-  }
+  if (!puedeCerrar) return null;
 
   return (
     <Dialog

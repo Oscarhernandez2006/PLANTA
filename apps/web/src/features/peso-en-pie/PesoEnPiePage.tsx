@@ -33,7 +33,7 @@ import { PesoEnPieIcon } from '@/components/icons/PesoEnPieIcon';
 import { NumericKeypad } from '@/components/keyboard/NumericKeypad';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
 import { getSavedScaleBaud, getSavedScalePort, readScale } from '@/lib/device';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { useAuth } from '@/features/auth/auth-context';
 import logoSantaCruz from '@/assets/logo-santacruz.png';
 import { downloadReciboPiePdf } from './recibo-print';
@@ -173,7 +173,7 @@ export function PesoEnPiePage() {
   }, [saveError]);
 
   const { user } = useAuth();
-  const puede = usePuede('/peso-en-pie');
+  const { exigir } = usePermiso('/peso-en-pie');
   const lista = usePesoEnPieList();
   const guiasCamion = usePesoCamionPieAbiertas();
   const cerrarGuiaPie = useCloseGuiaPie();
@@ -784,7 +784,6 @@ export function PesoEnPiePage() {
               <Percent className="size-4" />
             )}
           </Button>
-          {puede('editar') && (
           <Button
             variant="outline"
             size="icon"
@@ -794,13 +793,11 @@ export function PesoEnPiePage() {
                 ? 'La guía de este animal ya está cerrada en Peso en Pie'
                 : 'Editar animal seleccionado'
             }
-            onClick={() => animalSel && setEditandoAnimal(animalSel)}
+            onClick={() => animalSel && exigir('editar') && setEditandoAnimal(animalSel)}
             disabled={!animalSelEditable}
           >
             <Pencil className="size-4" />
           </Button>
-          )}
-          {puede('eliminar') && (
           <Button
             variant="outline"
             size="icon"
@@ -810,7 +807,7 @@ export function PesoEnPiePage() {
                 ? 'La guía de este animal ya está cerrada en Peso en Pie'
                 : 'Borrar animal seleccionado'
             }
-            onClick={borrarAnimal}
+            onClick={() => exigir('eliminar') && borrarAnimal()}
             disabled={!animalSelEditable || borrarAnimalMut.isPending}
           >
             {borrarAnimalMut.isPending ? (
@@ -819,7 +816,6 @@ export function PesoEnPiePage() {
               <Trash2 className="size-4" />
             )}
           </Button>
-          )}
           <Button
             variant="outline"
             size="icon"
@@ -830,18 +826,16 @@ export function PesoEnPiePage() {
           >
             <Printer className="size-4" />
           </Button>
-          {puede('cerrar') && (
           <Button
             variant="outline"
             size="icon"
             className="size-12 [&_svg]:size-7"
             title="Cerrar guía en Peso en Pie (el camión sigue con su propio estado)"
-            onClick={cerrarGuia}
+            onClick={() => exigir('cerrar') && cerrarGuia()}
             disabled={!guiaCamionId || cerrarGuiaPie.isPending}
           >
             <Lock className="size-4" />
           </Button>
-          )}
           <Button
             variant="outline"
             size="icon"
@@ -1230,7 +1224,7 @@ export function PesoEnPiePage() {
                       )
                     }
                     saving={actualizar.isPending}
-                    puedeEditar={puede('editar')}
+                    exigirEditar={() => exigir('editar')}
                   />
                 ))}
               </TBody>
@@ -1795,7 +1789,7 @@ function AnimalRow({
   onSelect,
   onSave,
   saving,
-  puedeEditar,
+  exigirEditar,
 }: {
   index: number;
   reporte: PesoEnPie;
@@ -1803,7 +1797,7 @@ function AnimalRow({
   onSelect: () => void;
   onSave: (observaciones: string) => void;
   saving: boolean;
-  puedeEditar: boolean;
+  exigirEditar: () => boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [valor, setValor] = useState(reporte.observaciones ?? '');
@@ -1862,12 +1856,10 @@ function AnimalRow({
               <Check className="size-3.5" />
             </Button>
           </div>
-        ) : !puedeEditar ? (
-          <span className="block truncate px-1.5 py-0.5 text-sm text-muted-foreground">{reporte.observaciones || '—'}</span>
         ) : (
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => exigirEditar() && setEditing(true)}
             className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-sm text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             title="Editar observación de este animal"
           >

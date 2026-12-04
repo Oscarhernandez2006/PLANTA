@@ -18,7 +18,7 @@ import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { printRaw } from '@/lib/device';
 import { codigoBarras, type PresintoTicketData } from '../canal-caliente/canal-presinto-print';
@@ -109,10 +109,13 @@ export function TrazabilidadEtiquetaDialog({
   id,
   onClose,
   volver,
+  eliminable = false,
 }: {
   id: string;
   onClose: () => void;
   volver?: { label: string; onClick: () => void };
+  /** Solo el módulo Etiquetas permite eliminar la etiqueta desde aquí. */
+  eliminable?: boolean;
 }) {
   const { data: t, isLoading: cargandoEtiqueta, isError } = useTrazabilidadEtiqueta(id);
   // El primer animal del lote se precarga para mostrar el informe completo de una vez.
@@ -123,7 +126,7 @@ export function TrazabilidadEtiquetaDialog({
   const equipo = useDevice();
   const [pidiendoPin, setPidiendoPin] = useState(false);
   const eliminar = useEliminarEtiqueta();
-  const puedeEliminar = usePuede('/inventarios')('eliminar');
+  const { exigir } = usePermiso('/etiquetas');
 
   if (canalId)
     return (
@@ -164,12 +167,12 @@ export function TrazabilidadEtiquetaDialog({
         !isLoading && (
           <div className="flex flex-wrap items-center gap-1.5">
             <Acciones codigo={t.etiqueta.codigo} onReimprimir={t.etiqueta.anulada ? undefined : reimprimir} onPdf={(m) => pdfEtiqueta(m, t)} />
-            {!t.etiqueta.anulada && puedeEliminar && (
+            {!t.etiqueta.anulada && eliminable && (
               <Button
                 variant="outline"
                 size="sm"
                 className="border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800"
-                onClick={() => setPidiendoPin(true)}
+                onClick={() => exigir('eliminar') && setPidiendoPin(true)}
               >
                 <Trash2 className="size-4" />
                 Eliminar etiqueta

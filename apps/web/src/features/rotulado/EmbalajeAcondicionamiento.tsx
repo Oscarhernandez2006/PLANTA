@@ -6,7 +6,7 @@ import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { NumericKeypad } from '@/components/keyboard/NumericKeypad';
 import { Button } from '@/components/ui/button';
 import { printRaw } from '@/lib/device';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
 import { useBodegas, type Tienda } from '../clientes/api';
 import type { ProductoAsignado } from '../conservacion/api';
@@ -167,12 +167,8 @@ export function EmbalajeAcondicionamiento({
   const equipo = useDevice();
   const crearEtiqueta = useCrearEtiquetaAcond(orden.id);
   const borrarEtiqueta = useBorrarEtiquetaAcond(orden.id);
-  const [seleccionadaFila, setSeleccionada] = useState<string | null>(null);
-  const puede = usePuede('/rotulado-acondicionamiento');
-  const puedeBorrar = puede('eliminar');
-  const puedeReimprimir = puede('reimprimir');
-  // Sin permiso de reimprimir, la fila seleccionada solo sirve para borrarla.
-  const seleccionada = puedeReimprimir ? seleccionadaFila : null;
+  const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  const { exigir } = usePermiso('/rotulado-acondicionamiento');
   const impresora = useImpresoraEtiquetas();
   const [imprimiendo, setImprimiendo] = useState(false);
 
@@ -218,7 +214,7 @@ export function EmbalajeAcondicionamiento({
     if (imprimiendo) return;
     const filaSel = etiquetas.find((e) => e.id === seleccionada);
     if (filaSel) {
-      await reimprimir(filaSel);
+      if (exigir('reimprimir')) await reimprimir(filaSel);
       return;
     }
     if (netoKg <= 0) return;
@@ -269,7 +265,7 @@ export function EmbalajeAcondicionamiento({
     }
   }
 
-  const filaSel = puedeBorrar ? (etiquetas.find((e) => e.id === seleccionadaFila) ?? null) : null;
+  const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
 
   return (
     <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_13rem] lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -423,6 +419,7 @@ export function EmbalajeAcondicionamiento({
                 className="ml-auto h-9 border-red-200 text-red-700 hover:bg-red-50"
                 disabled={borrarEtiqueta.isPending}
                 onClick={() =>
+                  exigir('eliminar') &&
                   borrarEtiqueta.mutate(filaSel.id, {
                     onSuccess: () => setSeleccionada(null),
                     onError: (err) => setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo borrar la etiqueta.') }),
@@ -451,15 +448,11 @@ export function EmbalajeAcondicionamiento({
                 {etiquetas.map((e) => (
                   <tr
                     key={e.id}
-                    onClick={
-                      puedeBorrar || puedeReimprimir
-                        ? () => setSeleccionada((s) => (s === e.id ? null : e.id))
-                        : undefined
-                    }
-                    title={puedeBorrar || puedeReimprimir ? 'Tocá para reimprimirla o borrarla' : undefined}
+                    onClick={() => setSeleccionada((s) => (s === e.id ? null : e.id))}
+                    title="Tocá para reimprimirla o borrarla"
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
-                      seleccionadaFila === e.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
+                      seleccionada === e.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
                     )}
                   >
                     <td className="font-semibold">#{e.pieza}</td>
@@ -548,9 +541,9 @@ export function EmbalajeAcondicionamiento({
           </div>
           <button
             type="button"
-            onClick={() => puedeReimprimir && ultima && void reimprimir(ultima)}
-            disabled={!ultima || imprimiendo || !puedeReimprimir}
-            title={puedeReimprimir && ultima ? 'Tocá para reimprimir la última etiqueta' : undefined}
+            onClick={() => ultima && exigir('reimprimir') && void reimprimir(ultima)}
+            disabled={!ultima || imprimiendo}
+            title={ultima ? 'Tocá para reimprimir la última etiqueta' : undefined}
             className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
           >
             <span className="min-w-0">
@@ -559,7 +552,7 @@ export function EmbalajeAcondicionamiento({
                 {ultima ? `#${ultima.pieza} · T${ultima.tiendaCodigo} · ${kg(ultima.netoKg)} kg · ${horaDe(ultima.createdAt)}` : '—'}
               </span>
             </span>
-            {puedeReimprimir && ultima && <Printer className="size-4 shrink-0 text-muted-foreground" />}
+            {ultima && <Printer className="size-4 shrink-0 text-muted-foreground" />}
           </button>
         </div>
       </div>

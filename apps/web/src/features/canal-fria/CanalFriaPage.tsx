@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn, formatFechaDia, soloDecimal } from '@/lib/utils';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { ReporteMerma } from './ReporteMerma';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import {
@@ -378,7 +378,7 @@ export function CanalFriaPage() {
   const quitar = useQuitarItemDespacho(orden?.id ?? null);
   const pesar = usePesarItemDespacho(orden?.id ?? null);
   const cerrar = useCerrarOrdenDespacho();
-  const puede = usePuede('/canal-fria');
+  const { exigir } = usePermiso('/canal-fria');
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [seleccionadoId, setSeleccionadoId] = useState<string | null>(null);
   const seleccionado = items.find((i) => i.itemId === seleccionadoId) ?? null;
@@ -576,10 +576,10 @@ export function CanalFriaPage() {
               ))}
             </div>}
             {orden && <ReporteMerma items={items} orden={formatOD(orden.odNumber)} cliente={orden.cliente.concepto} proceso="Canal caliente a frío" errorCarga={itemsQuery.isError} />}
-            {orden?.status === 'activo' && puede('cerrar') && <Button
+            {orden?.status === 'activo' && <Button
               variant="outline"
               className="h-10 px-4 text-base sm:h-12 sm:px-5"
-              onClick={() => setConfirmarCierre(true)}
+              onClick={() => exigir('cerrar') && setConfirmarCierre(true)}
               disabled={!items.length || cerrar.isPending}
               title={items.length ? 'Cerrar la orden de despacho' : 'La orden no tiene canales'}
             >
@@ -613,7 +613,7 @@ export function CanalFriaPage() {
                 guardando={pesar.isPending}
                 onGuardarCorreccion={() => void guardarPeso()}
                 quitando={quitar.isPending}
-                onQuitar={puede('eliminar') ? () => seleccionado && quitarItem(seleccionado) : undefined}
+                onQuitar={() => exigir('eliminar') && seleccionado && quitarItem(seleccionado)}
                 onCancelar={() => seleccionar(null)}
               />
             </div>

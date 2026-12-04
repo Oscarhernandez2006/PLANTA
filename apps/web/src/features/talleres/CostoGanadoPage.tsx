@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn, plantToday } from '@/lib/utils';
 import {
   mensajeError,
@@ -30,7 +30,7 @@ export function CostoGanadoPage() {
   const [editar, setEditar] = useState<LoteCosto | null>(null);
   const q = useCostosGanado(desde, hasta);
   const eliminar = useEliminarCostoGanado();
-  const puedeEliminar = usePuede('/talleres/costo-ganado')('eliminar');
+  const { exigir } = usePermiso('/talleres/costo-ganado');
 
   const lotes = useMemo(() => {
     const t = busqueda.trim().toUpperCase();
@@ -137,13 +137,13 @@ export function CostoGanadoPage() {
                     <Button variant={l.costo ? 'ghost' : 'outline'} size="sm" className="h-8" onClick={() => setEditar(l)}>
                       {l.costo ? <Pencil /> : <Plus />} {l.costo ? '' : 'Registrar'}
                     </Button>
-                    {l.costo && puedeEliminar && (
+                    {l.costo && (
                       <Button
                         variant="ghost"
                         size="icon"
                         className="size-8"
                         title="Quitar costo"
-                        onClick={() => window.confirm(`¿Quitar el costo de la OB ${l.reference}?`) && eliminar.mutate(l.ordenId)}
+                        onClick={() => exigir('eliminar') && window.confirm(`¿Quitar el costo de la OB ${l.reference}?`) && eliminar.mutate(l.ordenId)}
                       >
                         <Trash2 />
                       </Button>

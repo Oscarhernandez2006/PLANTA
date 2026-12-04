@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, LoaderCircle, Lock, Store } from 'lucide-react';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -62,7 +62,7 @@ export function ReporteDesposte({
   const reporte = useReporteRotulado(orden.id);
   const prep = usePreparacion(orden.id);
   const cerrar = useCerrarOrdenProduccion();
-  const puedeCerrar = usePuede('/rotulado-desposte')('cerrar');
+  const { exigir } = usePermiso('/rotulado-desposte');
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [pidiendoAuth, setPidiendoAuth] = useState(false);
   const [pin, setPin] = useState('');
@@ -226,7 +226,6 @@ export function ReporteDesposte({
     </ul>
 
     {/* Cierre explícito de la orden: requiere código de autorización. */}
-    {puedeCerrar && (
     <div className="mx-2 mb-2 flex flex-col gap-2 rounded-sm border-2 border-border bg-card p-3">
       {errorCierre && (
         <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
@@ -236,7 +235,7 @@ export function ReporteDesposte({
       <button
         type="button"
         disabled={cerrar.isPending || !totalEtiquetas}
-        onClick={() => setPidiendoAuth(true)}
+        onClick={() => exigir('cerrar') && setPidiendoAuth(true)}
         className={cn(
           'flex h-14 w-full items-center justify-center gap-3 rounded-sm text-lg font-semibold text-white transition-colors',
           'bg-red-700 hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50',
@@ -249,7 +248,6 @@ export function ReporteDesposte({
         La orden deja de aceptar etiquetas y sale de Rotulado. Solo la cierra un supervisor con su PIN.
       </p>
     </div>
-    )}
 
     <Dialog
       open={pidiendoAuth}

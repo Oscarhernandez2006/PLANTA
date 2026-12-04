@@ -77,7 +77,7 @@ export const ACCIONES_MODULO: Record<string, { accion: Accion; label: string }[]
     { accion: 'reimprimir', label: 'Reimprimir etiquetas' },
     { accion: 'cerrar', label: 'Cerrar orden de acondicionamiento' },
   ],
-  '/inventarios': [{ accion: 'eliminar', label: 'Eliminar etiqueta' }],
+  '/etiquetas': [{ accion: 'eliminar', label: 'Eliminar etiqueta' }],
   '/canal-fria': [
     { accion: 'eliminar', label: 'Quitar canal del despacho' },
     { accion: 'cerrar', label: 'Cerrar orden' },
@@ -132,4 +132,47 @@ export function tieneAccion(user: UsuarioPermisos | null | undefined, modulo: st
 export function usePuede(modulo: string) {
   const { user } = useAuth();
   return (accion: Accion) => tieneAccion(user, modulo, accion);
+}
+
+/** Nombre del módulo y del permiso tal como aparecen en Configuración → Permisos. */
+export function nombrePermiso(modulo: string, accion?: string) {
+  const grupo = navGroups.find((g) => g.items.some((i) => i.to === modulo));
+  const item = grupo?.items.find((i) => i.to === modulo);
+  return {
+    grupo: grupo?.title ?? null,
+    modulo: item?.label ?? modulo,
+    accion: accion ? (ACCIONES_MODULO[modulo]?.find((a) => a.accion === accion)?.label ?? accion) : null,
+  };
+}
+
+export interface PermisoFaltante {
+  modulo: string;
+  accion?: string;
+}
+
+const EVENTO_SIN_PERMISO = 'sigpro:sin-permiso';
+
+/** Abre el aviso "Para realizar esta acción debes tener el permiso…" (lo muestra AvisoPermiso). */
+export function avisarSinPermiso(permiso: PermisoFaltante) {
+  window.dispatchEvent(new CustomEvent<PermisoFaltante>(EVENTO_SIN_PERMISO, { detail: permiso }));
+}
+
+export function escucharSinPermiso(cb: (p: PermisoFaltante) => void) {
+  const h = (e: Event) => cb((e as CustomEvent<PermisoFaltante>).detail);
+  window.addEventListener(EVENTO_SIN_PERMISO, h);
+  return () => window.removeEventListener(EVENTO_SIN_PERMISO, h);
+}
+
+/**
+ * Como usePuede, pero `exigir(accion)` además avisa qué permiso falta cuando no lo tiene:
+ * `onClick={() => exigir('editar') && abrirEdicion()}`. Los botones se muestran siempre.
+ */
+export function usePermiso(modulo: string) {
+  const puede = usePuede(modulo);
+  const exigir = (accion: Accion) => {
+    if (puede(accion)) return true;
+    avisarSinPermiso({ modulo, accion });
+    return false;
+  };
+  return { puede, exigir };
 }

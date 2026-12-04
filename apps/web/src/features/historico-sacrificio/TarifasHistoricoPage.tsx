@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { pesos, useTarifasSacrificio, type TarifaSacrificio } from './beneficio-api';
 import { CONCEPTOS, useTarifasSubproductos, type TarifaSubproducto } from './retomas-api';
@@ -63,9 +63,7 @@ export function TarifasHistoricoPage() {
   const subproductos = useTarifasSubproductos();
   const borrarSac = useBorrarTarifaSacrificio();
   const borrarSub = useBorrarTarifaSubproducto();
-  const puede = usePuede('/historico-sacrificio/tarifa');
-  const puedeEditar = puede('editar');
-  const puedeEliminar = puede('eliminar');
+  const { exigir } = usePermiso('/historico-sacrificio/tarifa');
   const [buscar, setBuscar] = useState('');
   const [selSac, setSelSac] = useState<TarifaSacrificio | null>(null);
   const [selSub, setSelSub] = useState<TarifaSubproducto | null>(null);
@@ -132,30 +130,26 @@ export function TarifasHistoricoPage() {
           <Plus className="size-4" />
           Nueva
         </Button>
-        {puedeEditar && (
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-10"
-            title="Editar tarifa seleccionada"
-            disabled={!sel}
-            onClick={() => (tipo === 'sac' ? setFormSac({ t: selSac }) : setFormSub({ t: selSub }))}
-          >
-            <Pencil className="size-5" />
-          </Button>
-        )}
-        {puedeEliminar && (
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-10 text-red-600 hover:bg-red-50 hover:text-red-700"
-            title="Borrar tarifa seleccionada"
-            disabled={!sel || pend}
-            onClick={() => borrar(tipo)}
-          >
-            {pend ? <LoaderCircle className="size-5 animate-spin" /> : <Trash2 className="size-5" />}
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-10"
+          title="Editar tarifa seleccionada"
+          disabled={!sel}
+          onClick={() => exigir('editar') && (tipo === 'sac' ? setFormSac({ t: selSac }) : setFormSub({ t: selSub }))}
+        >
+          <Pencil className="size-5" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-10 text-red-600 hover:bg-red-50 hover:text-red-700"
+          title="Borrar tarifa seleccionada"
+          disabled={!sel || pend}
+          onClick={() => exigir('eliminar') && borrar(tipo)}
+        >
+          {pend ? <LoaderCircle className="size-5 animate-spin" /> : <Trash2 className="size-5" />}
+        </Button>
       </div>
     );
   };
@@ -241,7 +235,7 @@ export function TarifasHistoricoPage() {
                         key={t.id}
                         className={fila(selSac?.id === t.id)}
                         onClick={() => setSelSac(selSac?.id === t.id ? null : t)}
-                        onDoubleClick={puedeEditar ? () => setFormSac({ t }) : undefined}
+                        onDoubleClick={() => exigir('editar') && setFormSac({ t })}
                       >
                         <td className={cn(td, 'whitespace-normal font-medium')}>{t.cliente}</td>
                         <td className={cn(td, 'text-right font-semibold')}>{monto(t.valorBase)}</td>
@@ -278,7 +272,7 @@ export function TarifasHistoricoPage() {
                         key={t.id}
                         className={fila(selSub?.id === t.id)}
                         onClick={() => setSelSub(selSub?.id === t.id ? null : t)}
-                        onDoubleClick={puedeEditar ? () => setFormSub({ t }) : undefined}
+                        onDoubleClick={() => exigir('editar') && setFormSub({ t })}
                       >
                         <td className={cn(td, 'whitespace-normal font-medium')}>{t.cliente}</td>
                         {CONCEPTOS.map(([q, , clave]) => (

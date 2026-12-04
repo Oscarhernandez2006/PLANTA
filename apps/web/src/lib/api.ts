@@ -41,9 +41,20 @@ api.interceptors.response.use(
     if (status === 401 && !isCredentialCheck && onUnauthorized) {
       onUnauthorized();
     }
+    // El servidor indica qué permiso faltó: se muestra el aviso para que el usuario sepa cuál pedir.
+    const permiso = error?.response?.data?.permiso;
+    if (status === 403 && permiso?.modulo && onSinPermiso) {
+      onSinPermiso(permiso);
+    }
     return Promise.reject(error);
   },
 );
+
+let onSinPermiso: ((p: { modulo: string; accion?: string }) => void) | null = null;
+
+export function setSinPermisoHandler(cb: typeof onSinPermiso) {
+  onSinPermiso = cb;
+}
 
 export function setAuthToken(token: string | null) {
   authToken = token;

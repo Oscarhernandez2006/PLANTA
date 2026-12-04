@@ -22,7 +22,7 @@ import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import {
   CATEGORIAS_PRODUCTO,
@@ -58,7 +58,7 @@ export function ProductosPage() {
   const rows = productos.data ?? [];
   const [agregando, setAgregando] = useState(false);
   const [editando, setEditando] = useState<ProductoFila | null>(null);
-  const puedeEditar = usePuede('/productos')('editar');
+  const { exigir } = usePermiso('/productos');
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('');
@@ -185,19 +185,17 @@ export function ProductosPage() {
           )}
         </td>
         <td className="text-right">
-          {puedeEditar && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditando(p);
-              }}
-            >
-              <Pencil className="size-4" />
-              Editar
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (exigir('editar')) setEditando(p);
+            }}
+          >
+            <Pencil className="size-4" />
+            Editar
+          </Button>
         </td>
       </tr>
     );
@@ -461,7 +459,7 @@ function FichaProductoDialog({
 }) {
   const { data: f, isLoading, isError } = useFichaProducto(id);
   const actualizar = useUpdateProduct();
-  const puedeEditar = usePuede('/productos')('editar');
+  const { exigir } = usePermiso('/productos');
   const p = f?.producto;
 
   return (
@@ -473,19 +471,19 @@ function FichaProductoDialog({
       className="max-w-5xl"
       scrollInterno
       acciones={
-        p && puedeEditar && (
+        p && (
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               className="h-10 sm:h-9"
               disabled={actualizar.isPending}
-              onClick={() => actualizar.mutate({ id: p.id, active: !p.active })}
+              onClick={() => exigir('editar') && actualizar.mutate({ id: p.id, active: !p.active })}
               title={p.active ? 'Ocultarlo de las órdenes sin perder su historial' : 'Volver a usarlo en las órdenes'}
             >
               <Power className="size-4" />
               {p.active ? 'Desactivar' : 'Activar'}
             </Button>
-            <Button variant="outline" className="h-10 sm:h-9" onClick={() => onEditar(p)}>
+            <Button variant="outline" className="h-10 sm:h-9" onClick={() => exigir('editar') && onEditar(p)}>
               <Pencil className="size-4" />
               Editar
             </Button>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, LayoutGrid, List, LoaderCircle, Printer, RefreshCw, Search, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { useTiendas, type Tienda } from '../clientes/api';
 import type { ProductoAsignado } from '../conservacion/api';
@@ -258,7 +258,7 @@ export function RotuladoAcondicionamientoPage() {
   const [tienda, setTienda] = useState<Tienda | null>(null);
   const [producto, setProducto] = useState<ProductoAsignado | null>(null);
   const ordenes = useOrdenesAcondicionamientoActivas();
-  const puedeReimprimir = usePuede('/rotulado-acondicionamiento')('reimprimir');
+  const { puede, exigir } = usePermiso('/rotulado-acondicionamiento');
   // Para Inyectado: productos del traslado, para no elegir de todo el catálogo.
   const resumen = useResumenAcondicionamiento(orden?.id ?? '');
   const productosInyectado = orden?.proceso === 'inyectado' ? (resumen.data?.recibido ?? []).map((r) => r.productId) : undefined;
@@ -282,7 +282,7 @@ export function RotuladoAcondicionamientoPage() {
           onRefresh={() => void ordenes.refetch()}
           seleccionadaId={orden?.id ?? null}
           onSelect={elegirOrden}
-          onReimpresion={puedeReimprimir ? () => setTab('reimpresion') : undefined}
+          onReimpresion={() => exigir('reimprimir') && setTab('reimpresion')}
         />
       </div>
     );
@@ -318,12 +318,12 @@ export function RotuladoAcondicionamientoPage() {
         )}
         <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
           {vistas
-            .filter((v) => (!v.requiereOrden || orden) && (v.key !== 'reimpresion' || puedeReimprimir))
+            .filter((v) => (!v.requiereOrden || orden))
             .map((v) => (
               <button
                 key={v.key}
                 type="button"
-                onClick={() => setTab(v.key)}
+                onClick={() => (v.key !== 'reimpresion' || exigir('reimprimir')) && setTab(v.key)}
                 className={cn(
                   'flex h-10 items-center rounded-md px-4 text-sm font-semibold transition-colors',
                   tab === v.key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
@@ -335,7 +335,7 @@ export function RotuladoAcondicionamientoPage() {
         </div>
       </div>
 
-      {tab === 'reimpresion' && puedeReimprimir ? (
+      {tab === 'reimpresion' && puede('reimprimir') ? (
         <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden">
           <ReimpresionAcondicionamiento />
         </div>

@@ -25,7 +25,7 @@ import { Numpad } from '@/components/ui/numpad';
 import { FechaFiltro } from '@/components/ui/fecha-filtro';
 import { SacrificioIcon } from '@/components/icons/SacrificioIcon';
 import { cn, formatFechaDia } from '@/lib/utils';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import { formatReferencia } from '../peso-en-camion/api';
 import { formatBP } from '../peso-en-pie/api';
@@ -72,7 +72,7 @@ export function SacrificioPage() {
   // Cerrar la orden cuando ya cayeron todos sus animales.
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const cerrar = useCerrarOrden();
-  const puede = usePuede('/sacrificio');
+  const { exigir } = usePermiso('/sacrificio');
   // Animal marcado en el Registro (para devolverlo); sin selección, el ↶
   // devuelve el último caído.
   const [animalSelSeq, setAnimalSelSeq] = useState<number | null>(null);
@@ -243,7 +243,7 @@ export function SacrificioPage() {
             onSelectSeq={(seq) => setAnimalSelSeq((actual) => (actual === seq ? null : seq))}
             puedeCerrar={completo && !stun.isPending && !undo.isPending}
             cerrando={cerrar.isPending}
-            onCerrar={puede('cerrar') ? () => setConfirmarCierre(true) : undefined}
+            onCerrar={() => exigir('cerrar') && setConfirmarCierre(true)}
           />
       </div>
 
@@ -273,7 +273,7 @@ export function SacrificioPage() {
         refrescando={refrescando}
         onStun={() => cardSel != null && stunNext(cardSel)}
         cardSeleccionada={cardSel}
-        onUndo={puede('deshacer') ? () => selectedId && setUndoOpen(true) : undefined}
+        onUndo={() => exigir('deshacer') && selectedId && setUndoOpen(true)}
         animalSeleccionado={eventoSel ? turnoAnimal(d?.consecutivoBase, eventoSel.sequence) : null}
         onRefresh={() => {
           pendientes.refetch();

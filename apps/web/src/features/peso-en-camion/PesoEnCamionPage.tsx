@@ -50,7 +50,7 @@ import {
 import { downloadReciboPdf } from './recibo-print';
 import { readScale, getSavedScalePort, getSavedScaleBaud } from '@/lib/device';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
-import { usePuede } from '@/lib/permisos';
+import { usePermiso } from '@/lib/permisos';
 
 function kg(n: number) {
   return n.toLocaleString('es-CO', {
@@ -85,7 +85,7 @@ function nombreGuia(g: PesoCamionGuia) {
 export function PesoEnCamionPage() {
   const keyboard = useKeyboard();
   const { user } = useAuth();
-  const puede = usePuede('/peso-en-camion');
+  const { exigir } = usePermiso('/peso-en-camion');
   const [tab, setTab] = useState('guias');
 
   const [fecha, setFecha] = useState(today());
@@ -519,18 +519,16 @@ export function PesoEnCamionPage() {
             <Eraser className="size-5" />
           </Button>
           <span className="mx-1 hidden h-10 w-px bg-border sm:block" />
-          {puede('editar') && (
           <Button
             variant="outline"
             size="icon"
             className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Editar guía seleccionada"
-            onClick={editar}
+            onClick={() => exigir('editar') && editar()}
             disabled={!selectedGuia}
           >
             <Pencil className="size-5" />
           </Button>
-          )}
           <Button
             variant="outline"
             size="icon"
@@ -541,25 +539,22 @@ export function PesoEnCamionPage() {
           >
             <Printer className="size-5" />
           </Button>
-          {puede('cerrar') && (
           <Button
             variant="outline"
             size="icon"
             className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7"
             title="Cerrar guía seleccionada"
-            onClick={cerrar}
+            onClick={() => exigir('cerrar') && cerrar()}
             disabled={!selectedGuia || closeGuia.isPending}
           >
             <Lock className="size-5" />
           </Button>
-          )}
-          {puede('eliminar') && (
           <Button
             variant="outline"
             size="icon"
             className="size-10 sm:size-12 [&_svg]:size-6 sm:[&_svg]:size-7 text-red-600 hover:bg-red-50 hover:text-red-700"
             title="Borrar guía seleccionada"
-            onClick={borrar}
+            onClick={() => exigir('eliminar') && borrar()}
             disabled={!selectedGuia || deleteGuia.isPending}
           >
             {deleteGuia.isPending ? (
@@ -568,7 +563,6 @@ export function PesoEnCamionPage() {
               <Trash2 className="size-5" />
             )}
           </Button>
-          )}
           <Button
             variant="outline"
             size="icon"
