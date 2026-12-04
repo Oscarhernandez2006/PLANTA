@@ -225,8 +225,8 @@ export function PermisosPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
-                  Marca el m?dulo para que lo vea; despliega <b>+</b> para quitarle acciones puntuales (editar,
-                  eliminar, cerrar?).
+                  Marca el módulo para que lo vea; despliega <b>+</b> para quitarle acciones puntuales (editar,
+                  eliminar, cerrar…).
                 </p>
                 <div className="flex gap-1">
                   <Button variant="outline" size="sm" onClick={() => setAbiertos(new Set(todasLasClaves))}>
@@ -262,7 +262,7 @@ export function PermisosPage() {
 
 type Estado = 'si' | 'no' | 'parcial';
 
-/** Casilla con estado intermedio (algunos hijos marcados), como en un ?rbol de permisos cl?sico. */
+/** Casilla con estado intermedio (algunos hijos marcados), como en un árbol de permisos clásico. */
 function Casilla({ estado, onChange, label }: { estado: Estado; onChange: () => void; label: string }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -280,7 +280,7 @@ function Casilla({ estado, onChange, label }: { estado: Estado; onChange: () => 
   );
 }
 
-/** Cuadrito +/? para desplegar o recoger una rama (o un hueco del mismo ancho si no tiene hijos). */
+/** Cuadrito +/− para desplegar o recoger una rama (o un hueco del mismo ancho si no tiene hijos). */
 function Expansor({ abierto, onClick, visible = true }: { abierto: boolean; onClick: () => void; visible?: boolean }) {
   if (!visible) return <span className="size-3.5 shrink-0" />;
   return (
@@ -295,7 +295,7 @@ function Expansor({ abierto, onClick, visible = true }: { abierto: boolean; onCl
   );
 }
 
-/** Conector punteado horizontal de cada fila hija hacia la l?nea vertical de su rama. */
+/** Conector punteado horizontal de cada fila hija hacia la línea vertical de su rama. */
 const conector = 'relative before:absolute before:-left-3 before:top-1/2 before:w-2.5 before:border-t before:border-dotted before:border-slate-400';
 const rama = 'ml-[6px] border-l border-dotted border-slate-400 pl-3';
 
@@ -334,7 +334,7 @@ function ArbolPermisos({
   const quitarDenegadas = (s: Set<string>, ruta: string) =>
     acciones(ruta).forEach((a) => s.delete(accionDenegada(ruta, a.accion)));
 
-  /** Marcar un m?dulo da todas sus acciones; desmarcarlo quita el m?dulo completo. */
+  /** Marcar un módulo da todas sus acciones; desmarcarlo quita el módulo completo. */
   function fijarModulo(s: Set<string>, ruta: string, dar: boolean) {
     quitarDenegadas(s, ruta);
     if (dar) s.add(ruta);
@@ -357,7 +357,7 @@ function ArbolPermisos({
   function alternarAccion(ruta: string, accion: Accion) {
     const s = new Set(modulos);
     if (!s.has(ruta)) {
-      // Marcar una acci?n de un m?dulo sin permiso da el m?dulo solo con esa acci?n.
+      // Marcar una acción de un módulo sin permiso da el módulo solo con esa acción.
       s.add(ruta);
       acciones(ruta).forEach((a) => a.accion !== accion && s.add(accionDenegada(ruta, a.accion)));
     } else {

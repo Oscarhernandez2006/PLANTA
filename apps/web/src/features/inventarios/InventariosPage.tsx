@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Warehouse, LoaderCircle, Inbox, ChevronDown, ChevronRight, Snowflake } from 'lucide-react';
+import { LoaderCircle, Inbox, ChevronDown, ChevronRight, Snowflake } from 'lucide-react';
 import { Combobox } from '@/components/ui/combobox';
 import { cn } from '@/lib/utils';
 import { codigoBarras } from '../canal-caliente/canal-presinto-print';
@@ -72,46 +72,7 @@ export function InventariosPage() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <Warehouse className="size-8 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold">Inventarios</h1>
-          <p className="text-sm text-muted-foreground">
-            {vista === 'tablero'
-              ? 'Resumen de planta: ocupación de cavas, existencias por cliente y alertas.'
-              : vista === 'clientes'
-                ? 'Existencias por cliente, bodega y orden.'
-                : 'Existencias por cava de canales y subproductos, y por bodega de cada cliente.'}
-          </p>
-        </div>
-        <div role="radiogroup" className="flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:ml-auto sm:w-auto">
-          {(
-            [
-              { key: 'clientes', label: 'Por clientes' },
-              { key: 'cava', label: 'Por cava' },
-            ] as const
-          ).map((v) => (
-            <button
-              key={v.key}
-              role="radio"
-              aria-checked={vista === v.key}
-              onClick={() => {
-                setDestinoProducto(null);
-                setVista(v.key);
-              }}
-              className={cn(
-                'flex h-10 flex-1 items-center justify-center rounded-md px-3 text-sm font-semibold transition-colors sm:flex-none sm:px-4',
-                vista === v.key
-                  ? 'bg-card text-primary shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      {/* Solo se usa la vista por clientes; el encabezado y el selector "Por cava" se retiraron para dar espacio a la tabla. */}
       {vista === 'tablero' ? (
         <div className="min-h-0 flex-1">
           <TableroInventario

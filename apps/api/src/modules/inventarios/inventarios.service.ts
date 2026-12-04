@@ -1169,6 +1169,7 @@ export class InventariosService {
         observaciones: null,
         pesoKg: f.pesoKg,
         semaforo: semaforoCanal(r.createdAt, ahora),
+        ingresoAt: r.createdAt.toISOString(),
         pesoFrioKg: f.pesoFrioKg,
         enOrden: f.enOrden,
         enDespacho: f.enDespacho,
@@ -1227,6 +1228,7 @@ export class InventariosService {
         observaciones: c.observaciones,
         pesoKg: Number(c.pesoKg),
         semaforo: semaforoCanal(c.weighedAt, ahora),
+        ingresoAt: c.weighedAt.toISOString(),
         pesoFrioKg:
           c.despacho?.despachoKg != null
             ? Number(c.despacho.despachoKg)

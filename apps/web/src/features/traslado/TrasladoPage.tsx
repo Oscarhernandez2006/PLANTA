@@ -108,8 +108,10 @@ function TablaProductos({
   pesoLabel = 'Peso (kg)',
   pesos,
   enPicking,
+  vacio = 'Aún no hay productos registrados en esta orden.',
 }: {
   items: ItemTraslado[];
+  vacio?: string;
   movimiento?: boolean;
   pesoLabel?: string;
   /** Muestra tara, bruto y neto de cada registro (Despacho Posta). */
@@ -122,7 +124,7 @@ function TablaProductos({
       a.productoCodigo.localeCompare(b.productoCodigo, 'es', { numeric: true }) ||
       a.createdAt.localeCompare(b.createdAt),
   );
-  if (!filas.length) return <Mensaje text="Aún no hay productos registrados en esta orden." />;
+  if (!filas.length) return <Mensaje text={vacio} />;
   return (
     <table className="w-full min-w-[44rem] text-sm tabular-nums">
       <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -453,7 +455,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const [orden, setOrden] = useState<O | null>(null);
   // Despacho Posta: arrume en la báscula (tara base + tara de cada etiqueta, salvo cero 0→) y se pistolean sus canastillas.
   const modoPesajeIndividual = Boolean(config.pesajeIndividualPorEtiqueta);
-  const [tabPosta, setTabPosta] = useState<'registro' | 'totales'>('registro');
+  const [tabPosta, setTabPosta] = useState<'registro' | 'reporte' | 'totales'>('registro');
   const [loteEscrito, setLoteEscrito] = useState('');
   // Posta: con el modo eliminar activo, cada código pistoleado sale de la orden.
   const [modoEliminar, setModoEliminar] = useState(false);
@@ -516,6 +518,17 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   );
 
   const lista = items.data ?? [];
+  // Posta: Registro = canastillas del arrume abierto; Reporte = las de arrumes ya confirmados (✓).
+  const idsArrume = useMemo(() => new Set((arrume?.items ?? []).map((i) => i.id)), [arrume]);
+  const listaRegistro = modoPesajeIndividual ? lista.filter((i) => idsArrume.has(i.id)) : lista;
+  const listaReporte = lista.filter((i) => !idsArrume.has(i.id));
+  const listaTab = !modoPesajeIndividual
+    ? lista
+    : tabPosta === 'registro'
+      ? listaRegistro
+      : tabPosta === 'reporte'
+        ? listaReporte
+        : lista;
   const estibaKg = Number(estiba) || 0;
   const totales = useMemo(
     () => ({
@@ -864,10 +877,6 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               <Trash2 className="size-4" />
               Cancelar
             </Button>
-            <Button className="h-11 px-4" onClick={terminarArrume} disabled={terminar.isPending || !arrume.canastillas}>
-              {terminar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Check className="size-5" />}
-              Confirmar arrume
-            </Button>
           </div>
         </div>
       )}
@@ -994,6 +1003,19 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         >
           {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
         </Button>
+        <Button
+          className="h-12 w-12 bg-emerald-600 p-0 text-white hover:bg-emerald-700"
+          onClick={terminarArrume}
+          disabled={!arrume || !arrume.canastillas || terminar.isPending}
+          title={
+            arrume
+              ? `Confirmar el arrume N.º ${arrume.numero}: sus canastillas pasan de Registro a Reporte`
+              : 'Sube el arrume a la báscula y pistolea sus canastillas para confirmarlo'
+          }
+          aria-label="Confirmar arrume"
+        >
+          {terminar.isPending ? <LoaderCircle className="size-6 animate-spin" /> : <Check className="size-6" strokeWidth={3} />}
+        </Button>
           </>
         )}
       </div>
@@ -1014,10 +1036,12 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             [
               ['ordenes', config.tabOrdenes],
               ['registro', 'Registro'],
+              ...(modoPesajeIndividual ? ([['reporte', 'Reporte']] as const) : []),
               ['totales', 'Totales'],
             ] as const
           ).map(([id, texto]) => {
             const activa = id !== 'ordenes' && tabPosta === id;
+            const cuenta = !modoPesajeIndividual ? null : id === 'registro' ? listaRegistro.length : id === 'reporte' ? listaReporte.length : null;
             return (
               <button
                 key={id}
@@ -1029,6 +1053,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                 )}
               >
                 {texto}
+                {cuenta != null && (
+                  <span className="ml-1.5 rounded-md bg-muted px-1.5 text-xs tabular-nums">{cuenta}</span>
+                )}
               </button>
             );
           })}
@@ -1038,12 +1065,25 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           <h3 className="shrink-0 pb-1.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Productos{' '}
             <span className="tabular-nums text-foreground">
-              ({lista.length} registro(s) · {agrupar(lista).length} referencia(s))
+              ({listaTab.length} registro(s) · {agrupar(listaTab).length} referencia(s))
             </span>
           </h3>
           <div className="scrollbar-app min-h-0 flex-1 overflow-auto rounded-lg border border-border">
-            {tabPosta === 'registro' ? (
-              <TablaProductos items={lista} pesos={modoPesajeIndividual} enPicking={codigosPicking} />
+            {tabPosta !== 'totales' ? (
+              <TablaProductos
+                items={listaTab}
+                pesos={modoPesajeIndividual}
+                enPicking={codigosPicking}
+                vacio={
+                  !modoPesajeIndividual
+                    ? undefined
+                    : tabPosta === 'registro'
+                      ? arrume
+                        ? `Pistolea las canastillas del arrume N.º ${arrume.numero} y confírmalo con ✓.`
+                        : 'Sube el arrume a la báscula, lee el peso y pistolea sus canastillas.'
+                      : 'Aún no hay arrumes confirmados en esta orden.'
+                }
+              />
             ) : !lista.length ? (
               <Mensaje text="Aún no hay productos registrados en esta orden." />
             ) : (

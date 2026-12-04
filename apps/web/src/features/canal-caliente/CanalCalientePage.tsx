@@ -1904,7 +1904,7 @@ function EditarPiezaDialog({
             ['Peso registrado', `${kg(pieza.pesoKg)} kg`],
             ['Pieza registrada', PIEZA_LABEL[pieza.pieza] ?? pieza.pieza],
             ['Tipo registrado', etiquetaTipo(pieza.canalAnimalTipo)],
-            ['Destino registrado', pieza.destino || '?'],
+            ['Destino registrado', pieza.destino || '—'],
           ].map(([titulo, valor]) => (
             <div key={titulo} className="min-w-0 px-3">
               <div className="text-xs font-semibold uppercase text-muted-foreground">{titulo}</div>
@@ -1971,7 +1971,7 @@ function EditarPiezaDialog({
               </div>
               {cambiaPieza && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Si la {PIEZA_LABEL[piezaSel]} de este animal ya est? pesada, las dos piezas se intercambian.
+                  Si la {PIEZA_LABEL[piezaSel]} de este animal ya está pesada, las dos piezas se intercambian.
                 </p>
               )}
             </div>

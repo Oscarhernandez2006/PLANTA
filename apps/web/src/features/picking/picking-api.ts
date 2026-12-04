@@ -242,6 +242,7 @@ export function useRepesarArrume(tipo: TipoPicking, ordenId: string) {
 }
 
 export function useAgregarArrume(tipo: TipoPicking, ordenId: string) {
+  const qc = useQueryClient();
   const invalidar = useInvalidarArrume(tipo, ordenId);
   return useMutation({
     mutationFn: async ({
@@ -266,6 +267,12 @@ export function useAgregarArrume(tipo: TipoPicking, ordenId: string) {
           dto,
         )
       ).data,
+    // El arrume actualizado entra al caché antes de recargar la lista (la etiqueta no "salta" a Reporte).
+    onSuccess: (r) =>
+      qc.setQueryData<{ arrume: Arrume | null; mermaKg?: number }>(['arrume', tipo, ordenId], (prev) => ({
+        ...prev,
+        arrume: r.arrume,
+      })),
     onSettled: invalidar,
   });
 }

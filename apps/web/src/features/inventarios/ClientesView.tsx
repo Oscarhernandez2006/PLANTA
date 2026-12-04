@@ -1,17 +1,16 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   Beef,
   Boxes,
   Building2,
-  ChevronDown,
   ChevronRight,
   ClipboardList,
   FileSpreadsheet,
   Inbox,
   LoaderCircle,
   Search,
-  Snowflake,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,14 +18,13 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { codigoBarras } from '../canal-caliente/canal-presinto-print';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import { formatOD } from '../registrar/orden-despacho-api';
 import { formatOP } from '../registrar/orden-produccion-api';
 import { formatOC } from '../registrar/orden-acondicionamiento-api';
 import { formatDC } from '../registrar/despacho-canales-api';
 import { formatOT } from '../registrar/orden-traslado-api';
-import { Productos, fecha, kg } from './BodegasTab';
+import { fecha, kg } from './BodegasTab';
 import { DIAS_VENCE, diasVence, SemaforoPill, semaforoGeneral, VenceChip } from './semaforo-ui';
 import { FiltroSelect } from './FiltroSelect';
 import { TrazabilidadCanalDialog } from './TrazabilidadCanalDialog';
@@ -35,6 +33,22 @@ import { TrazabilidadReciboDialog } from './TrazabilidadReciboDialog';
 import { fechaHora } from './trazabilidad-ui';
 import { descargarInventarioClienteExcel } from './inventario-cliente-export';
 import { descargarReporteInventario } from './inventario-reporte-export';
+import {
+  agruparOrdenesCanales,
+  agruparOrdenesProductos,
+  barcodeDe,
+  canalDespachada,
+  canalEnOrden,
+  canalProcesada,
+  DIAS_CANAL_ROJO,
+  diasCanal,
+  ordenarCanales,
+  PIEZA,
+  productoLibre,
+  type Canal,
+  type OrdenProductos,
+  type Producto,
+} from './ordenes-inventario';
 import { DescargasDesposte } from '../informes/DescargasDesposte';
 import {
   useBodegasDetalle,
@@ -48,8 +62,6 @@ import {
   type Semaforo,
 } from './api';
 
-type Canal = BodegaDetalle['canales'][number];
-type Producto = BodegaDetalle['productos'][number];
 type Subproducto = BodegaDetalle['subproductos'][number];
 
 // Módulo de subproductos en pruebas: se muestra como "Próximamente" sin datos.
@@ -67,9 +79,6 @@ interface ClienteResumen {
   conInventario?: boolean;
 }
 
-const PIEZA: Record<Canal['pieza'], string> = { canal: 'CANAL', cizq: 'CIZQ', cder: 'CDER' };
-const ORDEN_PIEZA: Record<Canal['pieza'], number> = { canal: 0, cizq: 1, cder: 2 };
-
 const CATEGORIA: Record<CavaSubproductoCategoria, { label: string; orden: number }> = {
   viscera_roja: { label: 'Vísceras rojas', orden: 0 },
   viscera_blanca: { label: 'Vísceras blancas', orden: 1 },
@@ -82,20 +91,8 @@ const kg0 = (n: number) => n.toLocaleString('es-CO', { maximumFractionDigits: 0 
 const cavaSubproducto = (cava: string | null) =>
   !cava ? '—' : cava === '3' ? 'SUBPRODUCTO DESPACHO' : `SUBPRODUCTO ${cava}`;
 
-/** En una orden activa (OD a proceso o DC sin cerrar): sigue en planta pero ya está asignada. */
-const canalEnOrden = (c: Canal) =>
-  !!((c.enOrden && !c.enOrden.cerrada) || (c.enDespacho && !c.enDespacho.cerrada));
-const canalDespachada = (c: Canal) => !!c.enDespacho?.cerrada;
-const canalProcesada = (c: Canal) => !!c.enOrden?.cerrada;
 const estadoCanal = (c: Canal) =>
   canalDespachada(c) ? 'despachada' : canalProcesada(c) ? 'procesada' : canalEnOrden(c) ? 'orden' : 'libre';
-const barcodeDe = (c: Canal) =>
-  c.recibo
-    ? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`
-    : c.canalTipo
-      ? codigoBarras({ lote: c.reference, turno: c.turno ?? c.sequence, canalTipo: c.canalTipo, pieza: c.pieza })
-      : '';
-const productoLibre = (p: Producto) => !p.despachoDc && !p.transformadoOc && !p.trasladoOt;
 const productoFuera = (p: Producto) => !!p.transformadoOc || p.despachoCerrado;
 
 function LotesAntiguos({ etiquetas }: { etiquetas: Producto[] }) {
@@ -143,16 +140,18 @@ function Kpi({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5 rounded-xl border bg-card px-4 py-3', alerta ? 'border-red-200' : 'border-border')}>
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <Icon className={cn('size-4', alerta ? 'text-red-600' : 'text-primary')} />
-        {titulo}
+    <div className={cn('flex min-w-0 flex-col gap-1 rounded-lg border bg-card px-3 py-1.5', alerta ? 'border-red-200' : 'border-border')}>
+      <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <Icon className={cn('size-3.5 shrink-0', alerta ? 'text-red-600' : 'text-primary')} />
+        <span className="truncate">{titulo}</span>
+        <span className={cn('ml-auto text-base font-bold normal-case tracking-normal tabular-nums text-foreground', alerta && 'text-red-600')}>{valor}</span>
       </div>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className={cn('text-xl font-bold sm:text-2xl tabular-nums', alerta && 'text-red-600')}>{valor}</span>
-        {sub && <span className="truncate text-sm text-muted-foreground">{sub}</span>}
-      </div>
-      {children}
+      {(sub || children) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          {sub && <span className="truncate">{sub}</span>}
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -262,7 +261,7 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
     );
 
   return (
-    <div className="grid gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[21rem_minmax(0,1fr)]">
+    <div className="grid gap-2 lg:h-full lg:min-h-0 lg:grid-cols-[19rem_minmax(0,1fr)]">
       {/* Clientes */}
       <section className="flex min-h-0 flex-col rounded-xl border border-border bg-card shadow-sm">
         <div className="space-y-2 border-b border-border p-3">
@@ -381,7 +380,6 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
   const cargando = queries.some((q) => q.isLoading);
   const errorBodega = queries.some((q) => q.isError);
   const [tab, setTab] = useState<TabDetalle | null>(destino ? 'productos' : null);
-  const [agrupar, setAgrupar] = useState<'producto' | 'orden'>('producto');
   const [exportando, setExportando] = useState(false);
   const [exportandoReporte, setExportandoReporte] = useState(false);
   const [errorExportacion, setErrorExportacion] = useState('');
@@ -443,15 +441,6 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
         cliente: cliente.nombre,
         nit: cliente.nit,
         bodega: nombreBodega,
-        porProducto: porProducto.map((p) => ({
-          codigo: p.codigo,
-          nombre: p.nombre,
-          unds: p.unds,
-          kg: p.kg,
-          disponibles: p.disponibles,
-          comprometidas: p.enProceso + p.enDespacho,
-          vence: p.vence,
-        })),
         productos,
         canales,
         subproductos,
@@ -478,13 +467,13 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
   }
 
   return (
-    <section className="flex min-h-0 flex-col gap-3">
+    <section className="flex min-h-0 flex-col gap-2">
       {/* Encabezado */}
-      <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <Building2 className="size-7 text-primary" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-bold uppercase">{cliente.nombre}</h2>
-          <p className="text-sm text-muted-foreground">{cliente.nit ? `NIT ${cliente.nit}` : 'Sin NIT registrado'}</p>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 shadow-sm">
+        <Building2 className="size-5 text-primary" />
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h2 className="truncate text-base font-bold uppercase">{cliente.nombre}</h2>
+          <p className="shrink-0 text-xs text-muted-foreground">{cliente.nit ? `NIT ${cliente.nit}` : 'Sin NIT registrado'}</p>
         </div>
         {cliente.bodegas.length ? (
           <label className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
@@ -495,7 +484,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
                 setProductoInicial(null);
                 setBodegaId(e.target.value);
               }}
-              className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-semibold normal-case text-foreground outline-none focus:border-primary"
+              className="h-8 rounded-lg border border-input bg-background px-2 text-sm font-semibold normal-case text-foreground outline-none focus:border-primary"
             >
               {cliente.bodegas.length > 1 && <option value="todas">Todas ({cliente.bodegas.length})</option>}
               {cliente.bodegas.map((b) => (
@@ -510,11 +499,11 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
             Bodega {cliente.bodegas[0]?.code} - {cliente.bodegas[0]?.nombre}
           </span>
         )}
-        <Button variant="outline" className="h-10" onClick={() => void exportar()} disabled={cargando || errorBodega || exportando || exportandoReporte}>
+        <Button variant="outline" size="sm" className="h-8" onClick={() => void exportar()} disabled={cargando || errorBodega || exportando || exportandoReporte}>
           {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
           Excel general
         </Button>
-        <Button variant="outline" className="h-10 text-red-700" onClick={() => setVerEliminadas(true)} title="Etiquetas eliminadas del inventario">
+        <Button variant="outline" size="sm" className="h-8 text-red-700" onClick={() => setVerEliminadas(true)} title="Etiquetas eliminadas del inventario">
           <Trash2 className="size-4" />
           Eliminadas
         </Button>
@@ -524,23 +513,19 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
       )}
 
       {/* Indicadores */}
-      <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
         <Kpi icon={Beef} titulo="Canales" valor={`${kg(canalesKg)} kg`} sub={`${enPlanta.length} piezas`}>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip className="bg-emerald-100 text-emerald-800">{enPlanta.length - canalesOrden} disponibles</Chip>
-            {canalesOrden > 0 && <Chip className="bg-amber-100 text-amber-800">{canalesOrden} en orden</Chip>}
-          </div>
+          <Chip className="bg-emerald-100 text-emerald-800">{enPlanta.length - canalesOrden} disponibles</Chip>
+          {canalesOrden > 0 && <Chip className="bg-amber-100 text-amber-800">{canalesOrden} en orden</Chip>}
         </Kpi>
         <Kpi icon={Boxes} titulo="Producto empacado" valor={`${kg(productosKg)} kg`} sub={`${enStock.length} etiquetas`}>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip className="bg-emerald-100 text-emerald-800">{kg(libresKg)} kg disponibles</Chip>
-            {enStock.length - libres.length > 0 && (
-              <Chip className="bg-amber-100 text-amber-800">{enStock.length - libres.length} en proceso/despacho</Chip>
-            )}
-            {productos.length > enStock.length && (
-              <Chip className="bg-sky-100 text-sky-800">{productos.length - enStock.length} despachados</Chip>
-            )}
-          </div>
+          <Chip className="bg-emerald-100 text-emerald-800">{kg(libresKg)} kg disp.</Chip>
+          {enStock.length - libres.length > 0 && (
+            <Chip className="bg-amber-100 text-amber-800">{enStock.length - libres.length} en proceso/despacho</Chip>
+          )}
+          {productos.length > enStock.length && (
+            <Chip className="bg-sky-100 text-sky-800">{productos.length - enStock.length} despachados</Chip>
+          )}
         </Kpi>
         {SUBPRODUCTOS_ACTIVO ? (
           <Kpi icon={ClipboardList} titulo="Subproductos" valor={`${kg(subKg)} kg`} sub={`${subUnd} und`} />
@@ -554,11 +539,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
           sub={porVencer + vencidas ? `etiquetas en ${DIAS_VENCE} días o vencidas` : 'nada por vencer'}
           alerta={porVencer + vencidas > 0}
         >
-          {vencidas > 0 && (
-            <div>
-              <Chip className="bg-red-600 text-white">{vencidas} vencidas</Chip>
-            </div>
-          )}
+          {vencidas > 0 && <Chip className="bg-red-600 text-white">{vencidas} vencidas</Chip>}
         </Kpi>
       </div>
 
@@ -590,34 +571,11 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
               </button>
             ))}
           </div>
-          {activa === 'productos' && (
-            <div className="ml-auto flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-              Agrupar por
-              <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-                {(['producto', 'orden'] as const).map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => {
-                      setProductoInicial(null);
-                      setAgrupar(a);
-                    }}
-                    className={cn(
-                      'h-8 rounded-md px-3 text-sm font-semibold normal-case transition-colors',
-                      agrupar === a ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {a === 'producto' ? 'Producto' : 'Orden'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {(activa === 'productos' || activa === 'canales') && (
             <Button
               variant="outline"
               size="sm"
-              className={activa === 'canales' ? 'ml-auto' : ''}
+              className="ml-auto"
               onClick={() => void exportarReporte(activa)}
               disabled={cargando || errorBodega || exportando || exportandoReporte || (activa === 'productos' ? !productos.length : !canales.length)}
               title="Exporta todo el inventario de la bodega seleccionada, sin aplicar la búsqueda"
@@ -645,13 +603,11 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
           ) : activa === 'productos' ? (
             !productos.length ? (
               <Vacio text="Este cliente no tiene producto empacado en esta bodega." />
-            ) : agrupar === 'producto' ? (
-              <ProductosPorProducto filas={porProducto} verTodo={verTodo} buscar={buscar} codigoInicial={productoInicial?.codigo} />
             ) : (
-              <ProductosPorOrden productos={productos} />
+              <ProductosPorOrden key={bodegaId} productos={productos} verTodo={verTodo} buscar={buscar} codigoInicial={productoInicial?.codigo} />
             )
           ) : activa === 'canales' ? (
-            !canales.length ? <Vacio text="No hay canales de este cliente en planta." /> : <CanalesTabla canales={canales} buscar={buscar} />
+            !canales.length ? <Vacio text="No hay canales de este cliente en planta." /> : <CanalesPorOrden key={bodegaId} canales={canales} buscar={buscar} />
           ) : !SUBPRODUCTOS_ACTIVO ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-10 text-center">
               <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">
@@ -726,265 +682,256 @@ function agruparPorProducto(productos: Producto[]): FilaProducto[] {
   return [...m.values()].sort((a, b) => b.kg - a.kg);
 }
 
-function ProductosPorProducto({ filas, verTodo, buscar, codigoInicial }: {
-  filas: FilaProducto[];
-  verTodo: boolean;
-  buscar: string;
-  codigoInicial?: string;
-}) {
-  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set(codigoInicial ? [codigoInicial] : []));
-  const filaInicial = useRef<HTMLTableRowElement>(null);
-  const desplazado = useRef(false);
-  const [busqueda, setBusqueda] = useState(buscar);
-  const [etiquetaId, setEtiquetaId] = useState<string | null>(null);
-  const [postaId, setPostaId] = useState<string | null>(null);
-  const q = busqueda.trim().toUpperCase();
-  const codigoQ = busqueda.replace(/\s/g, '').toUpperCase();
-  // Si no coincide el producto se buscan sus etiquetas por código de barras y se abren.
-  const visibles = filas.flatMap((f) => {
-    if (!q || f.codigo.includes(q) || f.nombre.toUpperCase().includes(q)) return [{ f, etiquetas: f.etiquetas, porCodigo: false }];
-    const etiquetas = f.etiquetas.filter((e) => (e.codigo ?? '').toUpperCase().includes(codigoQ));
-    return etiquetas.length ? [{ f, etiquetas, porCodigo: true }] : [];
-  });
-  useEffect(() => {
-    if (!desplazado.current && filaInicial.current) {
-      filaInicial.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      desplazado.current = true;
-    }
-  }, [filas, codigoInicial]);
-  const toggle = (codigo: string) =>
-    setAbiertos((prev) => {
-      const next = new Set(prev);
-      if (next.has(codigo)) next.delete(codigo);
-      else next.add(codigo);
-      return next;
-    });
-  const tot = visibles.reduce(
-    (s, { f }) => ({ unds: s.unds + f.unds, kg: s.kg + f.kg, disp: s.disp + f.disponibles, dispKg: s.dispKg + f.disponiblesKg }),
-    { unds: 0, kg: 0, disp: 0, dispKg: 0 },
-  );
+function estadoEtiqueta(e: Producto) {
+  if (e.despachoCerrado)
+    return (
+      <span className="font-semibold text-sky-800">
+        DESPACHADO · {formatDC(e.despachoDc!)}
+        {e.despachoCerradoAt && <span className="ml-1 font-normal text-muted-foreground">{fecha(e.despachoCerradoAt)}</span>}
+      </span>
+    );
+  if (e.transformadoOc) return <span className="font-semibold text-violet-700">TRANSFORMADO · {formatOC(e.transformadoOc)}</span>;
+  if (e.despachoDc) return <span className="font-semibold text-sky-700">EN DESPACHO · {formatDC(e.despachoDc)}</span>;
+  if (e.trasladoOt) return <span className="font-semibold text-amber-700">EN PROCESO · {formatOT(e.trasladoOt)}</span>;
+  return <span className="font-semibold text-emerald-700">DISPONIBLE</span>;
+}
 
+function BuscadorOrdenes({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="h-9 pl-8" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar código, producto o barcode" />
-        </div>
-        <p className="ml-auto text-sm text-muted-foreground">
-          {visibles.length} referencia(s) · <b className="tabular-nums text-foreground">{tot.unds}</b> und ·{' '}
-          <b className="tabular-nums text-foreground">{kg(tot.kg)}</b> kg
-        </p>
-      </div>
-      <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[40rem] text-sm">
-          <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <tr className="[&>th]:h-10 [&>th]:px-3">
-              <th className="w-8" />
-              <th>Código</th>
-              <th>Producto</th>
-              <th className="text-right">Und</th>
-              <th className="text-right">Kg</th>
-              <th className="text-right">Disponible</th>
-              <th>Comprometido</th>
-              <th>Vence</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {visibles.map(({ f, etiquetas, porCodigo }) => {
-              const abierto = porCodigo || abiertos.has(f.codigo);
-              return (
-                <Fragment key={f.codigo}>
-                  <tr
-                    ref={f.codigo === codigoInicial ? filaInicial : undefined}
-                    onClick={() => toggle(f.codigo)}
-                    className={cn('h-12 cursor-pointer transition-colors [&>td]:px-3', abierto ? 'bg-primary/5' : 'hover:bg-muted/40')}
-                  >
-                    <td className="text-muted-foreground">
-                      {abierto ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                    </td>
-                    <td className="font-semibold tabular-nums text-muted-foreground">{f.codigo}</td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold uppercase">
-                          {f.nombre}
-                          {f.congelado && <Snowflake className="ml-1.5 inline size-3.5 text-sky-600" />}
-                        </span>
-                        <LotesAntiguos etiquetas={f.etiquetas} />
-                      </div>
-                    </td>
-                    <td className="text-right tabular-nums">{f.unds}</td>
-                    <td className="text-right font-semibold tabular-nums">{kg(f.kg)}</td>
-                    <td className="text-right tabular-nums text-emerald-700">
-                      {f.disponibles} <span className="text-xs text-muted-foreground">· {kg(f.disponiblesKg)} kg</span>
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap gap-1">
-                        {f.enProceso > 0 && <Chip className="bg-amber-100 text-amber-800">{f.enProceso} en proceso</Chip>}
-                        {f.enDespacho > 0 && <Chip className="bg-sky-100 text-sky-800">{f.enDespacho} en despacho</Chip>}
-                        {verTodo && f.transformados > 0 && <Chip className="bg-violet-100 text-violet-800">{f.transformados} transformados</Chip>}
-                        {verTodo && f.despachados > 0 && <Chip className="bg-sky-600 text-white">{f.despachados} despachados</Chip>}
-                        {!f.enProceso && !f.enDespacho && !(verTodo && (f.transformados || f.despachados)) && (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <VenceChip iso={f.vence} />
-                        <SemaforoPill estado={semaforoGeneral(f.etiquetas.filter((e) => !productoFuera(e)).map((e) => e.semaforo))} />
-                      </div>
-                    </td>
-                  </tr>
-                  {abierto && (
-                    <tr>
-                      <td colSpan={8} className="bg-muted/20 p-0">
-                        <table className="w-full text-xs">
-                          <thead className="text-left uppercase text-muted-foreground">
-                            <tr className="[&>th]:px-3 [&>th]:py-1.5">
-                              <th className="pl-11">Código de barras</th>
-                              <th>Origen</th>
-                              <th>Tienda</th>
-                              <th className="text-right">Kg</th>
-                              <th>Conservación</th>
-                              <th>Empaque</th>
-                              <th>Vence</th>
-                              <th>Estado</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border/60">
-                            {etiquetas.map((e) => (
-                              <tr
-                                key={e.id}
-                                onClick={() => (e.rpNumber ? setPostaId(e.id) : setEtiquetaId(e.id))}
-                                title="Ver trazabilidad"
-                                className="cursor-pointer hover:bg-card [&>td]:px-3 [&>td]:py-1.5"
-                              >
-                                <td className="pl-11 font-mono font-semibold text-primary">{e.codigo ?? '—'}</td>
-                                <td className="tabular-nums">
-                                  {e.rpNumber
-                                    ? `RP${e.rpNumber}`
-                                    : e.ocNumber
-                                      ? `${formatOC(e.ocNumber)}${e.origenOt ? ` ← ${formatOT(e.origenOt)}` : ''}`
-                                      : e.opNumber
-                                        ? formatOP(e.opNumber)
-                                        : '—'}
-                                </td>
-                                <td className="uppercase">{e.tiendaCodigo ? `${e.tiendaCodigo} - ${e.tienda}` : e.tienda}</td>
-                                <td className="text-right font-semibold tabular-nums">{kg(e.netoKg)}</td>
-                                <td className="uppercase">{e.conservacion || '—'}</td>
-                                <td className="tabular-nums">{fecha(e.fechaEmpaque)}</td>
-                                <td>
-                                  <VenceChip iso={e.fechaVencimiento} resaltado />
-                                </td>
-                                <td>
-                                  {e.despachoCerrado ? (
-                                    <span className="font-semibold text-sky-800">
-                                      DESPACHADO · {formatDC(e.despachoDc!)}
-                                      {e.despachoCerradoAt && <span className="ml-1 font-normal text-muted-foreground">{fecha(e.despachoCerradoAt)}</span>}
-                                    </span>
-                                  ) : e.transformadoOc ? (
-                                    <span className="font-semibold text-violet-700">TRANSFORMADO · {formatOC(e.transformadoOc)}</span>
-                                  ) : e.despachoDc ? (
-                                    <span className="font-semibold text-sky-700">EN DESPACHO · {formatDC(e.despachoDc)}</span>
-                                  ) : e.trasladoOt ? (
-                                    <span className="font-semibold text-amber-700">EN PROCESO · {formatOT(e.trasladoOt)}</span>
-                                  ) : (
-                                    <span className="font-semibold text-emerald-700">DISPONIBLE</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
-          <tfoot className="sticky bottom-0 bg-muted font-semibold tabular-nums">
-            <tr className="h-10 [&>td]:px-3">
-              <td />
-              <td colSpan={2}>TOTAL</td>
-              <td className="text-right">{tot.unds}</td>
-              <td className="text-right">{kg(tot.kg)}</td>
-              <td className="text-right text-emerald-700">
-                {tot.disp} <span className="text-xs text-muted-foreground">· {kg(tot.dispKg)} kg</span>
-              </td>
-              <td colSpan={2} />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      {etiquetaId && <TrazabilidadEtiquetaDialog id={etiquetaId} onClose={() => setEtiquetaId(null)} />}
-      {postaId && <TrazabilidadReciboDialog tipo="posta" id={postaId} onClose={() => setPostaId(null)} />}
+    <div className="relative w-full sm:w-80">
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className="h-9 pl-8 pr-8" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          title="Limpiar búsqueda"
+        >
+          <X className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
 
-function ProductosPorOrden({ productos }: { productos: Producto[] }) {
-  const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
-  const ordenes = useMemo(() => {
-    const m = new Map<string, { key: string; titulo: string; date: string; productos: Producto[] }>();
-    for (const p of productos) {
-      const [key, titulo] = p.rpNumber
-        ? [`rp|${p.rpNumber}`, `Recibo en posta RP${p.rpNumber}`]
-        : p.ocNumber
-          ? [`oc|${p.ocNumber}`, `Orden de acondicionamiento ${formatOC(p.ocNumber)}`]
-          : p.opNumber
-            ? [`op|${p.opNumber}`, `Orden de producción ${formatOP(p.opNumber)}`]
-            : ['sin', 'Productos sin orden'];
-      const o = m.get(key) ?? { key, titulo, date: p.fechaEmpaque, productos: [] };
-      o.productos.push(p);
-      if (p.fechaEmpaque > o.date) o.date = p.fechaEmpaque;
-      m.set(key, o);
-    }
-    return [...m.values()].sort((a, b) => b.date.localeCompare(a.date));
-  }, [productos]);
-  const toggle = (k: string) =>
-    setAbiertos((prev) => {
-      const next = new Set(prev);
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
-    });
+/** Tarjeta de una orden en la lista: al hacer clic se entra a su detalle. */
+function TarjetaOrden({ titulo, subtitulo, onAbrir, children }: { titulo: string; subtitulo: ReactNode; onAbrir: () => void; children: ReactNode }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onAbrir}
+        className="group flex w-full flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold uppercase">{titulo}</span>
+          <span className="text-xs text-muted-foreground">{subtitulo}</span>
+        </span>
+        <span className="flex flex-wrap items-center justify-end gap-2 text-sm tabular-nums">{children}</span>
+        <ChevronRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+      </button>
+    </li>
+  );
+}
+
+/** Encabezado del detalle de una orden con el botón para volver a la lista. */
+function EncabezadoOrden({ titulo, subtitulo, onVolver, children }: { titulo: string; subtitulo?: ReactNode; onVolver: () => void; children?: ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-muted/30 px-3 py-2">
+      <Button variant="outline" size="sm" className="h-9" onClick={onVolver}>
+        <ArrowLeft className="size-4" />
+        Volver a las órdenes
+      </Button>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-bold uppercase">{titulo}</h3>
+        {subtitulo && <p className="text-xs text-muted-foreground">{subtitulo}</p>}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 text-sm tabular-nums">{children}</div>
+    </div>
+  );
+}
+
+const coincideEtiqueta = (e: Producto, q: string, codigoQ: string) =>
+  e.productoCodigo.toUpperCase() === q || e.productoNombre.toUpperCase().includes(q) || (e.codigo ?? '').toUpperCase().includes(codigoQ);
+
+function ProductosPorOrden({ productos, verTodo, buscar, codigoInicial }: {
+  productos: Producto[];
+  verTodo: boolean;
+  buscar: string;
+  codigoInicial?: string;
+}) {
+  const [busqueda, setBusqueda] = useState(codigoInicial ?? buscar);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const ordenes = useMemo(() => agruparOrdenesProductos(productos), [productos]);
+
+  const q = busqueda.trim().toUpperCase();
+  const codigoQ = busqueda.replace(/\s/g, '').toUpperCase();
+  // Si coincide la orden se lista completa; si no, se listan las órdenes que tienen etiquetas que coinciden.
+  const visibles = ordenes.flatMap((o) => {
+    if (!q || o.titulo.toUpperCase().includes(q)) return [{ o, coinciden: null as number | null }];
+    const n = o.productos.filter((e) => coincideEtiqueta(e, q, codigoQ)).length;
+    return n ? [{ o, coinciden: n }] : [];
+  });
+  const enPlanta = (lista: Producto[]) => lista.filter((e) => !e.despachoCerrado);
+  const tot = visibles.reduce(
+    (s, { o }) => {
+      const l = enPlanta(o.productos);
+      return { unds: s.unds + l.length, kg: s.kg + l.reduce((k, e) => k + e.netoKg, 0) };
+    },
+    { unds: 0, kg: 0 },
+  );
+
+  const actual = abierta ? ordenes.find((o) => o.key === abierta) : undefined;
+  if (actual) {
+    const porContenido = !!q && !actual.titulo.toUpperCase().includes(q);
+    return (
+      <DetalleOrdenProductos
+        key={actual.key}
+        orden={actual}
+        verTodo={verTodo}
+        busquedaInicial={porContenido ? busqueda : ''}
+        onVolver={() => setAbierta(null)}
+      />
+    );
+  }
 
   return (
-    <ul className="scrollbar-app h-full space-y-2 overflow-auto p-3">
-      {ordenes.map((o) => {
-        const abierto = abiertos.has(o.key);
-        const totalKg = o.productos.reduce((s, p) => s + p.netoKg, 0);
-        const libres = o.productos.filter(productoLibre).length;
-        return (
-          <li key={o.key} className="rounded-lg border border-border">
-            <button
-              type="button"
-              onClick={() => toggle(o.key)}
-              className={cn('flex w-full items-center gap-3 px-4 py-3 text-left', abierto ? 'bg-primary/5' : 'hover:bg-muted/40')}
-            >
-              {abierto ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold uppercase">{o.titulo}</span>
-                <span className="text-xs text-muted-foreground">Último empaque {fecha(o.date)}</span>
-              </span>
-              <span className="flex flex-wrap items-center justify-end gap-2 text-sm tabular-nums">
-                <span>{o.productos.length} etiquetas</span>
-                <b>{kg(totalKg)} kg</b>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <BuscadorOrdenes value={busqueda} onChange={setBusqueda} placeholder="Buscar orden, código, producto o barcode" />
+        <p className="ml-auto text-sm text-muted-foreground">
+          {visibles.length} orden(es) · <b className="tabular-nums text-foreground">{tot.unds}</b> und ·{' '}
+          <b className="tabular-nums text-foreground">{kg(tot.kg)}</b> kg
+        </p>
+      </div>
+      {!visibles.length ? (
+        <Vacio text="Ninguna orden coincide con la búsqueda." />
+      ) : (
+        <ul className="scrollbar-app min-h-0 flex-1 space-y-2 overflow-auto px-3 pb-3">
+          {visibles.map(({ o, coinciden }) => {
+            const stock = enPlanta(o.productos);
+            const libres = stock.filter(productoLibre).length;
+            const comprometidas = stock.length - libres - stock.filter((e) => e.transformadoOc).length;
+            const despachadas = o.productos.length - stock.length;
+            const referencias = new Set(o.productos.map((e) => e.productoCodigo)).size;
+            return (
+              <TarjetaOrden
+                key={o.key}
+                titulo={o.titulo}
+                subtitulo={`Último empaque ${fecha(o.date)} · ${referencias} referencia(s)`}
+                onAbrir={() => setAbierta(o.key)}
+              >
+                <LotesAntiguos etiquetas={o.productos} />
+                {coinciden != null && <Chip className="bg-primary/10 text-primary">{coinciden} coinciden</Chip>}
+                <span>{stock.length} und</span>
+                <b>{kg(stock.reduce((s, p) => s + p.netoKg, 0))} kg</b>
                 <Chip className="bg-emerald-100 text-emerald-800">{libres} disponibles</Chip>
-              </span>
-            </button>
-            {abierto && (
-              <div className="border-t border-border p-3">
-                {o.key.startsWith('op|') && o.productos[0]?.opNumber != null && <DescargasDesposte opNumber={o.productos[0].opNumber} />}
-                <Productos d={{ productos: o.productos }} />
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                {comprometidas > 0 && <Chip className="bg-amber-100 text-amber-800">{comprometidas} en proceso/despacho</Chip>}
+                {verTodo && despachadas > 0 && <Chip className="bg-sky-600 text-white">{despachadas} despachadas</Chip>}
+                <SemaforoPill estado={semaforoGeneral(o.productos.filter((e) => !productoFuera(e)).map((e) => e.semaforo))} />
+              </TarjetaOrden>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DetalleOrdenProductos({ orden, verTodo, busquedaInicial, onVolver }: {
+  orden: OrdenProductos;
+  verTodo: boolean;
+  busquedaInicial: string;
+  onVolver: () => void;
+}) {
+  const [busqueda, setBusqueda] = useState(busquedaInicial);
+  const [etiquetaId, setEtiquetaId] = useState<string | null>(null);
+  const [postaId, setPostaId] = useState<string | null>(null);
+  const q = busqueda.trim().toUpperCase();
+  const codigoQ = busqueda.replace(/\s/g, '').toUpperCase();
+  const etiquetas = q ? orden.productos.filter((e) => coincideEtiqueta(e, q, codigoQ)) : orden.productos;
+  const stockOrden = orden.productos.filter((e) => !e.despachoCerrado);
+  const stock = etiquetas.filter((e) => !e.despachoCerrado);
+  const totalKg = stock.reduce((s, p) => s + p.netoKg, 0);
+  const libres = stockOrden.filter(productoLibre).length;
+  const comprometidas = stockOrden.length - libres - stockOrden.filter((e) => e.transformadoOc).length;
+  const despachadas = orden.productos.length - stockOrden.length;
+  const opNumber = orden.key.startsWith('op|') ? orden.productos[0]?.opNumber : null;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <EncabezadoOrden
+        titulo={orden.titulo}
+        subtitulo={`Último empaque ${fecha(orden.date)} · ${new Set(orden.productos.map((e) => e.productoCodigo)).size} referencia(s)`}
+        onVolver={onVolver}
+      >
+        <span>{stockOrden.length} und</span>
+        <b>{kg(stockOrden.reduce((s, p) => s + p.netoKg, 0))} kg</b>
+        <Chip className="bg-emerald-100 text-emerald-800">{libres} disponibles</Chip>
+        {comprometidas > 0 && <Chip className="bg-amber-100 text-amber-800">{comprometidas} en proceso/despacho</Chip>}
+        {verTodo && despachadas > 0 && <Chip className="bg-sky-600 text-white">{despachadas} despachadas</Chip>}
+      </EncabezadoOrden>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <BuscadorOrdenes value={busqueda} onChange={setBusqueda} placeholder="Buscar código, producto o barcode" />
+        {opNumber != null && <DescargasDesposte opNumber={opNumber} />}
+        <p className="ml-auto text-sm text-muted-foreground">
+          {etiquetas.length} etiqueta(s) · <b className="tabular-nums text-foreground">{kg(totalKg)}</b> kg
+        </p>
+      </div>
+      {!etiquetas.length ? (
+        <Vacio text="Ninguna etiqueta de esta orden coincide con la búsqueda." />
+      ) : (
+        <div className="scrollbar-app min-h-0 flex-1 overflow-auto">
+          <table className="w-full min-w-[56rem] text-sm">
+            <thead className="sticky top-0 z-10 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <tr className="[&>th]:h-10 [&>th]:px-3">
+                <th>Código de barras</th>
+                <th>Código</th>
+                <th>Producto</th>
+                <th>Tienda</th>
+                <th className="text-right">Kg</th>
+                <th>Conservación</th>
+                <th>Empaque</th>
+                <th>Vence</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {etiquetas.map((e) => (
+                <tr
+                  key={e.id}
+                  onClick={() => (e.rpNumber ? setPostaId(e.id) : setEtiquetaId(e.id))}
+                  title="Ver trazabilidad"
+                  className="cursor-pointer hover:bg-muted/50 [&>td]:px-3 [&>td]:py-2"
+                >
+                  <td className="font-mono font-semibold text-primary">{e.codigo ?? '—'}</td>
+                  <td className="tabular-nums text-muted-foreground">{e.productoCodigo}</td>
+                  <td className="font-semibold uppercase">{e.productoNombre}</td>
+                  <td className="text-xs uppercase">{e.tiendaCodigo ? `${e.tiendaCodigo} - ${e.tienda}` : e.tienda}</td>
+                  <td className="text-right font-semibold tabular-nums">{kg(e.netoKg)}</td>
+                  <td className="text-xs uppercase">{e.conservacion || '—'}</td>
+                  <td className="tabular-nums">{fecha(e.fechaEmpaque)}</td>
+                  <td>
+                    <VenceChip iso={e.fechaVencimiento} resaltado />
+                  </td>
+                  <td className="text-xs">{estadoEtiqueta(e)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="sticky bottom-0 bg-muted font-semibold tabular-nums">
+              <tr className="h-10 [&>td]:px-3">
+                <td colSpan={4}>TOTAL · {stock.length} und</td>
+                <td className="text-right">{kg(totalKg)}</td>
+                <td colSpan={4} />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      {etiquetaId && <TrazabilidadEtiquetaDialog id={etiquetaId} onClose={() => setEtiquetaId(null)} />}
+      {postaId && <TrazabilidadReciboDialog tipo="posta" id={postaId} onClose={() => setPostaId(null)} />}
+    </div>
   );
 }
 
@@ -1036,6 +983,22 @@ function EstadoCanal({ c }: { c: Canal }) {
   return <span className="text-xs font-semibold text-emerald-700">DISPONIBLE</span>;
 }
 
+function DiasCanalChip({ c }: { c: Canal }) {
+  const d = diasCanal(c);
+  if (d == null) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span
+      title={`${d} día(s) en cava desde ${new Date(c.ingresoAt).toLocaleString('es-CO')}`}
+      className={cn(
+        'inline-block rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums',
+        d >= DIAS_CANAL_ROJO ? 'bg-red-600 text-white' : d === DIAS_CANAL_ROJO - 1 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800',
+      )}
+    >
+      {d} {d === 1 ? 'día' : 'días'}
+    </span>
+  );
+}
+
 function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string }) {
   const [busqueda, setBusqueda] = useState(buscar);
   const [tipo, setTipo] = useState('');
@@ -1055,22 +1018,16 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
     [canales],
   );
   const q = busqueda.replace(/\s/g, '').toUpperCase();
-  const filtradas = canales
-    .filter(
+  const filtradas = ordenarCanales(
+    canales.filter(
       (c) =>
         (!q || barcodeDe(c).toUpperCase().includes(q)) &&
         (!tipo || tipoDe(c) === tipo) &&
         (!pieza || c.pieza === pieza) &&
         (!cava || c.cava === cava) &&
         (!estado || estadoCanal(c) === estado),
-    )
-    .sort(
-      (a, b) =>
-        a.date.localeCompare(b.date) ||
-        a.reference - b.reference ||
-        a.sequence - b.sequence ||
-        ORDEN_PIEZA[a.pieza] - ORDEN_PIEZA[b.pieza],
-    );
+    ),
+  );
   const totalKg = filtradas.reduce((s, c) => s + c.pesoKg, 0);
 
   return (
@@ -1128,6 +1085,7 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
                 <th>Turno</th>
                 <th>Barcode</th>
                 <th>Fecha</th>
+                <th title={`En rojo desde ${DIAS_CANAL_ROJO} días en cava`}>Días</th>
                 <th>Tipo</th>
                 <th>Pieza</th>
                 <th>Cava</th>
@@ -1148,6 +1106,9 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
                   <td className="tabular-nums">{c.turno ?? '—'}</td>
                   <td className="font-mono tabular-nums">{barcodeDe(c) || '—'}</td>
                   <td className="tabular-nums">{fecha(c.date)}</td>
+                  <td>
+                    <DiasCanalChip c={c} />
+                  </td>
                   <td className="text-xs uppercase">
                     {c.recibo ? (
                       <span className="rounded-md bg-violet-100 px-1.5 py-0.5 font-bold text-violet-800">RECIBIDA</span>
@@ -1171,6 +1132,90 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
       )}
       {trazaId && <TrazabilidadCanalDialog piezaId={trazaId} onClose={() => setTrazaId(null)} />}
       {reciboId && <TrazabilidadReciboDialog tipo="canal" id={reciboId} onClose={() => setReciboId(null)} />}
+    </div>
+  );
+}
+
+function CanalesPorOrden({ canales, buscar }: { canales: Canal[]; buscar: string }) {
+  const [busqueda, setBusqueda] = useState(buscar);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const ordenes = useMemo(() => agruparOrdenesCanales(canales), [canales]);
+
+  const q = busqueda.trim().toUpperCase();
+  const codigoQ = busqueda.replace(/\s/g, '').toUpperCase();
+  const visibles = ordenes.flatMap((o) => {
+    if (!q || o.titulo.toUpperCase().includes(q)) return [{ o, coinciden: null as number | null }];
+    const n = o.canales.filter((c) => barcodeDe(c).toUpperCase().includes(codigoQ)).length;
+    return n ? [{ o, coinciden: n }] : [];
+  });
+  const enPlanta = (lista: Canal[]) => lista.filter((c) => !canalDespachada(c) && !canalProcesada(c));
+  const tot = visibles.reduce(
+    (s, { o }) => {
+      const l = enPlanta(o.canales);
+      return { piezas: s.piezas + l.length, kg: s.kg + l.reduce((k, c) => k + c.pesoKg, 0) };
+    },
+    { piezas: 0, kg: 0 },
+  );
+
+  const actual = abierta ? ordenes.find((o) => o.key === abierta) : undefined;
+  if (actual) {
+    const planta = enPlanta(actual.canales);
+    const enOrden = planta.filter(canalEnOrden).length;
+    const salieron = actual.canales.length - planta.length;
+    const porContenido = !!q && !actual.titulo.toUpperCase().includes(q);
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <EncabezadoOrden titulo={actual.titulo} subtitulo={`Fecha ${fecha(actual.date)}`} onVolver={() => setAbierta(null)}>
+          <span>{planta.length} piezas</span>
+          <b>{kg(planta.reduce((s, c) => s + c.pesoKg, 0))} kg</b>
+          <Chip className="bg-emerald-100 text-emerald-800">{planta.length - enOrden} disponibles</Chip>
+          {enOrden > 0 && <Chip className="bg-amber-100 text-amber-800">{enOrden} en orden</Chip>}
+          {salieron > 0 && <Chip className="bg-sky-600 text-white">{salieron} despachadas/procesadas</Chip>}
+        </EncabezadoOrden>
+        <div className="min-h-0 flex-1">
+          <CanalesTabla key={actual.key} canales={actual.canales} buscar={porContenido ? busqueda : ''} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <BuscadorOrdenes value={busqueda} onChange={setBusqueda} placeholder="Buscar orden (OB / RC) o barcode" />
+        <p className="ml-auto text-sm text-muted-foreground">
+          {visibles.length} orden(es) · <b className="tabular-nums text-foreground">{tot.piezas}</b> piezas ·{' '}
+          <b className="tabular-nums text-foreground">{kg(tot.kg)}</b> kg
+        </p>
+      </div>
+      {!visibles.length ? (
+        <Vacio text="Ninguna orden coincide con la búsqueda." />
+      ) : (
+        <ul className="scrollbar-app min-h-0 flex-1 space-y-2 overflow-auto px-3 pb-3">
+          {visibles.map(({ o, coinciden }) => {
+            const planta = enPlanta(o.canales);
+            const enOrden = planta.filter(canalEnOrden).length;
+            const salieron = o.canales.length - planta.length;
+            const animales = new Set(o.canales.map((c) => (c.recibo ? c.id : `${c.reference}|${c.sequence}`))).size;
+            return (
+              <TarjetaOrden
+                key={o.key}
+                titulo={o.titulo}
+                subtitulo={`Fecha ${fecha(o.date)} · ${o.canales[0]?.recibo ? `${o.canales.length} canal(es)` : `${animales} animal(es)`}`}
+                onAbrir={() => setAbierta(o.key)}
+              >
+                {coinciden != null && <Chip className="bg-primary/10 text-primary">{coinciden} coinciden</Chip>}
+                <span>{planta.length} piezas</span>
+                <b>{kg(planta.reduce((s, c) => s + c.pesoKg, 0))} kg</b>
+                <Chip className="bg-emerald-100 text-emerald-800">{planta.length - enOrden} disponibles</Chip>
+                {enOrden > 0 && <Chip className="bg-amber-100 text-amber-800">{enOrden} en orden</Chip>}
+                {salieron > 0 && <Chip className="bg-sky-600 text-white">{salieron} despachadas/procesadas</Chip>}
+                {planta.length > 0 && <SemaforoPill estado={semaforoGeneral(planta.map((c) => c.semaforo))} canal />}
+              </TarjetaOrden>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

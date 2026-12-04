@@ -187,6 +187,8 @@ export interface BodegaDetalle {
     observaciones: string | null;
     pesoKg: number;
     semaforo: Semaforo;
+    /** Momento en que la canal entró a cava (pesaje o cierre del recibo). */
+    ingresoAt: string;
     pesoFrioKg: number | null;
     /** OD a proceso: activa = sigue en cava; `cerrada` = ya salió a desposte (procesada). */
     enOrden: {
