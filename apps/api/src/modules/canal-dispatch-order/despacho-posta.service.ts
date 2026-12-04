@@ -121,6 +121,7 @@ export class DespachoPostaService {
         select: {
           id: true,
           netoKg: true,
+          taraKg: true,
           piezas: true,
           lote: true,
           productId: true,
@@ -151,6 +152,7 @@ export class DespachoPostaService {
         canastillaNumero: null,
         unds: p.piezas,
         netoEtiquetaKg: Number(p.netoKg),
+        taraEtiquetaKg: Number(p.taraKg),
         lote: p.lote || `RP${rp.receiptNumber}`,
       };
     }
@@ -166,6 +168,7 @@ export class DespachoPostaService {
           id: true,
           pieza: true,
           netoKg: true,
+          taraKg: true,
           productId: true,
           conditioningOrder: { select: { clienteId: true, ocNumber: true } },
           despacho: dcSelect,
@@ -191,6 +194,7 @@ export class DespachoPostaService {
         canastillaNumero: null,
         unds: 1,
         netoEtiquetaKg: Number(e.netoKg),
+        taraEtiquetaKg: Number(e.taraKg),
         lote: `OC${e.conditioningOrder.ocNumber}`,
       };
     }
@@ -205,6 +209,7 @@ export class DespachoPostaService {
           productId: true,
           unds: true,
           netoKg: true,
+          taraKg: true,
           productionOrder: { select: { clienteId: true, opNumber: true } },
           traslado: otSelect,
           despacho: dcSelect,
@@ -250,6 +255,7 @@ export class DespachoPostaService {
         canastillaNumero: c.numero,
         unds: c.unds ?? 0,
         netoEtiquetaKg: Number(c.netoKg ?? 0),
+        taraEtiquetaKg: Number(c.taraKg ?? 0),
         lote: `OP${c.productionOrder.opNumber}`,
       };
     }
@@ -260,6 +266,7 @@ export class DespachoPostaService {
         id: true,
         pieza: true,
         netoKg: true,
+        taraKg: true,
         productId: true,
         productionOrder: { select: { clienteId: true, opNumber: true } },
         traslado: otSelect,
@@ -298,6 +305,7 @@ export class DespachoPostaService {
       canastillaNumero: e.canastilla?.numero ?? null,
       unds: 1,
       netoEtiquetaKg: Number(e.netoKg),
+      taraEtiquetaKg: Number(e.taraKg),
       lote: `OP${e.productionOrder.opNumber}`,
     };
   }

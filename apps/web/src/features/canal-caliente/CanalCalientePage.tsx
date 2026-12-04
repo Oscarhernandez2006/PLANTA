@@ -1668,7 +1668,7 @@ function ReporteTab({
                 ? 'Seleccione una pieza del reporte para editarla'
                 : piezaSel.despachada
                   ? 'Esta pieza ya fue despachada: no se puede editar'
-                  : 'Editar el peso en caliente y el destino de la pieza seleccionada'
+                  : 'Editar peso, pieza, tipo y destino de la pieza seleccionada'
             }
           >
             <Pencil className="size-4" />
@@ -1749,7 +1749,7 @@ function ReporteTab({
                     <td className="text-right text-base font-semibold tabular-nums">
                       {p.ediciones > 0 && (
                         <span
-                          title={`Peso/destino corregido ${p.ediciones} ${p.ediciones === 1 ? 'vez' : 'veces'}`}
+                          title={`Pieza corregida ${p.ediciones} ${p.ediciones === 1 ? 'vez' : 'veces'}`}
                           className={cn(
                             'mr-2 rounded px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase',
                             seleccion === p.piezaId ? 'bg-white/20' : 'bg-amber-100 text-amber-800',
@@ -1799,7 +1799,7 @@ function ReporteTab({
   );
 }
 
-/** Corrige el peso en caliente y el destino de una pieza ya pesada (queda auditado). */
+/** Corrige el peso en caliente, destino, pieza y tipo de una pieza ya pesada (queda auditado). */
 function EditarPiezaDialog({
   pieza,
   onClose,
@@ -1812,14 +1812,25 @@ function EditarPiezaDialog({
   const editar = useEditarPiezaCanal();
   const [peso, setPeso] = useState(pieza.pesoKg.toFixed(2));
   const [destino, setDestino] = useState(pieza.destino ?? '');
+  const [piezaSel, setPiezaSel] = useState<CanalPiezaTipo>(pieza.pieza);
+  const [tipoSel, setTipoSel] = useState<CanalAnimalTipo | null>(pieza.canalAnimalTipo);
+  const [observaciones, setObservaciones] = useState(pieza.observaciones ?? '');
   const [reimprimir, setReimprimir] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Solo la media canal tiene dos piezas para elegir (CIZQ / CDER).
+  const piezasOpciones: CanalPiezaTipo[] =
+    pieza.canalTipo && pieza.canalTipo !== 'canal_completa' ? ['cizq', 'cder'] : [pieza.pieza];
   const pesoNum = Number(peso.replace(',', '.'));
   const pesoValido = Number.isFinite(pesoNum) && pesoNum > 0 && pesoNum < 10000;
   const cambiaPeso = pesoValido && Math.round(pesoNum * 100) !== Math.round(pieza.pesoKg * 100);
   const cambiaDestino = destino.trim().toUpperCase() !== (pieza.destino ?? '').toUpperCase();
-  const hayCambios = cambiaPeso || cambiaDestino;
+  const cambiaPieza = piezaSel !== pieza.pieza;
+  const cambiaTipo = tipoSel !== pieza.canalAnimalTipo;
+  const cambiaObs = observaciones.trim() !== (pieza.observaciones ?? '').trim();
+  const cambiaPrecinto = cambiaPeso || cambiaPieza || cambiaTipo;
+  const hayCambios = cambiaPrecinto || cambiaDestino || cambiaObs;
+  const etiquetaTipo = (t: CanalAnimalTipo | null) => (t ? CANAL_ANIMAL_TIPO_LABEL[t] : '—');
 
   function guardar() {
     if (!pesoValido) {
@@ -1827,7 +1838,7 @@ function EditarPiezaDialog({
       return;
     }
     if (!hayCambios) {
-      setError('No hay cambios: el peso y el destino son iguales a los registrados.');
+      setError('No hay cambios: los datos son iguales a los registrados.');
       return;
     }
     setError(null);
@@ -1836,12 +1847,23 @@ function EditarPiezaDialog({
         piezaId: pieza.piezaId,
         ...(cambiaPeso && { pesoKg: Math.round(pesoNum * 100) / 100 }),
         ...(cambiaDestino && { destino: destino.trim() }),
+        ...(cambiaPieza && { pieza: piezaSel }),
+        ...(cambiaTipo && tipoSel && { tipo: tipoSel }),
+        ...(cambiaObs && { observaciones: observaciones.trim() }),
       },
       {
         onSuccess: (r) =>
           onGuardado(
-            { ...pieza, pesoKg: r.pesoKg, destino: r.destino, ediciones: pieza.ediciones + 1 },
-            reimprimir && cambiaPeso,
+            {
+              ...pieza,
+              pesoKg: r.pesoKg,
+              destino: r.destino,
+              pieza: r.pieza,
+              canalAnimalTipo: r.tipo,
+              observaciones: r.observaciones,
+              ediciones: pieza.ediciones + 1,
+            },
+            reimprimir && cambiaPrecinto,
           ),
         onError: (err) =>
           setError(
@@ -1853,57 +1875,118 @@ function EditarPiezaDialog({
     );
   }
 
+  const opcion = (activa: boolean) =>
+    cn(
+      'h-11 rounded-md px-3 text-sm font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+      activa ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground',
+    );
+
   return (
     <Dialog
       open
       onClose={() => !editar.isPending && onClose()}
       title={`Editar ${PIEZA_LABEL[pieza.pieza] ?? pieza.pieza} · turno ${pieza.turno ?? pieza.consecutivo}`}
-      className="max-w-lg"
+      className="max-w-4xl"
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-          <div>
-            <div className="text-xs font-semibold uppercase text-muted-foreground">Peso registrado</div>
-            <div className="text-lg font-bold tabular-nums">{kg(pieza.pesoKg)} kg</div>
-          </div>
-          <div>
-            <div className="text-xs font-semibold uppercase text-muted-foreground">Destino registrado</div>
-            <div className="text-lg font-bold uppercase">{pieza.destino || '—'}</div>
-          </div>
+        <div className="grid grid-cols-4 divide-x divide-border rounded-lg border border-border bg-muted/40 py-2 text-sm">
+          {[
+            ['Peso registrado', `${kg(pieza.pesoKg)} kg`],
+            ['Pieza registrada', PIEZA_LABEL[pieza.pieza] ?? pieza.pieza],
+            ['Tipo registrado', etiquetaTipo(pieza.canalAnimalTipo)],
+            ['Destino registrado', pieza.destino || '?'],
+          ].map(([titulo, valor]) => (
+            <div key={titulo} className="min-w-0 px-3">
+              <div className="text-xs font-semibold uppercase text-muted-foreground">{titulo}</div>
+              <div className="truncate text-lg font-bold uppercase tabular-nums" title={valor}>
+                {valor}
+              </div>
+            </div>
+          ))}
         </div>
 
-        <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nuevo peso en caliente (kg)</span>
-          <Input
-            value={peso}
-            onChange={(e) => setPeso(soloDecimal(e.target.value))}
-            onFocus={(e) => e.currentTarget.select()}
-            inputMode="decimal"
-            autoFocus
-            className="mt-1 h-14 text-right text-2xl font-bold tabular-nums"
-          />
-        </label>
+        <div className="grid grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Nuevo peso en caliente (kg)
+              </span>
+              <Input
+                value={peso}
+                onChange={(e) => setPeso(soloDecimal(e.target.value))}
+                onFocus={(e) => e.currentTarget.select()}
+                inputMode="decimal"
+                autoFocus
+                className="mt-1 h-14 text-right text-2xl font-bold tabular-nums"
+              />
+            </label>
 
-        <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Destino</span>
-          <Input
-            value={destino}
-            onChange={(e) => setDestino(e.target.value)}
-            className="mt-1 h-12 text-base font-semibold uppercase"
-          />
-        </label>
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Destino</span>
+              <Input
+                value={destino}
+                onChange={(e) => setDestino(e.target.value)}
+                className="mt-1 h-12 text-base font-semibold uppercase"
+              />
+            </label>
 
-        {cambiaPeso && (
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={reimprimir}
-              onChange={(e) => setReimprimir(e.target.checked)}
-              className="size-4 accent-primary"
-            />
-            Reimprimir el precinto con el peso corregido
-          </label>
-        )}
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Observaciones</span>
+              <textarea
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                maxLength={500}
+                rows={3}
+                className="mt-1 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus:border-primary"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pieza</span>
+              <div className="mt-1 flex gap-1 rounded-lg bg-muted p-1">
+                {piezasOpciones.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPiezaSel(p)}
+                    disabled={piezasOpciones.length < 2}
+                    aria-pressed={piezaSel === p}
+                    className={cn('flex-1', opcion(piezaSel === p))}
+                  >
+                    {PIEZA_LABEL[p]}
+                  </button>
+                ))}
+              </div>
+              {cambiaPieza && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Si la {PIEZA_LABEL[piezaSel]} de este animal ya est? pesada, las dos piezas se intercambian.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tipo</span>
+              <div className="mt-1 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                {(Object.keys(CANAL_ANIMAL_TIPO_LABEL) as CanalAnimalTipo[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTipoSel(t)}
+                    aria-pressed={tipoSel === t}
+                    className={opcion(tipoSel === t)}
+                  >
+                    {CANAL_ANIMAL_TIPO_LABEL[t]}
+                  </button>
+                ))}
+              </div>
+              {cambiaTipo && pieza.canalTipo !== 'canal_completa' && (
+                <p className="mt-1 text-xs text-muted-foreground">El tipo es del animal: cambia en sus dos mitades.</p>
+              )}
+            </div>
+          </div>
+        </div>
 
         {hayCambios && (
           <p className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
@@ -1912,19 +1995,41 @@ function EditarPiezaDialog({
                 Peso: {kg(pieza.pesoKg)} kg → {kg(pesoNum)} kg.{' '}
               </>
             )}
+            {cambiaPieza && (
+              <>
+                Pieza: {PIEZA_LABEL[pieza.pieza]} → {PIEZA_LABEL[piezaSel]}.{' '}
+              </>
+            )}
+            {cambiaTipo && (
+              <>
+                Tipo: {etiquetaTipo(pieza.canalAnimalTipo)} → {etiquetaTipo(tipoSel)}.{' '}
+              </>
+            )}
             {cambiaDestino && (
               <>
-                Destino: {pieza.destino || '—'} → {destino.trim().toUpperCase() || '—'}.
+                Destino: {pieza.destino || '—'} → {destino.trim().toUpperCase() || '—'}.{' '}
               </>
-            )}{' '}
+            )}
+            {cambiaObs && <>Observaciones actualizadas.</>}{' '}
             Queda registrado quién hizo el cambio y a qué hora.
           </p>
         )}
 
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={editar.isPending}>
+        <div className="flex items-center gap-2 border-t border-border pt-4">
+          {cambiaPrecinto && (
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={reimprimir}
+                onChange={(e) => setReimprimir(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Reimprimir el precinto corregido
+            </label>
+          )}
+          <Button variant="outline" onClick={onClose} disabled={editar.isPending} className="ml-auto">
             Cancelar
           </Button>
           <Button onClick={guardar} disabled={editar.isPending || !hayCambios || !pesoValido}>

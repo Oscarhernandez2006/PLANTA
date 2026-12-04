@@ -428,13 +428,30 @@ export function useClasificarPieza() {
   });
 }
 
-/** Corrige el peso en caliente y/o el destino de una pieza pesada (queda auditado). */
+/** Corrige el peso en caliente, destino, pieza (CIZQ ↔ CDER) y/o tipo del animal de una pieza pesada (queda auditado). */
 export function useEditarPiezaCanal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ piezaId, ...body }: { piezaId: string; pesoKg?: number; destino?: string }) =>
+    mutationFn: async ({
+      piezaId,
+      ...body
+    }: {
+      piezaId: string;
+      pesoKg?: number;
+      destino?: string;
+      pieza?: CanalPiezaTipo;
+      tipo?: CanalAnimalTipo;
+      observaciones?: string;
+    }) =>
       (
-        await api.patch<{ ok: boolean; pesoKg: number; destino: string | null }>(
+        await api.patch<{
+          ok: boolean;
+          pesoKg: number;
+          destino: string | null;
+          pieza: CanalPiezaTipo;
+          tipo: CanalAnimalTipo | null;
+          observaciones: string | null;
+        }>(
           `/canal-caliente/piezas/${piezaId}/editar`,
           body,
         )

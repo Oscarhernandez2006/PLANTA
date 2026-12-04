@@ -185,6 +185,8 @@ export interface Arrume {
   taraCanastillaKg: number;
   taraEstibaKg: number;
   canastillas: number;
+  /** Suma de las taras descontadas por etiqueta (posta) o tara canastilla × canastillas (traslado). */
+  taraEtiquetasKg?: number;
   taraTotalKg: number;
   netoKg: number;
   netoEtiquetasKg: number;
@@ -251,6 +253,8 @@ export function useAgregarArrume(tipo: TipoPicking, ordenId: string) {
       pin?: string;
       pickingId?: string;
       loteEsperado?: string;
+      /** Cero activo (0→): no se descuenta la tara de la etiqueta. */
+      cero?: boolean;
     }) =>
       (
         await api.post<{

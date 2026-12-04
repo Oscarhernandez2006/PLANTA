@@ -1792,7 +1792,7 @@ model CanalPieza {
   @@map("canal_pieza")
 }
 
-// Corrección del peso en caliente y/o destino de una pieza ya pesada:
+// Corrección de una pieza ya pesada (peso, destino, pieza, tipo del animal u observaciones):
 // guarda cómo estaba antes, cómo quedó, quién y cuándo.
 model CanalPiezaEdicion {
   id              String   @id @default(uuid()) @db.Uuid
@@ -1801,6 +1801,12 @@ model CanalPiezaEdicion {
   pesoNuevoKg     Decimal  @map("peso_nuevo_kg") @db.Decimal(12, 2)
   destinoAnterior String?  @map("destino_anterior")
   destinoNuevo    String?  @map("destino_nuevo")
+  piezaAnterior         String? @map("pieza_anterior")
+  piezaNueva            String? @map("pieza_nueva")
+  tipoAnterior          String? @map("tipo_anterior")
+  tipoNuevo             String? @map("tipo_nuevo")
+  observacionesAnterior String? @map("observaciones_anterior")
+  observacionesNueva    String? @map("observaciones_nueva")
   editedById      String   @map("edited_by") @db.Uuid
   editedAt        DateTime @default(now()) @map("edited_at") @db.Timestamptz(6)
 

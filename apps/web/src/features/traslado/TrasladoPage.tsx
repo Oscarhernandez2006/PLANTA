@@ -55,8 +55,6 @@ import {
 } from '../picking/picking-api';
 import { CierreDespachoDialog } from '../guias-transporte/components';
 
-const TARAS = [1.5, 1.75, 1.8, 2.02, 0];
-
 /** Registro de Despacho Posta cuyo lote no es el escrito en la terminal. */
 const otroLote = (i: Pick<ItemTraslado, 'lote' | 'loteEsperado'>) =>
   !!i.loteEsperado && !!i.lote && i.loteEsperado.replace(/\s/g, '') !== i.lote.replace(/\s/g, '').toUpperCase();
@@ -450,7 +448,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const tipo = config.pickingTipo;
   const [vista, setVista] = useState<'ordenes' | 'orden'>('ordenes');
   const [orden, setOrden] = useState<O | null>(null);
-  // Despacho Posta: arrume en la báscula (cero + tara por canastilla) y se pistolean sus canastillas.
+  // Despacho Posta: arrume en la báscula (tara base + tara de cada etiqueta, salvo cero 0→) y se pistolean sus canastillas.
   const modoPesajeIndividual = Boolean(config.pesajeIndividualPorEtiqueta);
   const [tabPosta, setTabPosta] = useState<'registro' | 'totales'>('registro');
   const [loteEscrito, setLoteEscrito] = useState('');
@@ -478,9 +476,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
 
   const [codigo, setCodigo] = useState('');
   const { peso, setPeso, leyendo, error: errorBascula, leerBascula } = useBascula('0.00');
-  // Posta arranca sin tara (0.0); Traslado con la primera tara.
-  const taraInicial = modoPesajeIndividual ? 0 : TARAS[0];
-  const [tara, setTara] = useState(taraInicial);
+  // Posta: cero activo (0→) = no se descuenta la tara de cada etiqueta pistoleada.
+  const [cero, setCero] = useState(false);
+  // Posta: tara base del arrume (canastilla base), se descuenta una sola vez.
   const [estiba, setEstiba] = useState('0');
   const [alerta, setAlerta] = useState<{ id: number; texto: string; ok?: boolean } | null>(null);
   const [alertaDiferencia, setAlertaDiferencia] = useState<string | null>(null);
@@ -552,7 +550,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     setLoteEscrito('');
     setModoEliminar(false);
     setTabPosta('registro');
-    setTara(taraInicial);
+    setCero(false);
     setPeso('0.00');
     setEstiba('0');
     setVista('orden');
@@ -579,6 +577,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           pin,
           pickingId,
           loteEsperado: loteEscrito.trim() || undefined,
+          cero,
         });
         setCodigo('');
         if (otroLote(r.item)) {
@@ -746,12 +745,12 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const Icono = config.icono;
   const bloqueado = registrandoCodigo;
 
-  /** Posta: el cero (canastilla base) se descuenta una vez por arrume; si ya está abierto, se actualiza. */
-  function actualizarCero() {
+  /** Posta: la tara (canastilla base) se descuenta una vez por arrume; si ya está abierto, se actualiza. */
+  function actualizarTara() {
     if (!arrume || estibaKg === arrume.taraEstibaKg) return;
     repesar.mutate(
       { id: arrume.id, pesoBrutoKg: arrume.pesoBrutoKg, taraCanastillaKg: arrume.taraCanastillaKg, taraEstibaKg: estibaKg },
-      { onError: (err) => avisar(mensajeApi(err, 'No se pudo actualizar el cero del arrume.')) },
+      { onError: (err) => avisar(mensajeApi(err, 'No se pudo actualizar la tara del arrume.')) },
     );
   }
 
@@ -777,12 +776,12 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     enfocarCodigo();
   }
 
-  /** Posta: el peso de la báscula pasa a ser el bruto del arrume (con el cero y la tara elegidos). */
+  /** Posta: el peso de la báscula pasa a ser el bruto del arrume (con la tara base digitada). */
   function abrirArrumePosta() {
     if (confirmarBruto == null) return;
-    if (confirmarBruto - estibaKg <= 0) return avisar('El peso bruto debe ser mayor que el cero.');
+    if (confirmarBruto - estibaKg <= 0) return avisar('El peso bruto debe ser mayor que la tara.');
     iniciar.mutate(
-      { pesoBrutoKg: confirmarBruto, taraCanastillaKg: tara, taraEstibaKg: estibaKg },
+      { pesoBrutoKg: confirmarBruto, taraCanastillaKg: 0, taraEstibaKg: estibaKg },
       {
         onSuccess: (a) => {
           arrumeActual.current = a;
@@ -843,7 +842,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           {[
             { label: 'Bruto', valor: kg(arrume.pesoBrutoKg) },
             {
-              label: `Tara (${arrume.canastillas}×${arrume.taraCanastillaKg.toFixed(2)}${arrume.taraEstibaKg ? ` + ${arrume.taraEstibaKg.toFixed(2)}` : ''})`,
+              label: `Tara (etiquetas ${(arrume.taraEtiquetasKg ?? arrume.taraTotalKg - arrume.taraEstibaKg).toFixed(2)} + base ${arrume.taraEstibaKg.toFixed(2)})`,
               valor: kg(arrume.taraTotalKg),
             },
             { label: 'Neto báscula', valor: kg(arrume.netoKg), color: 'text-emerald-700' },
@@ -868,7 +867,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </div>
       )}
 
-      {/* Captura: Lote · Cero (canastilla base) · Código de barras · Quitar · Tara · Báscula · Leer báscula */}
+      {/* Captura: Lote · Cero · Código de barras · Quitar · Tara (canastilla base) · Báscula · Leer báscula */}
       <div className="flex shrink-0 flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
         {modoPesajeIndividual && (
           <>
@@ -884,21 +883,30 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-lg font-bold uppercase tabular-nums outline-none placeholder:font-normal focus:border-primary"
           />
         </div>
-        <div className="w-24">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cero (kg)</span>
-          <input
-            value={estiba}
-            onChange={(e) => setEstiba(soloDecimal(e.target.value))}
-            onFocus={(e) => e.currentTarget.select()}
-            onBlur={actualizarCero}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') enfocarCodigo();
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cero</span>
+          <button
+            type="button"
+            onClick={() => {
+              setCero((c) => !c);
+              enfocarCodigo();
             }}
-            inputMode="decimal"
-            title="Tara de la canastilla base: se descuenta una sola vez por arrume"
-            aria-label="Cero: tara de la canastilla base en kg"
-            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-right text-lg font-bold tabular-nums outline-none focus:border-primary"
-          />
+            aria-pressed={cero}
+            title={
+              cero
+                ? 'Cero activo: la tara de las etiquetas NO se descuenta del bruto. Presiona para desactivarlo.'
+                : 'Cero inactivo: se descuenta la tara de cada etiqueta del bruto. Presiona para activarlo.'
+            }
+            aria-label={cero ? 'Desactivar cero' : 'Activar cero'}
+            className={cn(
+              'mt-1 flex h-12 min-w-16 items-center justify-center rounded-lg border-2 px-3 text-lg font-bold tabular-nums transition-colors',
+              cero
+                ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            {cero ? '0→' : '0'}
+          </button>
         </div>
           </>
         )}
@@ -944,31 +952,21 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </Button>
         {modoPesajeIndividual && (
           <>
-        <div>
+        <div className="w-24">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tara (kg)</span>
-          <div className="mt-1 flex h-12 gap-1 rounded-lg bg-muted p-1">
-            {TARAS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => {
-                  setTara(t);
-                  enfocarCodigo();
-                }}
-                disabled={!!arrume}
-                title={arrume ? 'La tara se cambia en el siguiente arrume' : undefined}
-                aria-pressed={(arrume ? arrume.taraCanastillaKg : tara) === t}
-                className={cn(
-                  'rounded-md px-2 text-sm font-bold tabular-nums transition-colors disabled:cursor-not-allowed',
-                  (arrume ? arrume.taraCanastillaKg : tara) === t
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-card hover:text-foreground',
-                )}
-              >
-                {t === 0 ? '0.0' : t.toFixed(2)}
-              </button>
-            ))}
-          </div>
+          <input
+            value={estiba}
+            onChange={(e) => setEstiba(soloDecimal(e.target.value))}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={actualizarTara}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') enfocarCodigo();
+            }}
+            inputMode="decimal"
+            title="Tara de la canastilla base: se descuenta una sola vez por arrume"
+            aria-label="Tara de la canastilla base en kg"
+            className="mt-1 h-12 w-full rounded-lg border-2 border-input bg-background px-3 text-right text-lg font-bold tabular-nums outline-none focus:border-primary"
+          />
         </div>
         <div className="w-40">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Báscula (kg)</span>
@@ -1148,24 +1146,25 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                 <p className="truncate font-bold">{loteEscrito.trim() || '—'}</p>
               </div>
               <label className="block rounded-lg bg-muted px-3 py-2">
-                <span className="text-[11px] font-semibold uppercase text-muted-foreground">Cero (kg)</span>
+                <span className="text-[11px] font-semibold uppercase text-muted-foreground">Tara (kg)</span>
                 <input
                   value={estiba}
                   onChange={(e) => setEstiba(soloDecimal(e.target.value))}
                   onFocus={(e) => e.currentTarget.select()}
                   inputMode="decimal"
-                  aria-label="Cero: tara de la canastilla base en kg"
+                  aria-label="Tara de la canastilla base en kg"
                   className="w-full bg-transparent text-right font-bold tabular-nums outline-none"
                 />
               </label>
               <div className="rounded-lg bg-muted px-3 py-2 text-right">
-                <p className="text-left text-[11px] font-semibold uppercase text-muted-foreground">Tara canastilla</p>
-                <p className="font-bold tabular-nums">{tara === 0 ? '0.0' : tara.toFixed(2)}</p>
+                <p className="text-left text-[11px] font-semibold uppercase text-muted-foreground">Cero</p>
+                <p className="font-bold tabular-nums">{cero ? '0→ activo' : 'Inactivo'}</p>
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              A este bruto se le descuenta el cero una vez y, por cada etiqueta pistoleada, su peso neto y la tara de la
-              canastilla. Lo que quede es la merma del arrume.
+              A este bruto se le descuenta la tara una vez y, por cada etiqueta pistoleada, su peso neto
+              {cero ? ' (con el cero activo no se descuenta la tara de la etiqueta)' : ' y la tara de la etiqueta'}. Lo que
+              quede es la merma del arrume.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <Button variant="outline" className="h-12 text-base" onClick={() => setConfirmarBruto(null)}>

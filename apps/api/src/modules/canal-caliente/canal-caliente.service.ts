@@ -363,8 +363,8 @@ export class CanalCalienteService {
   }
 
   /**
-   * Corrige el peso en caliente y/o el destino de una pieza ya pesada,
-   * dejando registro de cómo estaba, cómo quedó, quién y cuándo.
+   * Corrige el peso en caliente, el destino, la pieza (CIZQ ↔ CDER) y/o el tipo del animal
+   * de una pieza ya pesada, dejando registro de quién y cuándo.
    */
   async editarPieza(ctx: AuthContext, piezaId: string, dto: EditarPiezaDto) {
     const pieza = await this.prisma.canalPieza.findFirst({
@@ -375,10 +375,13 @@ export class CanalCalienteService {
       select: {
         id: true,
         eventoId: true,
+        pieza: true,
         pesoKg: true,
         destino: true,
+        observaciones: true,
         despacho: { select: { id: true } },
         despachoCanal: { select: { id: true } },
+        evento: { select: { canalTipo: true, canalAnimalTipo: true } },
       },
     });
     if (!pieza) throw new NotFoundException('Pieza no encontrada.');
@@ -390,19 +393,57 @@ export class CanalCalienteService {
     const destinoAnterior = pieza.destino ?? null;
     const destinoNuevo =
       dto.destino !== undefined ? dto.destino.trim().toUpperCase() || null : destinoAnterior;
+    const piezaNueva = dto.pieza ?? pieza.pieza;
+    const tipoNuevo = dto.tipo ?? pieza.evento.canalAnimalTipo;
+    const obsAnterior = pieza.observaciones ?? null;
+    const obsNueva = dto.observaciones !== undefined ? dto.observaciones.trim() || null : obsAnterior;
     const cambiaPeso = Math.round(pesoNuevo * 100) !== Math.round(pesoAnterior * 100);
     const cambiaDestino = (destinoNuevo ?? '') !== (destinoAnterior ?? '');
-    if (!cambiaPeso && !cambiaDestino) {
-      throw new BadRequestException('No hay cambios: el peso y el destino son iguales a los registrados.');
+    const cambiaPieza = piezaNueva !== pieza.pieza;
+    const cambiaTipo = tipoNuevo !== pieza.evento.canalAnimalTipo;
+    const cambiaObs = (obsNueva ?? '') !== (obsAnterior ?? '');
+    if (!cambiaPeso && !cambiaDestino && !cambiaPieza && !cambiaTipo && !cambiaObs) {
+      throw new BadRequestException('No hay cambios: los datos son iguales a los registrados.');
+    }
+    if (cambiaPieza && !piezasEsperadas(pieza.evento.canalTipo).includes(piezaNueva)) {
+      throw new BadRequestException('La pieza no corresponde al tipo de canal del animal.');
+    }
+    // La otra mitad ya pesada con esa pieza: se intercambian.
+    const otra = cambiaPieza
+      ? await this.prisma.canalPieza.findFirst({
+          where: { eventoId: pieza.eventoId, pieza: piezaNueva },
+          select: { id: true, despacho: { select: { id: true } }, despachoCanal: { select: { id: true } } },
+        })
+      : null;
+    if (otra && (otra.despacho || otra.despachoCanal)) {
+      throw new BadRequestException(
+        `La ${piezaNueva.toUpperCase()} de este animal ya fue despachada: no se pueden intercambiar las piezas.`,
+      );
     }
     await this.prisma.$transaction(async (tx) => {
       // Optimista: si otro usuario la cambió mientras tanto, no se pisa.
       const r = await tx.canalPieza.updateMany({
-        where: { id: pieza.id, pesoKg: pieza.pesoKg, destino: pieza.destino },
-        data: { pesoKg: pesoNuevo, destino: destinoNuevo },
+        where: { id: pieza.id, pesoKg: pieza.pesoKg, destino: pieza.destino, pieza: pieza.pieza, observaciones: pieza.observaciones },
+        data: {
+          pesoKg: pesoNuevo,
+          destino: destinoNuevo,
+          observaciones: obsNueva,
+          // Con intercambio, pasa primero por 'canal' (libre en media canal) por el índice único.
+          ...(cambiaPieza && { pieza: otra ? CanalPiezaTipo.canal : piezaNueva }),
+        },
       });
       if (r.count !== 1) {
         throw new BadRequestException('La pieza cambió mientras la editabas. Vuelve a intentarlo.');
+      }
+      if (otra) {
+        await tx.canalPieza.update({ where: { id: otra.id }, data: { pieza: pieza.pieza } });
+        await tx.canalPieza.update({ where: { id: pieza.id }, data: { pieza: piezaNueva } });
+      }
+      if (cambiaTipo) {
+        await tx.ordenBeneficioEvento.update({
+          where: { id: pieza.eventoId },
+          data: { canalAnimalTipo: tipoNuevo },
+        });
       }
       await tx.canalPiezaEdicion.create({
         data: {
@@ -411,12 +452,15 @@ export class CanalCalienteService {
           pesoNuevoKg: pesoNuevo,
           destinoAnterior,
           destinoNuevo,
+          ...(cambiaPieza && { piezaAnterior: pieza.pieza, piezaNueva }),
+          ...(cambiaTipo && { tipoAnterior: pieza.evento.canalAnimalTipo, tipoNuevo }),
+          ...(cambiaObs && { observacionesAnterior: obsAnterior, observacionesNueva: obsNueva }),
           editedById: ctx.userId,
         },
       });
     });
-    if (cambiaPeso) await this.historico.sincronizarPorEvento(ctx.plantId, pieza.eventoId);
-    return { ok: true, pesoKg: pesoNuevo, destino: destinoNuevo };
+    if (cambiaPeso || cambiaTipo) await this.historico.sincronizarPorEvento(ctx.plantId, pieza.eventoId);
+    return { ok: true, pesoKg: pesoNuevo, destino: destinoNuevo, pieza: piezaNueva, tipo: tipoNuevo, observaciones: obsNueva };
   }
 
   /** Registra el peso de una pieza del canal de un animal. */

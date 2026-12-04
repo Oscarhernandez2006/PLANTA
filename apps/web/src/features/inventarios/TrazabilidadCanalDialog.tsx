@@ -394,16 +394,22 @@ function InformeCanal({
             />
             {t.canal.ediciones.length > 0 && (
               <Tabla
-                columnas={['Edición', 'Peso antes', 'Peso después', 'Destino antes', 'Destino después', 'Fecha y hora', 'Editado por']}
-                filas={t.canal.ediciones.map((x, i) => [
-                  `Edición ${i + 1}`,
-                  kgs(x.pesoAnteriorKg),
-                  kgs(x.pesoNuevoKg),
-                  x.destinoAnterior || '—',
-                  x.destinoNuevo || '—',
-                  fechaHora(x.at),
-                  x.por ?? '—',
-                ])}
+                columnas={['Edición', 'Cambios', 'Fecha y hora', 'Editado por']}
+                filas={t.canal.ediciones.map((x, i) => {
+                  const cambio = (campo: string, antes?: string | null, despues?: string | null) =>
+                    `${campo}: ${antes?.trim() || '—'} → ${despues?.trim() || '—'}`;
+                  const cambios = [
+                    x.pesoAnteriorKg !== x.pesoNuevoKg &&
+                      `Peso: ${kgs(x.pesoAnteriorKg)} → ${kgs(x.pesoNuevoKg)}`,
+                    (x.destinoAnterior ?? '') !== (x.destinoNuevo ?? '') &&
+                      cambio('Destino', x.destinoAnterior, x.destinoNuevo),
+                    x.piezaNueva && cambio('Pieza', x.piezaAnterior?.toUpperCase(), x.piezaNueva.toUpperCase()),
+                    x.tipoNuevo && cambio('Tipo', x.tipoAnterior?.toUpperCase(), x.tipoNuevo.toUpperCase()),
+                    (x.observacionesAnterior || x.observacionesNueva) &&
+                      cambio('Observaciones', x.observacionesAnterior, x.observacionesNueva),
+                  ].filter(Boolean);
+                  return [`Edición ${i + 1}`, cambios.join(' · ') || '—', fechaHora(x.at), x.por ?? '—'];
+                })}
               />
             )}
           </div>

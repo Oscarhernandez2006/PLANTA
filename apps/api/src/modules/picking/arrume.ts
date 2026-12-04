@@ -19,6 +19,7 @@ const lineaSelect = {
   codigo: true,
   unds: true,
   netoEtiquetaKg: true,
+  taraKg: true,
   createdAt: true,
   product: { select: { codigo: true, nombre: true } },
 } as const;
@@ -38,15 +39,23 @@ export const arrumeSelect = {
 
 export type ArrumeRow = Prisma.ArrumeGetPayload<{ select: typeof arrumeSelect }>;
 
-/** Totales del arrume: tara = tara por canastilla × canastillas pistoleadas + tara de la estiba. */
+/**
+ * Totales del arrume. Traslado: tara = tara por canastilla × canastillas + estiba. Posta: tara =
+ * tara de cada etiqueta pistoleada (0 si se pistoleó con el cero activo) + tara base del arrume.
+ */
 export function calcularArrume(a: ArrumeRow) {
   const items = [...a.despachoItems, ...a.trasladoItems];
   const canastillas = items.length;
-  const taraTotalKg = r2(Number(a.taraCanastillaKg) * canastillas + Number(a.taraEstibaKg));
+  const taraEtiquetasKg = r2(
+    a.canalDispatchOrderId
+      ? a.despachoItems.reduce((s, i) => s + Number(i.taraKg), 0)
+      : Number(a.taraCanastillaKg) * canastillas,
+  );
+  const taraTotalKg = r2(taraEtiquetasKg + Number(a.taraEstibaKg));
   const netoKg = r2(Number(a.pesoBrutoKg) - taraTotalKg);
   const netoEtiquetasKg = r2(items.reduce((s, i) => s + Number(i.netoEtiquetaKg), 0));
   const diferenciaKg = r2(netoKg - netoEtiquetasKg);
-  return { items, canastillas, taraTotalKg, netoKg, netoEtiquetasKg, diferenciaKg };
+  return { items, canastillas, taraEtiquetasKg, taraTotalKg, netoKg, netoEtiquetasKg, diferenciaKg };
 }
 
 export const excedeTolerancia = (diferenciaKg: number) => Math.abs(diferenciaKg) > TOLERANCIA_ARRUME_KG;

@@ -386,6 +386,12 @@ export interface TrazabilidadCanal {
       pesoNuevoKg: number;
       destinoAnterior: string | null;
       destinoNuevo: string | null;
+      piezaAnterior?: string | null;
+      piezaNueva?: string | null;
+      tipoAnterior?: string | null;
+      tipoNuevo?: string | null;
+      observacionesAnterior?: string | null;
+      observacionesNueva?: string | null;
       at: string;
       por: string | null;
     }[];

@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
@@ -65,6 +66,11 @@ export class AgregarArrumeDto {
   @IsString()
   @MaxLength(30)
   loteEsperado?: string;
+
+  /** Despacho posta: con el cero activo (0→) la tara de la etiqueta no se descuenta del bruto. */
+  @IsOptional()
+  @IsBoolean()
+  cero?: boolean;
 }
 
 export class AutorizarCierreDto {

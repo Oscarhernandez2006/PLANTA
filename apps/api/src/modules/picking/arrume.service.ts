@@ -82,6 +82,7 @@ export class ArrumeService {
       taraCanastillaKg: Number(a.taraCanastillaKg),
       taraEstibaKg: Number(a.taraEstibaKg),
       canastillas: r.canastillas,
+      taraEtiquetasKg: r.taraEtiquetasKg,
       taraTotalKg: r.taraTotalKg,
       netoKg: r.netoKg,
       netoEtiquetasKg: r.netoEtiquetasKg,
@@ -172,7 +173,9 @@ export class ArrumeService {
       tipo === 'posta'
         ? await this.posta.buscar(ctx, ordenId, codigo)
         : await this.traslado.buscarEtiqueta(ctx, ordenId, codigo);
-    const taraKg = Number(a.taraCanastillaKg);
+    // Posta: se descuenta la tara propia de la etiqueta, salvo con el cero activo (0→).
+    const taraKg =
+      'taraEtiquetaKg' in info ? (dto.cero ? 0 : r2(Number(info.taraEtiquetaKg) || 0)) : Number(a.taraCanastillaKg);
     // Hasta terminar el arrume cada etiqueta queda con su propio neto.
     const linea = {
       codigo: info.codigo,
