@@ -18,6 +18,7 @@ import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
+import { usePuede } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { printRaw } from '@/lib/device';
 import { codigoBarras, type PresintoTicketData } from '../canal-caliente/canal-presinto-print';
@@ -122,6 +123,7 @@ export function TrazabilidadEtiquetaDialog({
   const equipo = useDevice();
   const [pidiendoPin, setPidiendoPin] = useState(false);
   const eliminar = useEliminarEtiqueta();
+  const puedeEliminar = usePuede('/inventarios')('eliminar');
 
   if (canalId)
     return (
@@ -162,7 +164,7 @@ export function TrazabilidadEtiquetaDialog({
         !isLoading && (
           <div className="flex flex-wrap items-center gap-1.5">
             <Acciones codigo={t.etiqueta.codigo} onReimprimir={t.etiqueta.anulada ? undefined : reimprimir} onPdf={(m) => pdfEtiqueta(m, t)} />
-            {!t.etiqueta.anulada && (
+            {!t.etiqueta.anulada && puedeEliminar && (
               <Button
                 variant="outline"
                 size="sm"

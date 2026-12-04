@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { printRaw } from '@/lib/device';
+import { usePuede } from '@/lib/permisos';
 import { cn, formatFechaDia, plantToday, soloDecimal } from '@/lib/utils';
 import { useDevice } from '../device/device-context';
 import { SIN_IMPRESORA, useImpresoraEtiquetas } from '../rotulado/ui';
@@ -79,6 +80,7 @@ export function ReciboCanalesPage() {
   const crear = useCreateCanalReceiptItem(orden?.id ?? null);
   const borrar = useDeleteCanalReceiptItem(orden?.id ?? null);
   const cerrar = useCerrarCanalReceipt();
+  const puede = usePuede('/recibo-de-canales');
   const impresora = useImpresoraEtiquetas();
   const equipo = useDevice();
   const keyboard = useKeyboard();
@@ -269,6 +271,7 @@ export function ReciboCanalesPage() {
             </button>
           ))}
         </div>
+        {puede('cerrar') && (
         <Button
           variant="outline"
           className="h-12 px-5 text-base"
@@ -279,6 +282,7 @@ export function ReciboCanalesPage() {
           <Lock className="size-5" />
           Cerrar orden
         </Button>
+        )}
       </div>
 
       {vista === 'recibo' ? (
@@ -346,6 +350,7 @@ export function ReciboCanalesPage() {
                       <Printer className="size-4" />
                       Reimprimir
                     </Button>
+                    {puede('eliminar') && (
                     <Button
                       variant="outline"
                       className="h-9 border-red-200 text-red-700 hover:bg-red-50"
@@ -354,6 +359,7 @@ export function ReciboCanalesPage() {
                       <Trash2 className="size-4" />
                       Eliminar
                     </Button>
+                    )}
                   </div>
                 )}
               </div>

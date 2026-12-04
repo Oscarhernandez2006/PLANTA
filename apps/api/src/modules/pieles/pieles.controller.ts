@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PielesService } from './pieles.service';
 import { EditarPielDto, RegistrarPielDto } from './dto/registrar-piel.dto';
 import { RegistrarLoteDto } from './dto/registrar-lote.dto';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('pieles')
@@ -34,6 +35,7 @@ export class PielesController {
     return this.service.loteDetail(user, id);
   }
 
+  @RequiereAccion('/pieles', 'cerrar')
   @Patch('lotes/:id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,
@@ -60,6 +62,7 @@ export class PielesController {
     return this.service.registrar(user, dto);
   }
 
+  @RequiereAccion('/pieles', 'editar')
   @Patch(':eventoId')
   editar(
     @CurrentUser() user: AuthContext,

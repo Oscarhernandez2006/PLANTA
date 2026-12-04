@@ -196,11 +196,11 @@ function Canales({ d }: { d: BodegaDetalle }) {
         <div className="scrollbar-app max-h-80 overflow-auto rounded-md border border-border">
           <table className="w-full border-collapse text-sm tabular-nums xl:table-fixed">
             <colgroup>
-              {[6, 5, 9, 9, 7, 6, 7, 15, 9, 9, 18].map((ancho, i) => <col key={i} style={{ width: `${ancho}%` }} />)}
+              {[6, 5, 9, 9, 7, 6, 7, 17, 10, 24].map((ancho, i) => <col key={i} style={{ width: `${ancho}%` }} />)}
             </colgroup>
             <thead className="sticky top-0 bg-muted">
               <tr>
-                {['Lote', 'Animal', 'Barcode', 'Fecha', 'Tipo', 'Pieza', 'Cava', 'Destino', 'Caliente (kg)', 'Frío (kg)', 'Estado'].map((c) => (
+                {['Lote', 'Animal', 'Barcode', 'Fecha', 'Tipo', 'Pieza', 'Cava', 'Destino', 'Caliente (kg)', 'Estado'].map((c) => (
                   <th key={c} className={cn(th, 'xl:whitespace-normal xl:break-words')}>{c}</th>
                 ))}
               </tr>
@@ -228,7 +228,6 @@ function Canales({ d }: { d: BodegaDetalle }) {
                   <td className={cn(td, 'xl:whitespace-normal xl:break-words')}>{c.cava ?? '—'}</td>
                   <td className={cn(td, 'xl:whitespace-normal xl:break-words')}>{c.destino || '—'}</td>
                   <td className={cn(td, 'text-right xl:whitespace-normal xl:break-words')}>{kg(c.pesoKg)}</td>
-                  <td className={cn(td, 'text-right xl:whitespace-normal xl:break-words')}>{c.pesoFrioKg == null ? '—' : kg(c.pesoFrioKg)}</td>
                   <td className={cn(td, 'xl:whitespace-normal xl:break-words')}>
                     {c.enOrden?.cerrada ? (
                       <span className="rounded-sm bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">

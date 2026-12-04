@@ -22,6 +22,7 @@ import {
 } from './dto/create-canal-receipt-item.dto';
 import { QueryCanalReceiptDto } from './dto/query-canal-receipt.dto';
 import { CanalReceiptService } from './canal-receipt.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('canal-receipts')
@@ -49,6 +50,7 @@ export class CanalReceiptController {
     return this.service.findAll(user, query);
   }
 
+  @RequiereAccion('/recibo-de-canales', 'eliminar')
   @Delete('items/:itemId')
   deleteItem(
     @CurrentUser() user: AuthContext,
@@ -72,6 +74,7 @@ export class CanalReceiptController {
     return this.service.destino(user, id);
   }
 
+  @RequiereAccion('/recibo-de-canales', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,

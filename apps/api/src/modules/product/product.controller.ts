@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
 import { ProductService } from './product.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('products')
@@ -46,6 +47,7 @@ export class ProductController {
     return this.service.create(user, dto);
   }
 
+  @RequiereAccion('/productos', 'editar')
   @Patch(':id')
   update(
     @CurrentUser() user: AuthContext,

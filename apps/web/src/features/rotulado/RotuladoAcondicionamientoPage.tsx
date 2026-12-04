@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, LayoutGrid, List, LoaderCircle, Printer, RefreshCw, Search, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePuede } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { useTiendas, type Tienda } from '../clientes/api';
 import type { ProductoAsignado } from '../conservacion/api';
@@ -111,7 +112,7 @@ function OrdenesAcondLista({
   onRefresh: () => void;
   seleccionadaId: string | null;
   onSelect: (o: OrdenAcondicionamiento) => void;
-  onReimpresion: () => void;
+  onReimpresion?: () => void;
 }) {
   const [busqueda, setBusqueda] = useState('');
   const [vista, setVista] = useState<'lista' | 'tarjetas'>(() => (localStorage.getItem(VISTA_KEY) === 'tarjetas' ? 'tarjetas' : 'lista'));
@@ -136,10 +137,12 @@ function OrdenesAcondLista({
         <span className="text-sm text-muted-foreground">
           {visibles.length} {visibles.length === 1 ? 'orden activa' : 'órdenes activas'}
         </span>
-        <Button variant="outline" className="h-11" onClick={onReimpresion}>
-          <Printer className="size-4" />
-          Reimpresión
-        </Button>
+        {onReimpresion && (
+          <Button variant="outline" className="h-11" onClick={onReimpresion}>
+            <Printer className="size-4" />
+            Reimpresión
+          </Button>
+        )}
         <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
           {(
             [
@@ -255,6 +258,7 @@ export function RotuladoAcondicionamientoPage() {
   const [tienda, setTienda] = useState<Tienda | null>(null);
   const [producto, setProducto] = useState<ProductoAsignado | null>(null);
   const ordenes = useOrdenesAcondicionamientoActivas();
+  const puedeReimprimir = usePuede('/rotulado-acondicionamiento')('reimprimir');
   // Para Inyectado: productos del traslado, para no elegir de todo el catálogo.
   const resumen = useResumenAcondicionamiento(orden?.id ?? '');
   const productosInyectado = orden?.proceso === 'inyectado' ? (resumen.data?.recibido ?? []).map((r) => r.productId) : undefined;
@@ -278,7 +282,7 @@ export function RotuladoAcondicionamientoPage() {
           onRefresh={() => void ordenes.refetch()}
           seleccionadaId={orden?.id ?? null}
           onSelect={elegirOrden}
-          onReimpresion={() => setTab('reimpresion')}
+          onReimpresion={puedeReimprimir ? () => setTab('reimpresion') : undefined}
         />
       </div>
     );
@@ -314,7 +318,7 @@ export function RotuladoAcondicionamientoPage() {
         )}
         <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
           {vistas
-            .filter((v) => !v.requiereOrden || orden)
+            .filter((v) => (!v.requiereOrden || orden) && (v.key !== 'reimpresion' || puedeReimprimir))
             .map((v) => (
               <button
                 key={v.key}
@@ -331,7 +335,7 @@ export function RotuladoAcondicionamientoPage() {
         </div>
       </div>
 
-      {tab === 'reimpresion' ? (
+      {tab === 'reimpresion' && puedeReimprimir ? (
         <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden">
           <ReimpresionAcondicionamiento />
         </div>

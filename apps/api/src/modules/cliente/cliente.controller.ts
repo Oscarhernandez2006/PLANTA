@@ -19,6 +19,7 @@ import { ClienteService } from './cliente.service';
 import { BodegaService } from './bodega.service';
 import { TiendaService } from './tienda.service';
 import { PuntoEnvioService } from './punto-envio.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('clientes')
@@ -40,6 +41,7 @@ export class ClienteController {
     return this.puntos.create(id, dto);
   }
 
+  @RequiereAccion('/clientes', 'editar')
   @Patch('puntos-envio/:puntoId')
   updatePuntoEnvio(
     @Param('puntoId', ParseUUIDPipe) puntoId: string,
@@ -63,6 +65,7 @@ export class ClienteController {
     return this.bodegas.create(id, dto);
   }
 
+  @RequiereAccion('/clientes', 'editar')
   @Patch('bodegas/:bodegaId')
   updateBodega(
     @Param('bodegaId', ParseUUIDPipe) bodegaId: string,
@@ -96,6 +99,7 @@ export class ClienteController {
     return this.service.create(dto);
   }
 
+  @RequiereAccion('/clientes', 'editar')
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateClienteDto) {
     return this.service.update(id, dto);
@@ -116,6 +120,7 @@ export class ClienteController {
     return this.tiendas.create(id, dto);
   }
 
+  @RequiereAccion('/clientes', 'editar')
   @Patch('tiendas/:tiendaId')
   updateTienda(
     @Param('tiendaId', ParseUUIDPipe) tiendaId: string,

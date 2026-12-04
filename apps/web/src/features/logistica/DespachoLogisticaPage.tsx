@@ -15,6 +15,7 @@ import {
 import { useBascula } from '@/components/bascula/Bascula';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import { useAuth } from '../auth/auth-context';
 import { descargarGuiaDespacho } from '../guias-transporte/api';
 import { CierreDespachoDialog } from '../guias-transporte/components';
@@ -66,6 +67,7 @@ const CONFIG_POSTA: ConfigRegistroProductos<OrdenDespachoCanales> = {
   useQuitar: useQuitarProductoPosta,
   cierreDespacho: true,
   pickingTipo: 'posta',
+  modulo: '/despacho-posta',
   pesajeIndividualPorEtiqueta: true,
 };
 
@@ -90,6 +92,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
   const quitar = useQuitarItemDespachoCanales(orden?.id ?? null);
   const pesar = usePesarItemDespachoCanales(orden?.id ?? null);
   const { user } = useAuth();
+  const puede = usePuede(`/despacho-${tipo}`);
   const [descargando, setDescargando] = useState(false);
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [seleccionadoId, setSeleccionadoId] = useState<string | null>(null);
@@ -262,7 +265,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
               ))}
             </div>}
             <ReporteMerma items={items} orden={formatDC(orden.dcNumber)} cliente={orden.cliente.concepto} proceso={titulo} errorCarga={itemsQuery.isError} />
-            {orden.status === 'activo' ? <Button
+            {orden.status === 'activo' ? puede('cerrar') && <Button
               variant="outline"
               className="h-12 px-5 text-base"
               onClick={() => setConfirmarCierre(true)}
@@ -309,7 +312,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
                 guardando={pesar.isPending}
                 onGuardarCorreccion={() => void guardarPeso()}
                 quitando={quitar.isPending}
-                onQuitar={() => seleccionado && quitarItem(seleccionado)}
+                onQuitar={puede('eliminar') ? () => seleccionado && quitarItem(seleccionado) : undefined}
                 onCancelar={() => seleccionar(null)}
                 pesoLabel="Peso de despacho"
                 ayuda="Si hay un peso en el campo, la canal se agrega con ese peso de despacho; si no, sale con su peso en caliente y la puedes pesar después tocando la fila."

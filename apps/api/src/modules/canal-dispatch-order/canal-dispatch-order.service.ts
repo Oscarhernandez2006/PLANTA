@@ -7,6 +7,7 @@ import {
 import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
+import { asegurarAccion, type Accion } from '../../common/auth/acciones';
 import { parseCanalBarcode } from '../../common/canal-barcode';
 import { barcodeDe, itemInclude, itemRow } from '../dispatch-order/dispatch-order.service';
 import {
@@ -297,6 +298,7 @@ export class CanalDispatchOrderService {
    */
   async cerrar(ctx: AuthContext, id: string, dto: CerrarCanalDispatchOrderDto) {
     const dc = await this.orden(ctx, id);
+    await this.asegurarAccionDespacho(ctx, { id: dc.id }, 'cerrar');
     if (dc.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
@@ -410,6 +412,11 @@ export class CanalDispatchOrderService {
 
   /** Deshace el despacho por error: la canal vuelve a su cava de origen. */
   async removeItem(ctx: AuthContext, itemId: string) {
+    await this.asegurarAccionDespacho(
+      ctx,
+      { OR: [{ items: { some: { id: itemId } } }, { canalesRecibidas: { some: { id: itemId } } }] },
+      'eliminar',
+    );
     const recibida = await this.recibidaEnOrden(ctx, itemId);
     if (recibida) {
       await this.prisma.canalReceiptItem.update({
@@ -427,6 +434,15 @@ export class CanalDispatchOrderService {
       }),
     ]);
     return { ok: true };
+  }
+
+  /** Cada tipo de orden DC es un módulo distinto: /despacho-caliente, /despacho-frio o /despacho-posta. */
+  private async asegurarAccionDespacho(ctx: AuthContext, where: Prisma.CanalDispatchOrderWhereInput, accion: Accion) {
+    const dc = await this.prisma.canalDispatchOrder.findFirst({
+      where: { ...where, plantId: ctx.plantId },
+      select: { tipo: true },
+    });
+    if (dc) await asegurarAccion(this.prisma, ctx, `/despacho-${dc.tipo}`, accion);
   }
 
   private async itemActivo(ctx: AuthContext, itemId: string) {

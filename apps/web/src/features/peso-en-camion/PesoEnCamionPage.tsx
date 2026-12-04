@@ -50,6 +50,7 @@ import {
 import { downloadReciboPdf } from './recibo-print';
 import { readScale, getSavedScalePort, getSavedScaleBaud } from '@/lib/device';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 
 function kg(n: number) {
   return n.toLocaleString('es-CO', {
@@ -84,6 +85,7 @@ function nombreGuia(g: PesoCamionGuia) {
 export function PesoEnCamionPage() {
   const keyboard = useKeyboard();
   const { user } = useAuth();
+  const puede = usePuede('/peso-en-camion');
   const [tab, setTab] = useState('guias');
 
   const [fecha, setFecha] = useState(today());
@@ -517,6 +519,7 @@ export function PesoEnCamionPage() {
             <Eraser className="size-5" />
           </Button>
           <span className="mx-1 hidden h-10 w-px bg-border sm:block" />
+          {puede('editar') && (
           <Button
             variant="outline"
             size="icon"
@@ -527,6 +530,7 @@ export function PesoEnCamionPage() {
           >
             <Pencil className="size-5" />
           </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -537,6 +541,7 @@ export function PesoEnCamionPage() {
           >
             <Printer className="size-5" />
           </Button>
+          {puede('cerrar') && (
           <Button
             variant="outline"
             size="icon"
@@ -547,6 +552,8 @@ export function PesoEnCamionPage() {
           >
             <Lock className="size-5" />
           </Button>
+          )}
+          {puede('eliminar') && (
           <Button
             variant="outline"
             size="icon"
@@ -561,6 +568,7 @@ export function PesoEnCamionPage() {
               <Trash2 className="size-5" />
             )}
           </Button>
+          )}
           <Button
             variant="outline"
             size="icon"

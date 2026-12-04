@@ -82,7 +82,6 @@ export async function descargarInventarioClienteExcel(d: {
       { header: 'Tipo', width: 14 },
       { header: 'Cava', width: 14 },
       { header: 'Caliente (kg)', width: 13 },
-      { header: 'Frío (kg)', width: 11 },
       { header: 'Estado', width: 22 },
     ],
     d.canales.map((c) => [
@@ -92,7 +91,6 @@ export async function descargarInventarioClienteExcel(d: {
       c.recibo ? 'RECIBIDA' : (c.canalAnimalTipo ?? '').toUpperCase(),
       c.cava ?? '',
       c.pesoKg,
-      c.pesoFrioKg,
       c.enDespacho
         ? `${c.enDespacho.cerrada ? 'DESPACHADA' : 'EN DESPACHO'} DC${c.enDespacho.dcNumber}`
         : c.enOrden

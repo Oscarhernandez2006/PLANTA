@@ -6,6 +6,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { Combobox } from '@/components/ui/combobox';
 import { Input, Label } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { moduloDeRuta, tieneAccion } from '@/lib/permisos';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { usePuntosEnvio } from '../clientes/api';
 import { useConductores } from '../peso-en-camion/api';
@@ -513,6 +515,8 @@ export function CierreDespachoDialog({
     camiones.every((c, k) => camionValido(recientes.length ? c : { ...c, nueva: true }) && tiendas.some((t) => asignadas[t.pickingId] === k));
   const listo = porTienda ? camionesListos : usarNueva ? guiaValida(valores) : !!guiaId;
   const ocupado = cerrar.isPending || descargando;
+  const modulo = moduloDeRuta(useLocation().pathname);
+  const puedeCerrar = !modulo?.startsWith('/despacho-') || tieneAccion(user, modulo, 'cerrar');
 
   async function confirmar() {
     if (porTienda) {
@@ -555,6 +559,21 @@ export function CierreDespachoDialog({
     } finally {
       setDescargando(false);
     }
+  }
+
+  if (!puedeCerrar) {
+    return (
+      <Dialog open onClose={onClose} title={`Cerrar orden ${numero}`} className="max-w-md">
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">No tienes permiso para cerrar despachos.</p>
+          <div className="flex justify-end">
+            <Button variant="outline" onClick={onClose}>
+              Cerrar
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
   }
 
   return (

@@ -27,6 +27,7 @@ import {
   ReservarEtiquetaDto,
 } from './production-order.dto';
 import { ProductionOrderService } from './production-order.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('production-orders')
@@ -127,6 +128,7 @@ export class ProductionOrderController {
     return this.service.listarEtiquetas(user, id, query);
   }
 
+  @RequiereAccion('/rotulado-desposte', 'eliminar')
   @Delete('etiquetas/:etiquetaId')
   borrarEtiqueta(
     @CurrentUser() user: AuthContext,
@@ -167,6 +169,7 @@ export class ProductionOrderController {
   }
 
   /** Cierra la orden con el PIN de un supervisor (queda registrado quién y cuándo). */
+  @RequiereAccion('/rotulado-desposte', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,

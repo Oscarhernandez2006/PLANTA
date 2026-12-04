@@ -26,6 +26,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { cn, formatFechaDia, soloDecimal } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import {
   TIPO_ORDEN_TRASLADO,
   formatOT,
@@ -397,6 +398,8 @@ export interface ConfigRegistroProductos<O extends OrdenRegistro> {
   pesajeIndividualPorEtiqueta?: boolean;
   /** La orden se alista con picking en la terminal y se despacha por arrumes pesados en la báscula. */
   pickingTipo: TipoPicking;
+  /** Módulo de permisos cuyas acciones (eliminar, cerrar) habilitan los botones; sin él se permite todo. */
+  modulo?: string;
   /** Traslado: se pistolea la etiqueta directo a la orden, sin báscula (queda en proceso hasta acondicionarse). */
   useRegistrar?: (ordenId: string) => {
     mutateAsync: (v: { codigo: string }) => Promise<ItemTraslado>;
@@ -460,6 +463,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const quitar = config.useQuitar(ordenId);
   const cerrar = (config.useCerrar ?? useSinCierre)();
   const registrar = (config.useRegistrar ?? useSinRegistro)(ordenId);
+  const puedeModulo = usePuede(config.modulo ?? '');
+  const permite = (accion: 'eliminar' | 'cerrar') => !config.modulo || puedeModulo(accion);
 
   const arrumeQ = useArrumeAbierto(tipo, orden?.id ?? null);
   const arrume = arrumeQ.data?.arrume ?? null;
@@ -824,6 +829,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             </span>
           )}
         </Button>
+        {permite('cerrar') && (
         <Button
           variant={lista.length ? 'default' : 'outline'}
           className="h-12 px-4 text-base"
@@ -834,6 +840,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
           Cerrar orden
         </Button>
+        )}
       </div>
 
       {modoPesajeIndividual && arrume && (
@@ -931,6 +938,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             )}
           </div>
         </label>
+        {permite('eliminar') && (
         <Button
           variant="outline"
           className={cn(
@@ -950,6 +958,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         >
           <Trash2 className="size-5" />
         </Button>
+        )}
         {modoPesajeIndividual && (
           <>
         <div className="w-24">

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { printRaw } from '@/lib/device';
+import { usePuede } from '@/lib/permisos';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
 import { useBodegas } from '../clientes/api';
 import type { ProductoAsignado } from '../conservacion/api';
@@ -171,7 +172,12 @@ export function EmbalajeDesposte({
   const guardarEtiqueta = useGuardarEtiqueta(orden.id);
   const borrarEtiqueta = useBorrarEtiqueta(orden.id);
   const cerrarCanastilla = useCerrarCanastilla(orden.id, producto.id);
-  const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  const [seleccionadaFila, setSeleccionada] = useState<string | null>(null);
+  const puede = usePuede('/rotulado-desposte');
+  const puedeBorrar = puede('eliminar');
+  const puedeReimprimir = puede('reimprimir');
+  // Sin permiso de reimprimir, la fila seleccionada solo sirve para borrarla.
+  const seleccionada = puedeReimprimir ? seleccionadaFila : null;
   const [pidiendoSobrante, setPidiendoSobrante] = useState(false);
   const [confirmarBorrado, setConfirmarBorrado] = useState<EtiquetaRotulado | null>(null);
 
@@ -542,7 +548,7 @@ export function EmbalajeDesposte({
     (netoKg <= 0 && !registroPendiente && !seleccionada) ||
     (!!bloqueo && !registroPendiente && !seleccionada) ||
     imprimiendo;
-  const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
+  const filaSel = puedeBorrar ? (etiquetas.find((e) => e.id === seleccionadaFila) ?? null) : null;
   const capacidad = estado?.capacidadCanastilla ?? 0;
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
@@ -784,11 +790,15 @@ export function EmbalajeDesposte({
                 {etiquetas.map((e) => (
                   <tr
                     key={e.id}
-                    onClick={() => setSeleccionada((s) => (s === e.id ? null : e.id))}
-                    title="Tocá para reimprimirla o borrarla"
+                    onClick={
+                      puedeBorrar || puedeReimprimir
+                        ? () => setSeleccionada((s) => (s === e.id ? null : e.id))
+                        : undefined
+                    }
+                    title={puedeBorrar || puedeReimprimir ? 'Tocá para reimprimirla o borrarla' : undefined}
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
-                      seleccionada === e.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
+                      seleccionadaFila === e.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
                     )}
                   >
                     <td className="font-semibold">#{formatPieza(e.pieza)}</td>
@@ -953,11 +963,12 @@ export function EmbalajeDesposte({
           <button
             type="button"
             onClick={() => {
+              if (!puedeReimprimir) return;
               if (ultimaEsCanastilla && ultimaCanastilla) void imprimirCanastilla(ultimaCanastilla, true);
               else if (ultima) void reimprimir(ultima);
             }}
-            disabled={(!ultima && !ultimaEsCanastilla) || imprimiendo}
-            title={ultima || ultimaEsCanastilla ? 'Tocá para reimprimir la última etiqueta' : undefined}
+            disabled={(!ultima && !ultimaEsCanastilla) || imprimiendo || !puedeReimprimir}
+            title={puedeReimprimir && (ultima || ultimaEsCanastilla) ? 'Tocá para reimprimir la última etiqueta' : undefined}
             className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
           >
             <span className="min-w-0">
@@ -970,16 +981,17 @@ export function EmbalajeDesposte({
                     : '—'}
               </span>
             </span>
-            {(ultima || ultimaEsCanastilla) && <Printer className="size-4 shrink-0 text-muted-foreground" />}
+            {puedeReimprimir && (ultima || ultimaEsCanastilla) && <Printer className="size-4 shrink-0 text-muted-foreground" />}
           </button>
           {(() => {
             const u = estado?.ultimaCanastilla;
+            const reimprimible = puedeReimprimir ? u : null;
             return (
               <button
                 type="button"
-                onClick={() => u && void imprimirCanastilla(u, true)}
-                disabled={!u}
-                title={u ? 'Tocá para reimprimir la etiqueta de la canastilla' : undefined}
+                onClick={() => reimprimible && void imprimirCanastilla(reimprimible, true)}
+                disabled={!reimprimible}
+                title={reimprimible ? 'Tocá para reimprimir la etiqueta de la canastilla' : undefined}
                 className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
               >
                 <span className="min-w-0">
@@ -988,7 +1000,7 @@ export function EmbalajeDesposte({
                     {u ? `Canast. ${u.numero} · T${u.tiendaCodigo} · ${u.unds} und · ${kg(u.netoKg)} kg` : '—'}
                   </span>
                 </span>
-                {u && <Printer className="size-4 shrink-0 text-muted-foreground" />}
+                {reimprimible && <Printer className="size-4 shrink-0 text-muted-foreground" />}
               </button>
             );
           })()}

@@ -84,6 +84,13 @@ function finalY(doc: jsPDF): number {
 
 async function generarPdf(d: DetalleTrasladoProceso, operario: string) {
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  await dibujarTrasladoPdf(doc, d, operario);
+  return doc;
+}
+
+/** Dibuja el reporte desde la página actual del documento (las siguientes se crean solas) con su pie. */
+export async function dibujarTrasladoPdf(doc: jsPDF, d: DetalleTrasladoProceso, operario: string) {
+  const primera = doc.getNumberOfPages();
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 8;
@@ -228,16 +235,16 @@ async function generarPdf(d: DetalleTrasladoProceso, operario: string) {
     ],
   });
 
-  const paginas = doc.getNumberOfPages();
+  const paginas = doc.getNumberOfPages() - primera + 1;
   for (let i = 1; i <= paginas; i++) {
-    doc.setPage(i);
+    doc.setPage(primera + i - 1);
     doc.setFontSize(7.5);
     doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...TEXT);
     doc.text('Elaboró: © Grupo Santacruz, 2026', margin, pageH - 7);
     doc.text(`Operario: ${operario.toUpperCase()} | ${ahora()}`, pageW - margin, pageH - 7, { align: 'right' });
     if (paginas > 1) doc.text(`Página ${i} de ${paginas}`, pageW / 2, pageH - 7, { align: 'center' });
   }
-  return doc;
 }
 
 export async function descargarTrasladoPdf(d: DetalleTrasladoProceso, operario: string) {
@@ -248,8 +255,23 @@ export async function descargarTrasladoPdf(d: DetalleTrasladoProceso, operario: 
 /** Excel con el mismo formato del PDF. */
 export async function descargarTrasladoExcel(d: DetalleTrasladoProceso, operario: string) {
   const { default: ExcelJS } = await import('exceljs');
-  const t = totalesTraslado(d);
   const wb = new ExcelJS.Workbook();
+  await agregarHojaTraslado(wb, d, operario);
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(
+    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+  );
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nombreArchivo(d)}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Agrega al libro la hoja "Traslado canales" con el reporte completo. */
+export async function agregarHojaTraslado(wb: import('exceljs').Workbook, d: DetalleTrasladoProceso, operario: string) {
+  const t = totalesTraslado(d);
   const ws = wb.addWorksheet('Traslado canales', {
     pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   });
@@ -355,14 +377,4 @@ export async function descargarTrasladoExcel(d: DetalleTrasladoProceso, operario
   ws.getCell(`A${row}`).font = { bold: true, size: 9 };
   ws.getCell(`A${row + 1}`).value = `Operario: ${operario.toUpperCase()} | ${ahora()}`;
   ws.getCell(`A${row + 1}`).font = { bold: true, size: 9 };
-
-  const buffer = await wb.xlsx.writeBuffer();
-  const url = URL.createObjectURL(
-    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-  );
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${nombreArchivo(d)}.xlsx`;
-  a.click();
-  URL.revokeObjectURL(url);
 }

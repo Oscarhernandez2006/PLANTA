@@ -1294,6 +1294,120 @@ export class InformesService {
     };
   }
 
+  /** Bodega de la que salió cada ítem de una OT: la de su etiqueta o la de las etiquetas de su canastilla. */
+  private static readonly bodegaItemOt = {
+    etiqueta: { select: { bodega: { select: { nombre: true, cliente: { select: { concepto: true } } } } } },
+    canastilla: {
+      select: {
+        etiquetas: {
+          where: { deletedAt: null },
+          take: 1,
+          select: { bodega: { select: { nombre: true, cliente: { select: { concepto: true } } } } },
+        },
+      },
+    },
+  } as const;
+
+  private static bodegasOt(
+    items: {
+      etiqueta: { bodega: { nombre: string; cliente: { concepto: string } } | null } | null;
+      canastilla: { etiquetas: { bodega: { nombre: string; cliente: { concepto: string } } | null }[] } | null;
+    }[],
+  ) {
+    const m = new Map<string, { bodega: string; cliente: string }>();
+    for (const i of items) {
+      const b = i.etiqueta?.bodega ?? i.canastilla?.etiquetas[0]?.bodega;
+      if (b) m.set(`${b.cliente.concepto}|${b.nombre}`, { bodega: b.nombre, cliente: b.cliente.concepto });
+    }
+    return [...m.values()];
+  }
+
+  /** Logística → Traslados: órdenes de traslado (OT) a sala con cliente, bodega de origen y lo trasladado. */
+  async trasladosOt(ctx: AuthContext, hasta?: string, desde?: string) {
+    const { inicio, fin } = periodoInforme(hasta, desde);
+    const ordenes = await this.prisma.transferOrder.findMany({
+      where: { plantId: ctx.plantId, deletedAt: null, processDate: { gte: inicio, lte: fin } },
+      select: {
+        id: true,
+        otNumber: true,
+        processDate: true,
+        status: true,
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+        conditioningOrders: { where: { deletedAt: null }, select: { ocNumber: true }, orderBy: { ocNumber: 'asc' } },
+        items: { select: { unds: true, netoKg: true, ...InformesService.bodegaItemOt } },
+      },
+      orderBy: [{ processDate: 'desc' }, { otNumber: 'desc' }],
+    });
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    return ordenes.map((o) => ({
+      id: o.id,
+      otNumber: o.otNumber,
+      fecha: o.processDate.toISOString().slice(0, 10),
+      status: o.status,
+      cliente: o.cliente.concepto,
+      clienteNit: o.cliente.nit,
+      creadoPor: o.createdBy.fullName,
+      ocNumbers: o.conditioningOrders.map((c) => c.ocNumber),
+      bodegas: InformesService.bodegasOt(o.items),
+      piezas: o.items.reduce((s, i) => s + i.unds, 0),
+      kg: r2(o.items.reduce((s, i) => s + Number(i.netoKg), 0)),
+    }));
+  }
+
+  /** Reporte de una OT: productos trasladados a sala agrupados por código, con la bodega de origen. */
+  async trasladoOtDetalle(ctx: AuthContext, id: string) {
+    const ot = await this.prisma.transferOrder.findFirst({
+      where: { id, plantId: ctx.plantId, deletedAt: null },
+      select: {
+        id: true,
+        otNumber: true,
+        processDate: true,
+        closedAt: true,
+        status: true,
+        cliente: { select: { nit: true, concepto: true } },
+        createdBy: { select: { fullName: true } },
+        conditioningOrders: { where: { deletedAt: null }, select: { ocNumber: true }, orderBy: { ocNumber: 'asc' } },
+        items: {
+          select: {
+            unds: true,
+            netoKg: true,
+            product: { select: { codigo: true, nombre: true } },
+            createdBy: { select: { fullName: true } },
+            ...InformesService.bodegaItemOt,
+          },
+        },
+      },
+    });
+    if (!ot) throw new NotFoundException('Orden de traslado no encontrada.');
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const map = new Map<string, { codigo: string; producto: string; piezas: number; kg: number }>();
+    for (const i of ot.items) {
+      const g = map.get(i.product.codigo) ?? { codigo: i.product.codigo, producto: i.product.nombre, piezas: 0, kg: 0 };
+      g.piezas += i.unds;
+      g.kg += Number(i.netoKg);
+      map.set(i.product.codigo, g);
+    }
+    const productos = [...map.values()]
+      .map((g) => ({ ...g, kg: r2(g.kg) }))
+      .sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+    return {
+      id: ot.id,
+      otNumber: ot.otNumber,
+      fecha: ot.processDate.toISOString().slice(0, 10),
+      cerradaAt: ot.closedAt?.toISOString() ?? null,
+      status: ot.status,
+      cliente: ot.cliente.concepto,
+      clienteNit: ot.cliente.nit,
+      creadoPor: ot.createdBy.fullName,
+      ocNumbers: ot.conditioningOrders.map((c) => c.ocNumber),
+      bodegas: InformesService.bodegasOt(ot.items),
+      operarios: [...new Set(ot.items.map((i) => i.createdBy.fullName))],
+      productos,
+      totales: { piezas: productos.reduce((s, g) => s + g.piezas, 0), kg: r2(productos.reduce((s, g) => s + g.kg, 0)) },
+    };
+  }
+
   /** Desposte → Acondicionamiento: órdenes OC con la salida de inventario (OT) y la entrada (etiquetado). */
   async acondicionamiento(ctx: AuthContext, hasta?: string, desde?: string) {
     const { inicio, fin } = periodoInforme(hasta, desde);

@@ -16,7 +16,8 @@ import {
   QueryTarifasDto,
 } from './dto/maestros.dto';
 import { QueryTallerDto } from './dto/query-taller.dto';
-import { MaestrosService } from './maestros.service';
+import { MaestrosService } from './maestros.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('talleres')
@@ -48,6 +49,7 @@ export class MaestrosController {
     return this.service.guardarPrecios(user, id, dto);
   }
 
+  @RequiereAccion('/talleres/precios', 'eliminar')
   @Delete('precios/listas/:id')
   eliminarLista(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.eliminarLista(user, id);
@@ -107,6 +109,7 @@ export class MaestrosController {
     return this.service.guardarCostoGanado(user, ordenId, dto);
   }
 
+  @RequiereAccion('/talleres/costo-ganado', 'eliminar')
   @Delete('costo-ganado/:ordenId')
   eliminarCosto(@CurrentUser() user: AuthContext, @Param('ordenId', ParseUUIDPipe) ordenId: string) {
     return this.service.eliminarCostoGanado(user, ordenId);

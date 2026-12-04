@@ -16,6 +16,7 @@ import { KeyboardField } from '@/components/keyboard/KeyboardField';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePuede } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { useProductosCliente, type ProductoAsignado } from '../conservacion/api';
 import { useDevice } from '../device/device-context';
@@ -390,6 +391,7 @@ export function RotuladoDespostePage() {
   const [producto, setProducto] = useState<ProductoAsignado | null>(null);
   const ordenes = useOrdenesProduccionActivas();
   const prefijo = orden?.cliente.nit ?? '';
+  const puedeReimprimir = usePuede('/rotulado-desposte')('reimprimir');
 
   function elegirOrden(o: OrdenProduccion) {
     if (o.id !== orden?.id) setProducto(null);
@@ -408,10 +410,12 @@ export function RotuladoDespostePage() {
           seleccionadaId={orden?.id ?? null}
           onSelect={elegirOrden}
           extra={
-            <Button variant="outline" className="h-11" onClick={() => setTab('reimpresion')}>
-              <Printer className="size-4" />
-              Reimpresión
-            </Button>
+            puedeReimprimir && (
+              <Button variant="outline" className="h-11" onClick={() => setTab('reimpresion')}>
+                <Printer className="size-4" />
+                Reimpresión
+              </Button>
+            )
           }
         />
       </div>
@@ -456,7 +460,7 @@ export function RotuladoDespostePage() {
         )}
         <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
           {vistas
-            .filter((v) => !v.requiereOrden || orden)
+            .filter((v) => (!v.requiereOrden || orden) && (v.key !== 'reimpresion' || puedeReimprimir))
             .map((v) => (
               <button
                 key={v.key}
@@ -473,7 +477,7 @@ export function RotuladoDespostePage() {
         </div>
       </div>
 
-      {tab === 'reimpresion' ? (
+      {tab === 'reimpresion' && puedeReimprimir ? (
         <div className="scrollbar-app min-h-[25rem] flex-1 overflow-auto rounded-xl border border-border bg-card lg:min-h-0 lg:overflow-hidden">
           <ReimpresionDesposte />
         </div>

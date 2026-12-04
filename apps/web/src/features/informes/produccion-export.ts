@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import logoUrl from '@/assets/logo-santacruz.png';
-import type { DetalleProduccion, EstadoOP } from './api';
+import type { DetalleProduccion, DetalleTrasladoProceso, EstadoOP } from './api';
+import { agregarHojaTraslado, dibujarTrasladoPdf } from './traslado-proceso-export';
 import { formatOD } from '../registrar/orden-despacho-api';
 import { formatOP } from '../registrar/orden-produccion-api';
 
@@ -112,7 +113,11 @@ function finalY(doc: jsPDF): number {
   return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 }
 
-export async function descargarProduccionPdf(d: DetalleProduccion, operario: string) {
+export async function descargarProduccionPdf(
+  d: DetalleProduccion,
+  operario: string,
+  traslado?: DetalleTrasladoProceso | null,
+) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -270,16 +275,6 @@ export async function descargarProduccionPdf(d: DetalleProduccion, operario: str
               { content: kg(r.kgCanal), styles: { halign: 'right' as const } },
               kg(r.rendimiento),
             ]),
-            ...(g.subtotal
-              ? [[
-                  { content: `SUBTOTAL ${g.tipo}`, colSpan: 3, styles: { ...lbl, halign: 'right' as const } },
-                  { content: String(g.canastillas), styles: lbl },
-                  { content: String(g.unds), styles: lbl },
-                  { content: kg(g.kg), styles: { ...lbl, halign: 'right' as const } },
-                  { content: porCanal(g.kg), styles: { ...lbl, halign: 'right' as const } },
-                  { content: kg(g.rendimiento), styles: lbl },
-                ]]
-              : []),
           ])
         : [[{ content: 'Aún no hay productos etiquetados.', colSpan: 8 }]]),
       [
@@ -328,10 +323,18 @@ export async function descargarProduccionPdf(d: DetalleProduccion, operario: str
   doc.text(`Operario: ${operario.toUpperCase()} | ${ahora()}`, pageW - margin, pageH - 8, {
     align: 'right',
   });
+  if (traslado) {
+    doc.addPage();
+    await dibujarTrasladoPdf(doc, traslado, operario);
+  }
   doc.save(archivo(d, 'pdf'));
 }
 
-export async function descargarProduccionExcel(d: DetalleProduccion, operario: string) {
+export async function descargarProduccionExcel(
+  d: DetalleProduccion,
+  operario: string,
+  traslado?: DetalleTrasladoProceso | null,
+) {
   const { default: ExcelJS } = await import('exceljs');
   const tot = totalesProduccion(d);
   const wb = new ExcelJS.Workbook();
@@ -467,15 +470,6 @@ export async function descargarProduccionExcel(d: DetalleProduccion, operario: s
       celda(`H${row}`, r.rendimiento).numFmt = '0.00';
       row++;
     });
-    if (g.subtotal) {
-      celda(`A${row}:C${row}`, `SUBTOTAL ${g.tipo}`, { label: true, right: true });
-      celda(`D${row}`, g.canastillas, { label: true });
-      celda(`E${row}`, g.unds, { label: true });
-      celda(`F${row}`, Number(g.kg.toFixed(2)), { label: true, right: true }).numFmt = '#,##0.00';
-      celda(`G${row}`, porCanal(g.kg), { label: true, right: true }).numFmt = '#,##0.00';
-      celda(`H${row}`, Number(g.rendimiento.toFixed(2)), { label: true }).numFmt = '0.00';
-      row++;
-    }
   }
   celda(`A${row}:C${row}`, 'TOTALES', { label: true, right: true });
   celda(`D${row}`, te.canastillas, { label: true });
@@ -489,6 +483,8 @@ export async function descargarProduccionExcel(d: DetalleProduccion, operario: s
   ws.getCell(`A${row}`).font = { bold: true, size: 9 };
   ws.getCell(`A${row + 1}`).value = `Operario: ${operario.toUpperCase()} | ${ahora()}`;
   ws.getCell(`A${row + 1}`).font = { bold: true, size: 9 };
+
+  if (traslado) await agregarHojaTraslado(wb, traslado, operario);
 
   const buffer = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(

@@ -25,6 +25,7 @@ import { Numpad } from '@/components/ui/numpad';
 import { FechaFiltro } from '@/components/ui/fecha-filtro';
 import { SacrificioIcon } from '@/components/icons/SacrificioIcon';
 import { cn, formatFechaDia } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import { formatReferencia } from '../peso-en-camion/api';
 import { formatBP } from '../peso-en-pie/api';
@@ -71,6 +72,7 @@ export function SacrificioPage() {
   // Cerrar la orden cuando ya cayeron todos sus animales.
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const cerrar = useCerrarOrden();
+  const puede = usePuede('/sacrificio');
   // Animal marcado en el Registro (para devolverlo); sin selección, el ↶
   // devuelve el último caído.
   const [animalSelSeq, setAnimalSelSeq] = useState<number | null>(null);
@@ -241,7 +243,7 @@ export function SacrificioPage() {
             onSelectSeq={(seq) => setAnimalSelSeq((actual) => (actual === seq ? null : seq))}
             puedeCerrar={completo && !stun.isPending && !undo.isPending}
             cerrando={cerrar.isPending}
-            onCerrar={() => setConfirmarCierre(true)}
+            onCerrar={puede('cerrar') ? () => setConfirmarCierre(true) : undefined}
           />
       </div>
 
@@ -271,7 +273,7 @@ export function SacrificioPage() {
         refrescando={refrescando}
         onStun={() => cardSel != null && stunNext(cardSel)}
         cardSeleccionada={cardSel}
-        onUndo={() => selectedId && setUndoOpen(true)}
+        onUndo={puede('deshacer') ? () => selectedId && setUndoOpen(true) : undefined}
         animalSeleccionado={eventoSel ? turnoAnimal(d?.consecutivoBase, eventoSel.sequence) : null}
         onRefresh={() => {
           pendientes.refetch();
@@ -799,7 +801,7 @@ function AnimalesTab({
   /** Todos los animales sacrificados: se habilita "Cerrar orden". */
   puedeCerrar: boolean;
   cerrando: boolean;
-  onCerrar: () => void;
+  onCerrar?: () => void;
 }) {
   if (loading) {
     return (
@@ -840,6 +842,7 @@ function AnimalesTab({
           </span>{' '}
           / {total} sacrificados
         </div>
+        {onCerrar && (
         <button
           type="button"
           onClick={onCerrar}
@@ -854,6 +857,7 @@ function AnimalesTab({
           {cerrando ? <LoaderCircle className="size-7 animate-spin" /> : <Lock className="size-7" />}
           Cerrar orden
         </button>
+        )}
       </div>
 
       {done >= total && (
@@ -973,7 +977,7 @@ function FooterSacrificio({
   undoPending: boolean;
   refrescando: boolean;
   onStun: () => void;
-  onUndo: () => void;
+  onUndo?: () => void;
   onRefresh: () => void;
   /** Turno del animal marcado en el Registro, o null si no hay. */
   animalSeleccionado: string | null;
@@ -1007,6 +1011,7 @@ function FooterSacrificio({
         </div>
       </FieldBox>
 
+      {onUndo && (
       <button
         onClick={onUndo}
         disabled={!detail || done === 0 || undoPending || stunPending}
@@ -1023,6 +1028,7 @@ function FooterSacrificio({
           <Undo2 className="size-6" />
         )}
       </button>
+      )}
       <button
         onClick={onStun}
         disabled={!detail || completo || cardSeleccionada == null || stunPending || undoPending}

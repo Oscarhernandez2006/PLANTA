@@ -28,6 +28,7 @@ import { desplazarFecha, pesoInforme, ResumenInforme } from './resumen-informe';
 import { DescargasDesposte } from './DescargasDesposte';
 import { InformeDespachos } from './InformeDespachos';
 import { InformeTrasladosProceso, ReporteTrasladoDialog } from './InformeTrasladosProceso';
+import { InformeTraslados } from './InformeTraslados';
 import { InformeAcondicionamiento } from './InformeAcondicionamiento';
 import {
   columnasInternas,
@@ -43,6 +44,7 @@ import { PrepararOrdenDialog } from '../registrar/PrepararOrden';
 import {
   useDetalleCanalCaliente,
   useDetalleProduccion,
+  obtenerDetalleTrasladoProceso,
   useListadoInforme,
   exportarFilasInforme,
   useDetalleSacrificio,
@@ -99,6 +101,7 @@ const INFORMES = [
   { key: 'acondicionamiento', label: 'Acondicionamiento', descripcion: 'Salida de inventario (OT) y entrada (OC)', disponible: true },
   { key: 'despachos', label: 'Despachos', descripcion: 'Guías de transporte / remisiones', disponible: true },
   { key: 'traslados-proceso', label: 'Traslados a proceso', descripcion: 'Canales de M.P. a desposte (OD)', disponible: true },
+  { key: 'traslados', label: 'Traslados', descripcion: 'Órdenes de traslado (OT) a sala', disponible: true },
 ] as const;
 
 type InformeKey = (typeof INFORMES)[number]['key'];
@@ -107,7 +110,7 @@ type InformeKey = (typeof INFORMES)[number]['key'];
 const GRUPOS_INFORME = {
   beneficio: { titulo: 'Informe Beneficio', informes: ['sacrificio', 'canal-caliente', 'proceso-general'] },
   desposte: { titulo: 'Informe Desposte', informes: ['produccion', 'acondicionamiento'] },
-  logistica: { titulo: 'Informes Logística', informes: ['despachos', 'traslados-proceso'] },
+  logistica: { titulo: 'Informes Logística', informes: ['despachos', 'traslados-proceso', 'traslados'] },
 } as const satisfies Record<string, { titulo: string; informes: readonly InformeKey[] }>;
 
 export type GrupoInforme = keyof typeof GRUPOS_INFORME;
@@ -207,6 +210,7 @@ export function InformesPage({ grupo }: { grupo: GrupoInforme }) {
           {seleccionado === 'proceso-general' && <InformeProceso />}
           {seleccionado === 'despachos' && <InformeDespachos />}
           {seleccionado === 'traslados-proceso' && <InformeTrasladosProceso />}
+          {seleccionado === 'traslados' && <InformeTraslados />}
           {seleccionado === 'acondicionamiento' && <InformeAcondicionamiento />}
           {actual && !actual.disponible && (
             <section className="order-2 flex min-h-60 flex-col items-center justify-center gap-2 rounded-xl bg-card p-6 text-center shadow-sm lg:col-start-2 lg:row-start-2">
@@ -566,8 +570,9 @@ function DetalleProduccionDialog({
     if (!d) return;
     setExportando(tipo);
     try {
-      if (tipo === 'pdf') await descargarProduccionPdf(d, user?.fullName ?? '');
-      else await descargarProduccionExcel(d, user?.fullName ?? '');
+      const trasladoOD = d.dispatchOrderId ? await obtenerDetalleTrasladoProceso(d.dispatchOrderId) : null;
+      if (tipo === 'pdf') await descargarProduccionPdf(d, user?.fullName ?? '', trasladoOD);
+      else await descargarProduccionExcel(d, user?.fullName ?? '', trasladoOD);
     } finally {
       setExportando(null);
     }

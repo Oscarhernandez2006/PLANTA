@@ -9,11 +9,12 @@ export class UpdatePermisosDto {
   @IsBoolean()
   autorizador?: boolean;
 
-  // Rutas del menú a las que tiene acceso (ej. "/peso-en-pie").
+  // Rutas del menú a las que tiene acceso (ej. "/peso-en-pie") y acciones
+  // quitadas de un módulo (ej. "-/canal-caliente:editar").
   @IsArray()
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(500)
   @IsString({ each: true })
-  @MaxLength(80, { each: true })
-  @Matches(/^\/[a-z0-9\-/]+$/, { each: true, message: 'Módulo inválido.' })
+  @MaxLength(100, { each: true })
+  @Matches(/^-?\/[a-z0-9\-/]+(:[a-z]+)?$/, { each: true, message: 'Módulo inválido.' })
   modulos!: string[];
 }

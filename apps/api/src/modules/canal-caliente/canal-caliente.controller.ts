@@ -18,7 +18,8 @@ import { SetConColaDto } from './dto/set-con-cola.dto';
 import { RegistrarCanalDto } from './dto/registrar-canal.dto';
 import { ClasificarAnimalDto } from './dto/clasificar-animal.dto';
 import { ClasificarPiezaDto } from './dto/clasificar-pieza.dto';
-import { EditarPiezaDto } from './dto/editar-pieza.dto';
+import { EditarPiezaDto } from './dto/editar-pieza.dto';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('canal-caliente')
@@ -53,6 +54,7 @@ export class CanalCalienteController {
     return this.service.loteDetail(user, id);
   }
 
+  @RequiereAccion('/canal-caliente', 'cerrar')
   @Patch('lotes/:id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,
@@ -88,6 +90,7 @@ export class CanalCalienteController {
     return this.service.clasificarAnimal(user, eventoId, dto);
   }
 
+  @RequiereAccion('/canal-caliente', 'editar')
   @Patch('piezas/:piezaId/editar')
   editarPieza(
     @CurrentUser() user: AuthContext,

@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import { ArrowRight, LoaderCircle, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { usePuede } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { formatOT } from '../registrar/orden-traslado-api';
 import {
@@ -29,6 +30,7 @@ export function ReporteAcondicionamiento({
 }) {
   const resumen = useResumenAcondicionamiento(orden.id);
   const cerrar = useCerrarAcondicionamiento();
+  const puedeCerrar = usePuede('/rotulado-acondicionamiento')('cerrar');
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,6 +150,7 @@ export function ReporteAcondicionamiento({
             {r.productos.length ? `${kg(r.mermaKg)} | ${kg(r.mermaPct)}%` : ''}
           </div>
         </FieldBox>
+        {puedeCerrar && (
         <button
           onClick={() => setConfirmar(true)}
           disabled={!r.activa || !r.productos.length || cerrar.isPending}
@@ -162,6 +165,7 @@ export function ReporteAcondicionamiento({
         >
           <Lock className="size-9" />
         </button>
+        )}
       </div>
 
       {confirmar && (

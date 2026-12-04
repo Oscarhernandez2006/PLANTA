@@ -19,6 +19,7 @@ import { HistoricoRetomasService } from './historico-retomas.service';
 import { SaveHistoricoRetomaDto } from './dto/save-historico-retoma.dto';
 import { HistoricoTarifasService } from './historico-tarifas.service';
 import { SaveTarifaSacrificioDto, SaveTarifaSubproductoDto } from './dto/save-tarifa.dto';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('historico-sacrificio')
@@ -58,6 +59,7 @@ export class HistoricoSacrificioController {
     return this.service.sincronizar(user);
   }
 
+  @RequiereAccion('/historico-sacrificio/beneficio', 'editar')
   @Patch('beneficio/:id')
   actualizar(
     @CurrentUser() user: AuthContext,
@@ -67,6 +69,7 @@ export class HistoricoSacrificioController {
     return this.service.actualizar(user, id, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/beneficio', 'eliminar')
   @Delete('beneficio/:id')
   borrar(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.borrar(user, id);
@@ -98,6 +101,7 @@ export class HistoricoSacrificioController {
     return this.retomasService.crear(user, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/retomas', 'editar')
   @Patch('retomas/:id')
   actualizarRetoma(
     @CurrentUser() user: AuthContext,
@@ -107,6 +111,7 @@ export class HistoricoSacrificioController {
     return this.retomasService.actualizar(user, id, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/retomas', 'eliminar')
   @Delete('retomas/:id')
   borrarRetoma(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.retomasService.borrar(user, id);
@@ -119,6 +124,7 @@ export class HistoricoSacrificioController {
     return this.tarifasService.crearSacrificio(user, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/tarifa', 'editar')
   @Patch('tarifas/:id')
   actualizarTarifa(
     @CurrentUser() user: AuthContext,
@@ -128,6 +134,7 @@ export class HistoricoSacrificioController {
     return this.tarifasService.actualizarSacrificio(user, id, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/tarifa', 'eliminar')
   @Delete('tarifas/:id')
   borrarTarifa(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.tarifasService.borrarSacrificio(user, id);
@@ -138,6 +145,7 @@ export class HistoricoSacrificioController {
     return this.tarifasService.crearSubproducto(user, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/tarifa', 'editar')
   @Patch('tarifas-subproductos/:id')
   actualizarTarifaSubproducto(
     @CurrentUser() user: AuthContext,
@@ -147,6 +155,7 @@ export class HistoricoSacrificioController {
     return this.tarifasService.actualizarSubproducto(user, id, dto);
   }
 
+  @RequiereAccion('/historico-sacrificio/tarifa', 'eliminar')
   @Delete('tarifas-subproductos/:id')
   borrarTarifaSubproducto(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.tarifasService.borrarSubproducto(user, id);

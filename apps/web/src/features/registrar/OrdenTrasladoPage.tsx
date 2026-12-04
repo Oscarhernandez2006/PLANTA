@@ -27,6 +27,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
+import { usePuede } from '@/lib/permisos';
 import { cn, formatFechaDia, plantToday as today } from '@/lib/utils';
 import { formatOC } from './orden-acondicionamiento-api';
 import { useClientesActivos, type OrdenDespachoStatus } from './orden-despacho-api';
@@ -334,9 +335,11 @@ function DetalleOrdenDialog({
   const items = o?.items ?? [];
   const neto = items.reduce((s, i) => s + i.netoKg, 0);
   const tieneOc = !!o?.ordenesAcondicionamiento.length;
-  const puedeEditar = estado === 'activo' || estado === 'inactivo';
-  const puedeAnular = puedeEditar && !items.length && !tieneOc;
-  const puedeReabrir = estado === 'facturado' && !tieneOc;
+  const puede = usePuede('/orden-traslado');
+  const editable = estado === 'activo' || estado === 'inactivo';
+  const puedeEditar = editable && puede('editar');
+  const puedeAnular = editable && !items.length && !tieneOc && puede('anular');
+  const puedeReabrir = estado === 'facturado' && !tieneOc && puede('reabrir');
 
   function empezarEdicion() {
     if (!o) return;

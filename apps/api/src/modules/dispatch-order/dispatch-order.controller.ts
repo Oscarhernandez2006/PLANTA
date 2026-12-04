@@ -17,6 +17,7 @@ import { AddDispatchItemDto, PesarDispatchItemDto } from './dto/add-dispatch-ite
 import { CreateDispatchOrderDto } from './dto/create-dispatch-order.dto';
 import { QueryDispatchOrderDto } from './dto/query-dispatch-order.dto';
 import { DispatchOrderService } from './dispatch-order.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('dispatch-orders')
@@ -53,6 +54,7 @@ export class DispatchOrderController {
     return this.service.pesarItem(user, itemId, dto.despachoKg);
   }
 
+  @RequiereAccion('/canal-fria', 'eliminar')
   @Delete('items/:itemId')
   removeItem(
     @CurrentUser() user: AuthContext,
@@ -78,6 +80,7 @@ export class DispatchOrderController {
     return this.service.addItem(user, id, dto.barcode, dto.despachoKg);
   }
 
+  @RequiereAccion('/canal-fria', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,

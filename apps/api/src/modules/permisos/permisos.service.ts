@@ -38,7 +38,12 @@ export class PermisosService {
     });
     if (!usuario) throw new NotFoundException('Usuario no encontrado.');
 
-    const modulos = [...new Set(dto.modulos)].sort();
+    const unicos = [...new Set(dto.modulos)];
+    const rutas = new Set(unicos.filter((m) => !m.startsWith('-')));
+    // Las acciones quitadas solo se guardan si el usuario tiene su módulo.
+    const modulos = unicos
+      .filter((m) => !m.startsWith('-') || rutas.has(m.slice(1, m.lastIndexOf(':'))))
+      .sort();
     // Evita que quien administra se quite a sí mismo el acceso a Permisos.
     if (userId === ctx.userId && !dto.accesoTotal && !modulos.includes(MODULO_PERMISOS)) {
       throw new BadRequestException(

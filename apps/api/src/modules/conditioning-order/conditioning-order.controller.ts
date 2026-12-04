@@ -21,6 +21,7 @@ import {
   QueryEtiquetasAcondDto,
 } from './conditioning-order.dto';
 import { ConditioningOrderService } from './conditioning-order.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('conditioning-orders')
@@ -47,6 +48,7 @@ export class ConditioningOrderController {
     return this.service.buscarEtiqueta(user, query.codigo);
   }
 
+  @RequiereAccion('/rotulado-acondicionamiento', 'eliminar')
   @Delete('etiquetas/:etiquetaId')
   borrarEtiqueta(
     @CurrentUser() user: AuthContext,
@@ -78,6 +80,7 @@ export class ConditioningOrderController {
     return this.service.crearEtiqueta(user, id, dto);
   }
 
+  @RequiereAccion('/rotulado-acondicionamiento', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.cerrar(user, id);

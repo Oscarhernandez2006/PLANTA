@@ -16,6 +16,7 @@ import { SacrificioService } from './sacrificio.service';
 import { StunDto } from './dto/stun.dto';
 import { UndoDto } from './dto/undo.dto';
 import { QuerySacrificioDto } from './dto/query-sacrificio.dto';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('sacrificio')
@@ -44,6 +45,7 @@ export class SacrificioController {
     return this.service.stunNext(user, id, dto.sequence);
   }
 
+  @RequiereAccion('/sacrificio', 'deshacer')
   @Post(':id/undo')
   undo(
     @CurrentUser() user: AuthContext,
@@ -53,6 +55,7 @@ export class SacrificioController {
     return this.service.undo(user, id, dto.pin, dto.sequence);
   }
 
+  @RequiereAccion('/sacrificio', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,

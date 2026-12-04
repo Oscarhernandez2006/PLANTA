@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn, formatFechaDia, soloDecimal } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import { ReporteMerma } from './ReporteMerma';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import {
@@ -377,6 +378,7 @@ export function CanalFriaPage() {
   const quitar = useQuitarItemDespacho(orden?.id ?? null);
   const pesar = usePesarItemDespacho(orden?.id ?? null);
   const cerrar = useCerrarOrdenDespacho();
+  const puede = usePuede('/canal-fria');
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const [seleccionadoId, setSeleccionadoId] = useState<string | null>(null);
   const seleccionado = items.find((i) => i.itemId === seleccionadoId) ?? null;
@@ -574,7 +576,7 @@ export function CanalFriaPage() {
               ))}
             </div>}
             {orden && <ReporteMerma items={items} orden={formatOD(orden.odNumber)} cliente={orden.cliente.concepto} proceso="Canal caliente a frío" errorCarga={itemsQuery.isError} />}
-            {orden?.status === 'activo' && <Button
+            {orden?.status === 'activo' && puede('cerrar') && <Button
               variant="outline"
               className="h-10 px-4 text-base sm:h-12 sm:px-5"
               onClick={() => setConfirmarCierre(true)}
@@ -611,7 +613,7 @@ export function CanalFriaPage() {
                 guardando={pesar.isPending}
                 onGuardarCorreccion={() => void guardarPeso()}
                 quitando={quitar.isPending}
-                onQuitar={() => seleccionado && quitarItem(seleccionado)}
+                onQuitar={puede('eliminar') ? () => seleccionado && quitarItem(seleccionado) : undefined}
                 onCancelar={() => seleccionar(null)}
               />
             </div>
@@ -992,7 +994,7 @@ export function PanelFria({
   guardando: boolean;
   onGuardarCorreccion: () => void;
   quitando: boolean;
-  onQuitar: () => void;
+  onQuitar?: () => void;
   onCancelar: () => void;
   pesoLabel?: string;
   ayuda?: string;
@@ -1057,6 +1059,7 @@ export function PanelFria({
             Guardar corrección
           </Button>
         </div>
+        {onQuitar && (
         <Button
           variant="outline"
           className="mt-auto h-12 border-red-200 text-base text-red-700 hover:bg-red-50"
@@ -1066,6 +1069,7 @@ export function PanelFria({
           {quitando ? <LoaderCircle className="size-5 animate-spin" /> : <Trash2 className="size-5" />}
           Quitar de la orden (vuelve a {seleccionado.cavaOrigen})
         </Button>
+        )}
       </div>
     );
   }

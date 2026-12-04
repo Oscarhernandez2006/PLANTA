@@ -22,6 +22,7 @@ import {
 } from '../canal-receipt/dto/create-canal-receipt-item.dto';
 import { QueryPostaReceiptDto } from './dto/query-posta-receipt.dto';
 import { PostaReceiptService } from './posta-receipt.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('posta-receipts')
@@ -49,6 +50,7 @@ export class PostaReceiptController {
     return this.service.findAll(user, query);
   }
 
+  @RequiereAccion('/recibo-en-posta', 'eliminar')
   @Delete('items/:itemId')
   deleteItem(
     @CurrentUser() user: AuthContext,
@@ -72,6 +74,7 @@ export class PostaReceiptController {
     return this.service.destino(user, id);
   }
 
+  @RequiereAccion('/recibo-en-posta', 'cerrar')
   @Patch(':id/cerrar')
   cerrar(
     @CurrentUser() user: AuthContext,

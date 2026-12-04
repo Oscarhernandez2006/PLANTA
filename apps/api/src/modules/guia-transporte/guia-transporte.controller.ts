@@ -7,7 +7,8 @@ import {
   QueryGuiasTransporteDto,
   UpdateGuiaTransporteDto,
 } from './guia-transporte.dto';
-import { GuiaTransporteService } from './guia-transporte.service';
+import { GuiaTransporteService } from './guia-transporte.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('guias-transporte')
@@ -40,6 +41,7 @@ export class GuiaTransporteController {
     return this.service.uno(user, id);
   }
 
+  @RequiereAccion('/guias-transporte', 'editar')
   @Patch(':id')
   update(
     @CurrentUser() user: AuthContext,

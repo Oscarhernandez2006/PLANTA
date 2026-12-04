@@ -477,10 +477,13 @@ export function useTrasladosProceso(hasta: string, desde?: string) {
   });
 }
 
+export const obtenerDetalleTrasladoProceso = async (id: string) =>
+  (await api.get<DetalleTrasladoProceso>(`/informes/traslados-proceso/${id}`)).data;
+
 export function useDetalleTrasladoProceso(id: string) {
   return useQuery({
     queryKey: ['informes', 'traslados-proceso', 'detalle', id],
-    queryFn: async () => (await api.get<DetalleTrasladoProceso>(`/informes/traslados-proceso/${id}`)).data,
+    queryFn: () => obtenerDetalleTrasladoProceso(id),
   });
 }
 
@@ -542,5 +545,55 @@ export function useDetalleAcondicionamiento(id: string) {
   return useQuery({
     queryKey: ['informes', 'acondicionamiento', 'detalle', id],
     queryFn: async () => (await api.get<DetalleAcondicionamiento>(`/informes/acondicionamiento/${id}`)).data,
+  });
+}
+
+export interface BodegaOrigenOt {
+  bodega: string;
+  cliente: string;
+}
+
+export interface TrasladoOtRow {
+  id: string;
+  otNumber: number;
+  fecha: string;
+  status: EstadoOD;
+  cliente: string;
+  clienteNit: string | null;
+  creadoPor: string;
+  ocNumbers: number[];
+  bodegas: BodegaOrigenOt[];
+  piezas: number;
+  kg: number;
+}
+
+export interface DetalleTrasladoOt {
+  id: string;
+  otNumber: number;
+  fecha: string;
+  cerradaAt: string | null;
+  status: EstadoOD;
+  cliente: string;
+  clienteNit: string | null;
+  creadoPor: string;
+  ocNumbers: number[];
+  bodegas: BodegaOrigenOt[];
+  operarios: string[];
+  productos: { codigo: string; producto: string; piezas: number; kg: number }[];
+  totales: { piezas: number; kg: number };
+}
+
+/** La clave incluye 'listado-paginado' para que el botón Actualizar de Informes la refresque. */
+export function useTrasladosOt(hasta: string, desde?: string) {
+  return useQuery({
+    queryKey: ['informes', 'traslados-ot', 'listado-paginado', hasta, desde],
+    queryFn: async () => (await api.get<TrasladoOtRow[]>('/informes/traslados-ot', { params: { hasta, desde } })).data,
+  });
+}
+
+export function useDetalleTrasladoOt(id: string) {
+  return useQuery({
+    queryKey: ['informes', 'traslados-ot', 'detalle', id],
+    queryFn: async () => (await api.get<DetalleTrasladoOt>(`/informes/traslados-ot/${id}`)).data,
   });
 }

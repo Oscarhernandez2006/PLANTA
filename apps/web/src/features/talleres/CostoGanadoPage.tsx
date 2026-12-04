@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
+import { usePuede } from '@/lib/permisos';
 import { cn, plantToday } from '@/lib/utils';
 import {
   mensajeError,
@@ -29,6 +30,7 @@ export function CostoGanadoPage() {
   const [editar, setEditar] = useState<LoteCosto | null>(null);
   const q = useCostosGanado(desde, hasta);
   const eliminar = useEliminarCostoGanado();
+  const puedeEliminar = usePuede('/talleres/costo-ganado')('eliminar');
 
   const lotes = useMemo(() => {
     const t = busqueda.trim().toUpperCase();
@@ -135,7 +137,7 @@ export function CostoGanadoPage() {
                     <Button variant={l.costo ? 'ghost' : 'outline'} size="sm" className="h-8" onClick={() => setEditar(l)}>
                       {l.costo ? <Pencil /> : <Plus />} {l.costo ? '' : 'Registrar'}
                     </Button>
-                    {l.costo && (
+                    {l.costo && puedeEliminar && (
                       <Button
                         variant="ghost"
                         size="icon"

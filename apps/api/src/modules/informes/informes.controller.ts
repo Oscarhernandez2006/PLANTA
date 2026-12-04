@@ -83,6 +83,16 @@ export class InformesController {
     return this.service.trasladoProcesoDetalle(user, id);
   }
 
+  @Get('traslados-ot')
+  trasladosOt(@CurrentUser() user: AuthContext, @Query() query: QueryInformeDto) {
+    return this.service.trasladosOt(user, query.hasta, query.desde);
+  }
+
+  @Get('traslados-ot/:id')
+  trasladoOtDetalle(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.trasladoOtDetalle(user, id);
+  }
+
   @Get('acondicionamiento')
   acondicionamiento(@CurrentUser() user: AuthContext, @Query() query: QueryInformeDto) {
     return this.service.acondicionamiento(user, query.hasta, query.desde);

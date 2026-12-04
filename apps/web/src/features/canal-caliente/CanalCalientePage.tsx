@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { useBascula } from '@/components/bascula/Bascula';
 import { FechaFiltro } from '@/components/ui/fecha-filtro';
 import { cn, formatFechaDia, plantToday as today, soloDecimal } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import { useBodegas } from '../clientes/api';
 import {
@@ -180,6 +181,7 @@ export function CanalCalientePage() {
   const lotes = useCanalLotes(date);
   const detail = useCanalLoteDetail(selectedId);
   const cerrar = useCerrarCanalLote();
+  const puede = usePuede('/canal-caliente');
   const [confirmarCierre, setConfirmarCierre] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Puente para que el botón de etiqueta del pie (compartido entre pestañas)
@@ -435,6 +437,7 @@ export function CanalCalientePage() {
                 </button>
               ))}
             </div>
+            {puede('cerrar') && (
             <Button
               variant={puedeCerrar ? 'default' : 'outline'}
               className="h-10 px-4 text-base sm:h-12 sm:px-5"
@@ -451,6 +454,7 @@ export function CanalCalientePage() {
               {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
               Cerrar orden
             </Button>
+            )}
           </div>
 
           {tab === 'pesaje' ? (
@@ -1149,6 +1153,7 @@ function AnimalesTab({
   registerValidar: (fn: () => string[]) => void;
 }) {
   const clasificar = useClasificarAnimal();
+  const puedeReimprimir = usePuede('/canal-caliente')('reimprimir');
   const clasificarPieza = useClasificarPieza();
   const [tipo, setTipoLocal] = useState<CanalAnimalTipo | ''>('');
   const [expendio, setExpendio] = useState('');
@@ -1474,7 +1479,7 @@ function AnimalesTab({
                 <FieldBox label="Último precinto">
                   <button
                     type="button"
-                    disabled={!ultimoPresinto || imprimiendo}
+                    disabled={!ultimoPresinto || imprimiendo || !puedeReimprimir}
                     onClick={reimprimirUltimo}
                     title="Volver a imprimir este presinto"
                     className="flex h-9 w-full items-center justify-between gap-2 bg-transparent text-left text-sm font-semibold tabular-nums outline-none disabled:cursor-not-allowed disabled:text-muted-foreground"
@@ -1543,6 +1548,7 @@ function ReporteTab({
   const [reimprimiendo, setReimprimiendo] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
   const [editando, setEditando] = useState<CanalPiezaRow | null>(null);
+  const puede = usePuede('/canal-caliente');
   // El reporte va en orden consecutivo (A01, A02…); en media canal, CIZQ antes que CDER.
   const ordenPieza: Record<string, number> = { canal: 0, cizq: 1, cder: 2 };
   const rows = (
@@ -1658,6 +1664,7 @@ function ReporteTab({
               {reimprimiendo ?? resultado?.texto}
             </span>
           )}
+          {puede('editar') && (
           <Button
             variant="outline"
             className="h-11"
@@ -1674,6 +1681,9 @@ function ReporteTab({
             <Pencil className="size-4" />
             Editar
           </Button>
+          )}
+          {puede('reimprimir') && (
+          <>
           <Button
             variant="outline"
             className="h-11"
@@ -1698,6 +1708,8 @@ function ReporteTab({
             <Printer className="size-4" />
             Reimprimir vísceras
           </Button>
+          </>
+          )}
         </div>
       </div>
 
@@ -1777,6 +1789,7 @@ function ReporteTab({
       {editando && (
         <EditarPiezaDialog
           pieza={editando}
+          puedeReimprimir={puede('reimprimir')}
           onClose={() => setEditando(null)}
           onGuardado={async (actualizada, reimprimirPresinto) => {
             setEditando(null);
@@ -1802,10 +1815,12 @@ function ReporteTab({
 /** Corrige el peso en caliente, destino, pieza y tipo de una pieza ya pesada (queda auditado). */
 function EditarPiezaDialog({
   pieza,
+  puedeReimprimir,
   onClose,
   onGuardado,
 }: {
   pieza: CanalPiezaRow;
+  puedeReimprimir: boolean;
   onClose: () => void;
   onGuardado: (actualizada: CanalPiezaRow, reimprimir: boolean) => void;
 }) {
@@ -1815,7 +1830,7 @@ function EditarPiezaDialog({
   const [piezaSel, setPiezaSel] = useState<CanalPiezaTipo>(pieza.pieza);
   const [tipoSel, setTipoSel] = useState<CanalAnimalTipo | null>(pieza.canalAnimalTipo);
   const [observaciones, setObservaciones] = useState(pieza.observaciones ?? '');
-  const [reimprimir, setReimprimir] = useState(true);
+  const [reimprimir, setReimprimir] = useState(puedeReimprimir);
   const [error, setError] = useState<string | null>(null);
 
   // Solo la media canal tiene dos piezas para elegir (CIZQ / CDER).
@@ -2018,7 +2033,7 @@ function EditarPiezaDialog({
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
 
         <div className="flex items-center gap-2 border-t border-border pt-4">
-          {cambiaPrecinto && (
+          {cambiaPrecinto && puedeReimprimir && (
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"

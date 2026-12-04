@@ -18,6 +18,7 @@ import { QueryPesoEnPieDto } from './dto/query-peso-en-pie.dto';
 import { RepesarAnimalDto } from './dto/repesar-animal.dto';
 import { PromediarGuiaDto } from './dto/promediar-guia.dto';
 import { PesoEnPieService } from './peso-en-pie.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('peso-en-pie')
@@ -60,6 +61,7 @@ export class PesoEnPieController {
     return this.service.findAll(user, query.status);
   }
 
+  @RequiereAccion('/peso-en-pie', 'cerrar')
   @Patch('close-guide')
   closeGuide(
     @CurrentUser() user: AuthContext,
@@ -115,6 +117,7 @@ export class PesoEnPieController {
     return this.service.findOne(user, id);
   }
 
+  @RequiereAccion('/peso-en-pie', 'editar')
   @Patch(':id')
   update(
     @CurrentUser() user: AuthContext,
@@ -124,6 +127,7 @@ export class PesoEnPieController {
     return this.service.update(user, id, dto);
   }
 
+  @RequiereAccion('/peso-en-pie', 'eliminar')
   @Delete(':id')
   remove(
     @CurrentUser() user: AuthContext,

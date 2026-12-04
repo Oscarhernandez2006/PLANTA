@@ -24,6 +24,7 @@ import {
   UpdateTransferOrderDto,
 } from './transfer-order.dto';
 import { TransferOrderService } from './transfer-order.service';
+import { RequiereAccion } from '../../common/auth/acciones';
 
 @UseGuards(JwtAuthGuard)
 @Controller('transfer-orders')
@@ -78,6 +79,7 @@ export class TransferOrderController {
     return this.service.detalle(user, id);
   }
 
+  @RequiereAccion('/orden-traslado', 'editar')
   @Patch(':id')
   actualizar(
     @CurrentUser() user: AuthContext,
@@ -87,6 +89,7 @@ export class TransferOrderController {
     return this.service.actualizar(user, id, dto);
   }
 
+  @RequiereAccion('/orden-traslado', 'anular')
   @Patch(':id/anular')
   anular(
     @CurrentUser() user: AuthContext,
@@ -96,6 +99,7 @@ export class TransferOrderController {
     return this.service.anular(user, id, dto);
   }
 
+  @RequiereAccion('/orden-traslado', 'reabrir')
   @Patch(':id/reabrir')
   reabrir(
     @CurrentUser() user: AuthContext,

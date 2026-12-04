@@ -148,7 +148,10 @@ export function UsuariosPage() {
                     <Badge tone={u.active ? 'success' : 'danger'}>{u.active ? 'Activo' : 'Inactivo'}</Badge>
                   </TD>
                   <TD className="text-sm text-muted-foreground">
-                    {u.accesoTotal ? 'Acceso total' : u.modulos.length ? `${u.modulos.length} módulos` : 'Sin módulos'}
+                    {(() => {
+                      const n = u.modulos.filter((m) => !m.startsWith('-')).length;
+                      return u.accesoTotal ? 'Acceso total' : n ? `${n} módulos` : 'Sin módulos';
+                    })()}
                   </TD>
                   <TD className="text-sm text-muted-foreground">
                     {u.lastLogin ? formatDateTime(u.lastLogin) : '—'}

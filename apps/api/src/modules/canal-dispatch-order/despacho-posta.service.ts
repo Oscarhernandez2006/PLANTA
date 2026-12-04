@@ -8,6 +8,7 @@ import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { normalizarCodigoBarras, tipoCodigoBarras } from '../../common/codigo-barras';
 import type { AuthContext } from '../../common/auth/auth-context';
+import { asegurarAccion } from '../../common/auth/acciones';
 import { parseCanalBarcode } from '../../common/canal-barcode';
 import { parseReciboCanal, parseReciboPosta, piezaRP } from '../canal-receipt/recibo-despacho';
 import { advertenciaAntiguedad } from '../inventarios/advertencia-antiguedad';
@@ -414,6 +415,7 @@ export class DespachoPostaService {
   }
 
   async quitar(ctx: AuthContext, itemId: string) {
+    await asegurarAccion(this.prisma, ctx, '/despacho-posta', 'eliminar');
     const item = await this.prisma.dispatchProductItem.findFirst({
       where: { id: itemId, canalDispatchOrder: { plantId: ctx.plantId, deletedAt: null } },
       select: { id: true, arrumeId: true, canalDispatchOrderId: true, canalDispatchOrder: { select: { status: true } } },

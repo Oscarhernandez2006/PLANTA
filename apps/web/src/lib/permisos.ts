@@ -1,4 +1,5 @@
 import { navGroups } from '@/components/layout/nav-config';
+import { useAuth } from '@/features/auth/auth-context';
 
 /** Lo mínimo del usuario que hace falta para evaluar permisos. */
 export interface UsuarioPermisos {
@@ -24,4 +25,111 @@ export function tieneModulo(user: UsuarioPermisos | null | undefined, modulo: st
   if (!modulo) return true;
   if (!user) return false;
   return !!user.accesoTotal || (user.modulos ?? []).includes(modulo);
+}
+
+export type Accion = 'editar' | 'eliminar' | 'deshacer' | 'cerrar' | 'anular' | 'reabrir' | 'reimprimir';
+
+/**
+ * Acciones de cada módulo (Configuración → Permisos). Tener el módulo da todas
+ * sus acciones; las quitadas se guardan en `modulos` como `-<ruta>:<accion>`.
+ * El servidor valida las mismas claves (apps/api/src/common/auth/acciones.ts),
+ * salvo `reimprimir`, que es solo de pantalla.
+ */
+export const ACCIONES_MODULO: Record<string, { accion: Accion; label: string }[]> = {
+  '/peso-en-camion': [
+    { accion: 'editar', label: 'Editar guía' },
+    { accion: 'eliminar', label: 'Eliminar guía' },
+    { accion: 'cerrar', label: 'Cerrar guía' },
+  ],
+  '/peso-en-pie': [
+    { accion: 'editar', label: 'Editar pesaje' },
+    { accion: 'eliminar', label: 'Eliminar pesaje' },
+    { accion: 'cerrar', label: 'Cerrar guía' },
+  ],
+  '/recibo-de-canales': [
+    { accion: 'eliminar', label: 'Quitar canal del recibo' },
+    { accion: 'cerrar', label: 'Cerrar recibo' },
+  ],
+  '/recibo-en-posta': [
+    { accion: 'eliminar', label: 'Quitar producto del recibo' },
+    { accion: 'cerrar', label: 'Cerrar recibo' },
+  ],
+  '/sacrificio': [
+    { accion: 'deshacer', label: 'Deshacer animal' },
+    { accion: 'cerrar', label: 'Cerrar orden' },
+  ],
+  '/pieles': [
+    { accion: 'editar', label: 'Editar peso de piel' },
+    { accion: 'cerrar', label: 'Cerrar lote' },
+  ],
+  '/canal-caliente': [
+    { accion: 'editar', label: 'Editar pieza' },
+    { accion: 'reimprimir', label: 'Reimprimir precintos' },
+    { accion: 'cerrar', label: 'Cerrar lote' },
+  ],
+  '/rotulado-desposte': [
+    { accion: 'eliminar', label: 'Borrar etiqueta' },
+    { accion: 'reimprimir', label: 'Reimprimir etiquetas' },
+    { accion: 'cerrar', label: 'Cerrar orden de producción' },
+  ],
+  '/rotulado-acondicionamiento': [
+    { accion: 'eliminar', label: 'Borrar etiqueta' },
+    { accion: 'reimprimir', label: 'Reimprimir etiquetas' },
+    { accion: 'cerrar', label: 'Cerrar orden de acondicionamiento' },
+  ],
+  '/inventarios': [{ accion: 'eliminar', label: 'Eliminar etiqueta' }],
+  '/canal-fria': [
+    { accion: 'eliminar', label: 'Quitar canal del despacho' },
+    { accion: 'cerrar', label: 'Cerrar orden' },
+  ],
+  '/despacho-caliente': [
+    { accion: 'eliminar', label: 'Quitar del despacho' },
+    { accion: 'cerrar', label: 'Cerrar despacho' },
+  ],
+  '/despacho-frio': [
+    { accion: 'eliminar', label: 'Quitar del despacho' },
+    { accion: 'cerrar', label: 'Cerrar despacho' },
+  ],
+  '/despacho-posta': [
+    { accion: 'eliminar', label: 'Quitar del despacho' },
+    { accion: 'cerrar', label: 'Cerrar despacho' },
+  ],
+  '/guias-transporte': [{ accion: 'editar', label: 'Editar guía' }],
+  '/orden-traslado': [
+    { accion: 'editar', label: 'Editar orden' },
+    { accion: 'anular', label: 'Anular orden' },
+    { accion: 'reabrir', label: 'Reabrir orden' },
+  ],
+  '/clientes': [{ accion: 'editar', label: 'Editar cliente, bodegas, tiendas y puntos de envío' }],
+  '/productos': [{ accion: 'editar', label: 'Editar producto' }],
+  '/talleres/precios': [{ accion: 'eliminar', label: 'Eliminar lista de precios' }],
+  '/talleres/costo-ganado': [{ accion: 'eliminar', label: 'Eliminar costo' }],
+  '/historico-sacrificio/beneficio': [
+    { accion: 'editar', label: 'Editar registro' },
+    { accion: 'eliminar', label: 'Eliminar registro' },
+  ],
+  '/historico-sacrificio/retomas': [
+    { accion: 'editar', label: 'Editar retoma' },
+    { accion: 'eliminar', label: 'Eliminar retoma' },
+  ],
+  '/historico-sacrificio/tarifa': [
+    { accion: 'editar', label: 'Editar tarifa' },
+    { accion: 'eliminar', label: 'Eliminar tarifa' },
+  ],
+};
+
+export const accionDenegada = (modulo: string, accion: Accion) => `-${modulo}:${accion}`;
+
+/** ¿El usuario puede hacer esa acción en el módulo? */
+export function tieneAccion(user: UsuarioPermisos | null | undefined, modulo: string, accion: Accion) {
+  if (!user) return false;
+  if (user.accesoTotal) return true;
+  const modulos = user.modulos ?? [];
+  return modulos.includes(modulo) && !modulos.includes(accionDenegada(modulo, accion));
+}
+
+/** Acciones del usuario actual en un módulo: `const puede = usePuede('/canal-caliente'); puede('editar')`. */
+export function usePuede(modulo: string) {
+  const { user } = useAuth();
+  return (accion: Accion) => tieneAccion(user, modulo, accion);
 }

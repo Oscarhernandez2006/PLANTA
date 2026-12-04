@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
+import { usePuede } from '@/lib/permisos';
 import { cn, formatFechaDia } from '@/lib/utils';
 import { useBodegasInventario, type BodegaResumen } from '../inventarios/api';
 import { useProductosCliente } from '../conservacion/api';
@@ -386,6 +387,7 @@ function FichaCliente({
 }) {
   const navigate = useNavigate();
   const actualizar = useActualizarCliente();
+  const puedeEditar = usePuede('/clientes')('editar');
   const [pestana, setPestana] = useState<Pestana>('datos');
   const r = info?.r;
   const misBodegas = [...stock.values()].filter((b) => b.clienteId === cliente.id);
@@ -416,19 +418,23 @@ function FichaCliente({
         <span className={cn('rounded-full px-3 py-1 text-xs font-bold uppercase', cliente.active ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')}>
           {cliente.active ? 'Activo' : 'Inactivo'}
         </span>
-        <Button
-          variant="outline"
-          className="h-10"
-          disabled={actualizar.isPending}
-          onClick={() => actualizar.mutate({ id: cliente.id, active: !cliente.active })}
-        >
-          <Power className="size-4" />
-          {cliente.active ? 'Desactivar' : 'Activar'}
-        </Button>
-        <Button className="h-10" onClick={onEditar}>
-          <Pencil className="size-4" />
-          Editar datos
-        </Button>
+        {puedeEditar && (
+          <>
+            <Button
+              variant="outline"
+              className="h-10"
+              disabled={actualizar.isPending}
+              onClick={() => actualizar.mutate({ id: cliente.id, active: !cliente.active })}
+            >
+              <Power className="size-4" />
+              {cliente.active ? 'Desactivar' : 'Activar'}
+            </Button>
+            <Button className="h-10" onClick={onEditar}>
+              <Pencil className="size-4" />
+              Editar datos
+            </Button>
+          </>
+        )}
       </div>
 
       <div className="flex min-h-[25rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm lg:min-h-0">
@@ -655,6 +661,7 @@ function BodegasPanel({
   const bodegas = useBodegas(cliente.id);
   const crear = useCrearBodega(cliente.id);
   const actualizar = useActualizarBodega(cliente.id);
+  const puedeEditar = usePuede('/clientes')('editar');
   // null = formulario cerrado; 'nueva' = registrando; Bodega = editando.
   const [form, setForm] = useState<Bodega | 'nueva' | null>(null);
   const [nombre, setNombre] = useState('');
@@ -810,10 +817,12 @@ function BodegasPanel({
                     <TD className="text-right tabular-nums">{stock.get(b.id)?.productos ? kg0(stock.get(b.id)!.productosKg) : '—'}</TD>
                     <TD>
                       <div className="flex justify-end">
-                        <Button size="sm" variant="outline" onClick={() => abrir(b)}>
-                          <Pencil className="size-4" />
-                          Editar
-                        </Button>
+                        {puedeEditar && (
+                          <Button size="sm" variant="outline" onClick={() => abrir(b)}>
+                            <Pencil className="size-4" />
+                            Editar
+                          </Button>
+                        )}
                       </div>
                     </TD>
                   </TR>
@@ -834,6 +843,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
   const next = useNextTiendaCode(cliente.id);
   const crear = useCrearTienda(cliente.id);
   const actualizar = useActualizarTienda(cliente.id);
+  const puedeEditar = usePuede('/clientes')('editar');
   // null = formulario cerrado; 'nueva' = registrando; Tienda = editando.
   const [form, setForm] = useState<Tienda | 'nueva' | null>(null);
   const [valores, setValores] = useState<TiendaInput>(TIENDA_VACIA);
@@ -1052,10 +1062,12 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                     <TD>{v(t.ciudad)}</TD>
                     <TD>
                       <div className="flex justify-end">
-                        <Button size="sm" variant="outline" onClick={() => abrir(t)}>
-                          <Pencil className="size-4" />
-                          Editar
-                        </Button>
+                        {puedeEditar && (
+                          <Button size="sm" variant="outline" onClick={() => abrir(t)}>
+                            <Pencil className="size-4" />
+                            Editar
+                          </Button>
+                        )}
                       </div>
                     </TD>
                   </TR>
@@ -1091,6 +1103,7 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
   const puntos = usePuntosEnvio(cliente.id);
   const crear = useCrearPuntoEnvio(cliente.id);
   const actualizar = useActualizarPuntoEnvio(cliente.id);
+  const puedeEditar = usePuede('/clientes')('editar');
   const [form, setForm] = useState<PuntoEnvio | 'nuevo' | null>(null);
   const [valores, setValores] = useState<PuntoEnvioInput>(PUNTO_VACIO);
   const [active, setActive] = useState(true);
@@ -1259,10 +1272,12 @@ function PuntosEnvioPanel({ cliente }: { cliente: ClienteCompleto }) {
                   </TD>
                   <TD>
                     <div className="flex justify-end">
-                      <Button size="sm" variant="outline" onClick={() => abrir(p)}>
-                        <Pencil className="size-4" />
-                        Editar
-                      </Button>
+                      {puedeEditar && (
+                        <Button size="sm" variant="outline" onClick={() => abrir(p)}>
+                          <Pencil className="size-4" />
+                          Editar
+                        </Button>
+                      )}
                     </div>
                   </TD>
                 </TR>

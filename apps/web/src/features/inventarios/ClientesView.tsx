@@ -1134,7 +1134,6 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
                 <th>Estado</th>
                 <th>Destino</th>
                 <th className="text-right">Caliente (kg)</th>
-                <th className="text-right">Frío (kg)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -1164,7 +1163,6 @@ function CanalesTabla({ canales, buscar }: { canales: Canal[]; buscar: string })
                   </td>
                   <td className="whitespace-normal">{c.destino || '—'}</td>
                   <td className="text-right font-semibold tabular-nums">{kg(c.pesoKg)}</td>
-                  <td className="text-right tabular-nums">{c.pesoFrioKg == null ? '—' : kg(c.pesoFrioKg)}</td>
                 </tr>
               ))}
             </tbody>

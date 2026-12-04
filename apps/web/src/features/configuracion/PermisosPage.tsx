@@ -1,22 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, LoaderCircle, Save, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { Check, LoaderCircle, Minus, Plus, Save, Search, ShieldCheck, UserRound } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { navGroups } from '@/components/layout/nav-config';
+import { navGroups, type NavItem } from '@/components/layout/nav-config';
 import { useAuth } from '@/features/auth/auth-context';
-import { MODULO_PERMISOS } from '@/lib/permisos';
+import { ACCIONES_MODULO, accionDenegada, MODULO_PERMISOS, type Accion } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { useGuardarPermisos, useUsuariosPermisos, type UsuarioPermisos } from './permisos-api';
 
 const TOTAL_MODULOS = navGroups.reduce((n, g) => n + g.items.length, 0);
+const todasLasClaves = [
+  ...navGroups.map((g) => g.title),
+  ...navGroups.flatMap((g) => g.items.filter((i) => ACCIONES_MODULO[i.to]).map((i) => i.to)),
+];
 
 function resumen(u: UsuarioPermisos) {
   if (u.accesoTotal) return { texto: 'Acceso total', tono: 'success' as const };
-  if (!u.modulos.length) return { texto: 'Sin módulos', tono: 'neutral' as const };
-  return { texto: `${u.modulos.length} de ${TOTAL_MODULOS} módulos`, tono: 'info' as const };
+  const rutas = u.modulos.filter((m) => !m.startsWith('-')).length;
+  if (!rutas) return { texto: 'Sin módulos', tono: 'neutral' as const };
+  return { texto: `${rutas} de ${TOTAL_MODULOS} módulos`, tono: 'info' as const };
 }
 
 /**
@@ -33,6 +38,8 @@ export function PermisosPage() {
   const [accesoTotal, setAccesoTotal] = useState(false);
   const [autorizador, setAutorizador] = useState(false);
   const [modulos, setModulos] = useState<Set<string>>(new Set());
+  // Por defecto se ven los grupos abiertos y los módulos cerrados.
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set(navGroups.map((g) => g.title)));
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
   const lista = usuarios.data ?? [];
@@ -63,20 +70,11 @@ export function PermisosPage() {
       modulos.size !== seleccionado.modulos.length ||
       seleccionado.modulos.some((m) => !modulos.has(m)));
 
-  function alternar(ruta: string) {
-    setModulos((prev) => {
+  function alternarAbierto(clave: string) {
+    setAbiertos((prev) => {
       const s = new Set(prev);
-      if (s.has(ruta)) s.delete(ruta);
-      else s.add(ruta);
-      return s;
-    });
-  }
-
-  function alternarGrupo(rutas: string[]) {
-    setModulos((prev) => {
-      const s = new Set(prev);
-      const todos = rutas.every((r) => s.has(r));
-      rutas.forEach((r) => (todos ? s.delete(r) : s.add(r)));
+      if (s.has(clave)) s.delete(clave);
+      else s.add(clave);
       return s;
     });
   }
@@ -102,7 +100,7 @@ export function PermisosPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Permisos</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Módulos que puede ver cada usuario, sin importar su rol. Un módulo sin permiso no aparece en el menú.
+            Módulos que puede ver cada usuario y las acciones que puede hacer en cada uno, sin importar su rol.
           </p>
         </div>
       </div>
@@ -225,52 +223,29 @@ export function PermisosPage() {
                 </span>
               </label>
 
-              {/* Columnas (no grilla): cada grupo ocupa solo su alto, sin huecos en blanco. */}
-              <div className={cn('gap-4 sm:columns-2 xl:columns-3', accesoTotal && 'pointer-events-none opacity-50')}>
-                {navGroups.map((g) => {
-                  const rutas = g.items.map((i) => i.to);
-                  const marcados = rutas.filter((r) => accesoTotal || modulos.has(r)).length;
-                  const todos = marcados === rutas.length;
-                  return (
-                    <div key={g.title} className="mb-4 break-inside-avoid rounded-md border border-border">
-                      <button
-                        type="button"
-                        onClick={() => alternarGrupo(rutas)}
-                        className="flex w-full items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2 text-left"
-                        title={todos ? 'Quitar todos los módulos del grupo' : 'Dar todos los módulos del grupo'}
-                      >
-                        <span className="text-xs font-semibold uppercase tracking-wide">{g.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {marcados}/{rutas.length}
-                        </span>
-                      </button>
-                      <ul className="space-y-0.5 p-2">
-                        {g.items.map((item) => {
-                          const activo = accesoTotal || modulos.has(item.to);
-                          const Icon = item.icon;
-                          return (
-                            <li key={item.to}>
-                              <label className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 text-sm hover:bg-muted/50">
-                                <input
-                                  type="checkbox"
-                                  className="size-4 accent-emerald-600"
-                                  checked={activo}
-                                  onChange={() => alternar(item.to)}
-                                />
-                                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                                <span className="flex-1">{item.label}</span>
-                                {item.to === MODULO_PERMISOS && seleccionado.id === user?.id && (
-                                  <span className="text-[10px] font-medium text-amber-700">no te lo quites</span>
-                                )}
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  );
-                })}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Marca el m?dulo para que lo vea; despliega <b>+</b> para quitarle acciones puntuales (editar,
+                  eliminar, cerrar?).
+                </p>
+                <div className="flex gap-1">
+                  <Button variant="outline" size="sm" onClick={() => setAbiertos(new Set(todasLasClaves))}>
+                    Expandir todo
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setAbiertos(new Set())}>
+                    Contraer todo
+                  </Button>
+                </div>
               </div>
+
+              <ArbolPermisos
+                modulos={modulos}
+                accesoTotal={accesoTotal}
+                abiertos={abiertos}
+                onAlternarAbierto={alternarAbierto}
+                onCambiar={setModulos}
+                avisoPropio={seleccionado.id === user?.id}
+              />
 
               {!cambios && (
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -281,6 +256,201 @@ export function PermisosPage() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+type Estado = 'si' | 'no' | 'parcial';
+
+/** Casilla con estado intermedio (algunos hijos marcados), como en un ?rbol de permisos cl?sico. */
+function Casilla({ estado, onChange, label }: { estado: Estado; onChange: () => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = estado === 'parcial';
+  }, [estado]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label={label}
+      className="size-4 shrink-0 cursor-pointer accent-emerald-600"
+      checked={estado === 'si'}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Cuadrito +/? para desplegar o recoger una rama (o un hueco del mismo ancho si no tiene hijos). */
+function Expansor({ abierto, onClick, visible = true }: { abierto: boolean; onClick: () => void; visible?: boolean }) {
+  if (!visible) return <span className="size-3.5 shrink-0" />;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={abierto ? 'Recoger' : 'Desplegar'}
+      className="grid size-3.5 shrink-0 place-items-center rounded-[2px] border border-slate-400 bg-card text-slate-600 hover:border-primary hover:text-primary"
+    >
+      {abierto ? <Minus className="size-2.5" strokeWidth={3} /> : <Plus className="size-2.5" strokeWidth={3} />}
+    </button>
+  );
+}
+
+/** Conector punteado horizontal de cada fila hija hacia la l?nea vertical de su rama. */
+const conector = 'relative before:absolute before:-left-3 before:top-1/2 before:w-2.5 before:border-t before:border-dotted before:border-slate-400';
+const rama = 'ml-[6px] border-l border-dotted border-slate-400 pl-3';
+
+function ArbolPermisos({
+  modulos,
+  accesoTotal,
+  abiertos,
+  onAlternarAbierto,
+  onCambiar,
+  avisoPropio,
+}: {
+  modulos: Set<string>;
+  accesoTotal: boolean;
+  abiertos: Set<string>;
+  onAlternarAbierto: (clave: string) => void;
+  onCambiar: (s: Set<string>) => void;
+  avisoPropio: boolean;
+}) {
+  const acciones = (ruta: string) => ACCIONES_MODULO[ruta] ?? [];
+  const accionActiva = (ruta: string, a: Accion) =>
+    accesoTotal || (modulos.has(ruta) && !modulos.has(accionDenegada(ruta, a)));
+
+  function estadoModulo(ruta: string): Estado {
+    if (accesoTotal) return 'si';
+    if (!modulos.has(ruta)) return 'no';
+    return acciones(ruta).some((a) => modulos.has(accionDenegada(ruta, a.accion))) ? 'parcial' : 'si';
+  }
+
+  function estadoGrupo(items: NavItem[]): Estado {
+    const estados = items.map((i) => estadoModulo(i.to));
+    if (estados.every((e) => e === 'si')) return 'si';
+    if (estados.every((e) => e === 'no')) return 'no';
+    return 'parcial';
+  }
+
+  const quitarDenegadas = (s: Set<string>, ruta: string) =>
+    acciones(ruta).forEach((a) => s.delete(accionDenegada(ruta, a.accion)));
+
+  /** Marcar un m?dulo da todas sus acciones; desmarcarlo quita el m?dulo completo. */
+  function fijarModulo(s: Set<string>, ruta: string, dar: boolean) {
+    quitarDenegadas(s, ruta);
+    if (dar) s.add(ruta);
+    else s.delete(ruta);
+  }
+
+  function alternarModulo(ruta: string) {
+    const s = new Set(modulos);
+    fijarModulo(s, ruta, estadoModulo(ruta) !== 'si');
+    onCambiar(s);
+  }
+
+  function alternarGrupo(items: NavItem[]) {
+    const s = new Set(modulos);
+    const dar = estadoGrupo(items) !== 'si';
+    items.forEach((i) => fijarModulo(s, i.to, dar));
+    onCambiar(s);
+  }
+
+  function alternarAccion(ruta: string, accion: Accion) {
+    const s = new Set(modulos);
+    if (!s.has(ruta)) {
+      // Marcar una acci?n de un m?dulo sin permiso da el m?dulo solo con esa acci?n.
+      s.add(ruta);
+      acciones(ruta).forEach((a) => a.accion !== accion && s.add(accionDenegada(ruta, a.accion)));
+    } else {
+      const clave = accionDenegada(ruta, accion);
+      if (s.has(clave)) s.delete(clave);
+      else s.add(clave);
+    }
+    onCambiar(s);
+  }
+
+  return (
+    <div
+      className={cn(
+        'gap-6 rounded-md border border-border bg-background p-3 text-sm lg:columns-2',
+        accesoTotal && 'pointer-events-none opacity-60',
+      )}
+    >
+      {navGroups.map((g) => {
+        const grupoAbierto = abiertos.has(g.title);
+        const marcados = g.items.filter((i) => estadoModulo(i.to) !== 'no').length;
+        return (
+          <div key={g.title} className="mb-2 break-inside-avoid">
+            <div className="flex items-center gap-1.5 py-0.5">
+              <Expansor abierto={grupoAbierto} onClick={() => onAlternarAbierto(g.title)} />
+              <Casilla estado={estadoGrupo(g.items)} onChange={() => alternarGrupo(g.items)} label={g.title} />
+              <button
+                type="button"
+                onClick={() => onAlternarAbierto(g.title)}
+                className="flex-1 text-left font-semibold"
+              >
+                {g.title}
+              </button>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {marcados}/{g.items.length}
+              </span>
+            </div>
+
+            {grupoAbierto && (
+              <ul className={rama}>
+                {g.items.map((item) => {
+                  const lista = acciones(item.to);
+                  const abierto = abiertos.has(item.to);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.to}>
+                      <div className={cn('flex items-center gap-1.5 py-0.5', conector)}>
+                        <Expansor
+                          abierto={abierto}
+                          visible={lista.length > 0}
+                          onClick={() => onAlternarAbierto(item.to)}
+                        />
+                        <Casilla
+                          estado={estadoModulo(item.to)}
+                          onChange={() => alternarModulo(item.to)}
+                          label={item.label}
+                        />
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <button
+                          type="button"
+                          onClick={() => (lista.length ? onAlternarAbierto(item.to) : alternarModulo(item.to))}
+                          className="flex-1 text-left"
+                        >
+                          {item.label}
+                        </button>
+                        {item.to === MODULO_PERMISOS && avisoPropio && (
+                          <span className="text-[10px] font-medium text-amber-700">no te lo quites</span>
+                        )}
+                      </div>
+                      {abierto && lista.length > 0 && (
+                        <ul className={cn(rama, 'ml-[13px]')}>
+                          {lista.map((a) => (
+                            <li key={a.accion} className={cn(conector)}>
+                              <label className="flex cursor-pointer items-center gap-1.5 py-0.5 text-[13px]">
+                                <span className="size-3.5 shrink-0" />
+                                <Casilla
+                                  estado={accionActiva(item.to, a.accion) ? 'si' : 'no'}
+                                  onChange={() => alternarAccion(item.to, a.accion)}
+                                  label={`${item.label}: ${a.label}`}
+                                />
+                                <span>{a.label}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

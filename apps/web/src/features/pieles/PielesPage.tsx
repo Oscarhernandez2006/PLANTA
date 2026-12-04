@@ -24,6 +24,7 @@ import { Table, THead, TBody, TR, TH, TD } from '@/components/ui/table';
 import { useBascula } from '@/components/bascula/Bascula';
 import { FechaFiltro } from '@/components/ui/fecha-filtro';
 import { cn, formatFechaDia, soloDecimal } from '@/lib/utils';
+import { usePuede } from '@/lib/permisos';
 import { formatOB } from '../registrar/orden-beneficio-api';
 import {
   useCerrarPielesLote,
@@ -86,6 +87,7 @@ export function PielesPage() {
   const editar = useEditarPiel();
   const [confirmarEdicion, setConfirmarEdicion] = useState<{ animal: PielAnimal; pesoKg: number } | null>(null);
   const cerrar = useCerrarPielesLote();
+  const puede = usePuede('/pieles');
   const { peso, setPeso, leyendo, error, leerBascula } = useBascula('0.0');
 
   function flashNotice(type: 'success' | 'error', text: string) {
@@ -118,6 +120,7 @@ export function PielesPage() {
       return;
     }
     const a = d?.animales.find((x) => x.eventoId === id);
+    if (a?.pesado && !puede('editar')) return;
     setSelectedEventoId(id);
     setPeso(a?.pesado && a.pesoKg != null ? a.pesoKg.toFixed(1) : '0.0');
   }
@@ -189,6 +192,7 @@ export function PielesPage() {
       return;
     }
     if (editando) {
+      if (!puede('editar')) return;
       if (Math.round(valor * 100) === Math.round((animalSel.pesoKg ?? 0) * 100)) {
         flashNotice('error', 'El peso es igual al registrado; no hay nada que cambiar.');
         return;
@@ -268,6 +272,7 @@ export function PielesPage() {
                 </div>
               )}
             </div>
+            {puede('cerrar') && (
             <Button
               variant={puedeCerrar ? 'default' : 'outline'}
               className="h-12 px-5 text-base"
@@ -284,6 +289,7 @@ export function PielesPage() {
               {cerrar.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Lock className="size-5" />}
               Cerrar orden
             </Button>
+            )}
           </div>
 
           <div className="grid flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_420px]">

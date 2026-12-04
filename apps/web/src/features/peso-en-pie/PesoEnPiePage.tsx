@@ -33,6 +33,7 @@ import { PesoEnPieIcon } from '@/components/icons/PesoEnPieIcon';
 import { NumericKeypad } from '@/components/keyboard/NumericKeypad';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
 import { getSavedScaleBaud, getSavedScalePort, readScale } from '@/lib/device';
+import { usePuede } from '@/lib/permisos';
 import { useAuth } from '@/features/auth/auth-context';
 import logoSantaCruz from '@/assets/logo-santacruz.png';
 import { downloadReciboPiePdf } from './recibo-print';
@@ -172,6 +173,7 @@ export function PesoEnPiePage() {
   }, [saveError]);
 
   const { user } = useAuth();
+  const puede = usePuede('/peso-en-pie');
   const lista = usePesoEnPieList();
   const guiasCamion = usePesoCamionPieAbiertas();
   const cerrarGuiaPie = useCloseGuiaPie();
@@ -782,6 +784,7 @@ export function PesoEnPiePage() {
               <Percent className="size-4" />
             )}
           </Button>
+          {puede('editar') && (
           <Button
             variant="outline"
             size="icon"
@@ -796,6 +799,8 @@ export function PesoEnPiePage() {
           >
             <Pencil className="size-4" />
           </Button>
+          )}
+          {puede('eliminar') && (
           <Button
             variant="outline"
             size="icon"
@@ -814,6 +819,7 @@ export function PesoEnPiePage() {
               <Trash2 className="size-4" />
             )}
           </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -824,6 +830,7 @@ export function PesoEnPiePage() {
           >
             <Printer className="size-4" />
           </Button>
+          {puede('cerrar') && (
           <Button
             variant="outline"
             size="icon"
@@ -834,6 +841,7 @@ export function PesoEnPiePage() {
           >
             <Lock className="size-4" />
           </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -1222,6 +1230,7 @@ export function PesoEnPiePage() {
                       )
                     }
                     saving={actualizar.isPending}
+                    puedeEditar={puede('editar')}
                   />
                 ))}
               </TBody>
@@ -1786,6 +1795,7 @@ function AnimalRow({
   onSelect,
   onSave,
   saving,
+  puedeEditar,
 }: {
   index: number;
   reporte: PesoEnPie;
@@ -1793,6 +1803,7 @@ function AnimalRow({
   onSelect: () => void;
   onSave: (observaciones: string) => void;
   saving: boolean;
+  puedeEditar: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [valor, setValor] = useState(reporte.observaciones ?? '');
@@ -1851,6 +1862,8 @@ function AnimalRow({
               <Check className="size-3.5" />
             </Button>
           </div>
+        ) : !puedeEditar ? (
+          <span className="block truncate px-1.5 py-0.5 text-sm text-muted-foreground">{reporte.observaciones || '—'}</span>
         ) : (
           <button
             type="button"
