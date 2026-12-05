@@ -26,8 +26,9 @@ export class AgregarPickingDto {
 /** Peso del arrume en la báscula y sus taras (tara total = tara canastilla × canastillas + estiba). */
 export class PesoArrumeDto {
   @Type(() => Number)
+  /** 0 solo en Despacho Posta: productos que salen sin pesar (con el neto de su etiqueta). */
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
+  @Min(0)
   @Max(999999)
   pesoBrutoKg!: number;
 

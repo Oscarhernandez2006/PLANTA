@@ -800,12 +800,12 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   async function leerBasculaPosta() {
     const v = await leerBascula();
     if (v != null && !arrume) {
-      if (v <= 0) avisar('Sube el arrume a la báscula: el peso debe ser mayor a cero.');
+      if (v < 0) avisar('El peso de la báscula no puede ser negativo.');
       else setConfirmarBruto(v);
       return;
     }
     if (v != null && arrume) {
-      if (v <= 0) avisar('El peso de la báscula debe ser mayor a cero.');
+      if (v < 0) avisar('El peso de la báscula no puede ser negativo.');
       else
         repesar.mutate(
           { id: arrume.id, pesoBrutoKg: v, taraCanastillaKg: arrume.taraCanastillaKg, taraEstibaKg: estibaKg },
@@ -821,9 +821,10 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   /** Posta: el peso de la báscula pasa a ser el bruto del arrume (con la tara base digitada). */
   function abrirArrumePosta() {
     if (confirmarBruto == null) return;
-    if (confirmarBruto - estibaKg <= 0) return avisar('El peso bruto debe ser mayor que la tara.');
+    const sinPesar = confirmarBruto === 0;
+    if (!sinPesar && confirmarBruto - estibaKg <= 0) return avisar('El peso bruto debe ser mayor que la tara.');
     iniciar.mutate(
-      { pesoBrutoKg: confirmarBruto, taraCanastillaKg: 0, taraEstibaKg: estibaKg },
+      { pesoBrutoKg: confirmarBruto, taraCanastillaKg: 0, taraEstibaKg: sinPesar ? 0 : estibaKg },
       {
         onSuccess: (a) => {
           arrumeActual.current = a;
@@ -1216,11 +1217,18 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                 <p className="font-bold tabular-nums">{cero ? '0→ activo' : 'Inactivo'}</p>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground">
-              A este bruto se le descuenta la tara una vez y, por cada etiqueta pistoleada, su peso neto
-              {cero ? ' (con el cero activo no se descuenta la tara de la etiqueta)' : ' y la tara de la etiqueta'}. Lo que
-              quede es la merma del arrume.
-            </p>
+            {confirmarBruto === 0 ? (
+              <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-400">
+                Arrume sin pesar: los productos que pistolees salen de inventario con el peso neto de su etiqueta, sin
+                calcular merma. La remisión se genera igual.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                A este bruto se le descuenta la tara una vez y, por cada etiqueta pistoleada, su peso neto
+                {cero ? ' (con el cero activo no se descuenta la tara de la etiqueta)' : ' y la tara de la etiqueta'}. Lo que
+                quede es la merma del arrume.
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Button variant="outline" className="h-12 text-base" onClick={() => setConfirmarBruto(null)}>
                 Cancelar

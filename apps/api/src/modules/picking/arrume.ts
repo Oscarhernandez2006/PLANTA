@@ -52,9 +52,11 @@ export function calcularArrume(a: ArrumeRow) {
       : Number(a.taraCanastillaKg) * canastillas,
   );
   const taraTotalKg = r2(taraEtiquetasKg + Number(a.taraEstibaKg));
-  const netoKg = r2(Number(a.pesoBrutoKg) - taraTotalKg);
   const netoEtiquetasKg = r2(items.reduce((s, i) => s + Number(i.netoEtiquetaKg), 0));
-  const diferenciaKg = r2(netoKg - netoEtiquetasKg);
+  // Posta sin pesar (bruto 0): los productos salen con el neto de su etiqueta y no hay merma.
+  const sinPesar = !!a.canalDispatchOrderId && Number(a.pesoBrutoKg) === 0;
+  const netoKg = sinPesar ? netoEtiquetasKg : r2(Number(a.pesoBrutoKg) - taraTotalKg);
+  const diferenciaKg = sinPesar ? 0 : r2(netoKg - netoEtiquetasKg);
   return { items, canastillas, taraEtiquetasKg, taraTotalKg, netoKg, netoEtiquetasKg, diferenciaKg };
 }
 

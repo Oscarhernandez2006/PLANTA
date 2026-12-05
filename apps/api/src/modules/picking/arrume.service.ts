@@ -41,6 +41,13 @@ export class ArrumeService {
     return tipo as TipoPicking;
   }
 
+  /** Solo Despacho Posta admite el arrume sin pesar (bruto 0); Traslado siempre se pesa. */
+  private exigirPeso(tipo: TipoPicking, dto: PesoArrumeDto) {
+    if (tipo !== 'posta' && dto.pesoBrutoKg <= 0) {
+      throw new BadRequestException('El peso bruto del arrume debe ser mayor que cero.');
+    }
+  }
+
   private ref(tipo: TipoPicking, ordenId: string): OrdenArrume {
     return tipo === 'posta' ? { canalDispatchOrderId: ordenId } : { transferOrderId: ordenId };
   }
@@ -144,6 +151,7 @@ export class ArrumeService {
   /** Paso 1: el arrume está en la báscula y se captura su peso bruto. */
   async iniciar(ctx: AuthContext, tipoParam: string, ordenId: string, dto: PesoArrumeDto) {
     const tipo = this.tipo(tipoParam);
+    this.exigirPeso(tipo, dto);
     await this.ordenActiva(ctx, tipo, ordenId);
     const ocupado = 'Ya hay un arrume abierto en esta orden: termínalo antes de pesar otro.';
     if (await arrumeAbierto(this.prisma, this.ref(tipo, ordenId))) throw new BadRequestException(ocupado);
@@ -169,7 +177,8 @@ export class ArrumeService {
 
   /** Vuelve a pesar el arrume (p. ej. se bajó o subió una canastilla) o cambia sus taras. */
   async repesar(ctx: AuthContext, id: string, dto: PesoArrumeDto) {
-    await this.abiertoPorId(ctx, id);
+    const { tipo } = await this.abiertoPorId(ctx, id);
+    this.exigirPeso(tipo, dto);
     await this.prisma.arrume.update({
       where: { id },
       data: { pesoBrutoKg: dto.pesoBrutoKg, taraCanastillaKg: dto.taraCanastillaKg, taraEstibaKg: dto.taraEstibaKg ?? 0 },
