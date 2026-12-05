@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useBascula } from '@/components/bascula/Bascula';
+import { isDesktop } from '@/lib/device';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Combobox } from '@/components/ui/combobox';
@@ -485,6 +486,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
 
   const [codigo, setCodigo] = useState('');
   const { peso, setPeso, leyendo, error: errorBascula, leerBascula } = useBascula('0.00');
+  // Posta: PC sin báscula (o que no respondió): los arrumes se abren sin pesar al pistolear.
+  const [sinBascula, setSinBascula] = useState(() => !isDesktop());
   // Posta: cero activo (0→) = no se descuenta la tara de cada etiqueta pistoleada.
   const [cero, setCero] = useState(false);
   // Posta: tara base del arrume (canastilla base), se descuenta una sola vez.
@@ -503,7 +506,8 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   // Etiqueta fuera del picking esperando la clave del supervisor.
   const [fueraPicking, setFueraPicking] = useState<{ codigo: string; mensaje: string } | null>(null);
   const picking = usePicking(tipo, orden?.id ?? null);
-  const registrandoCodigo = agregar.isPending || registrar.isPending || (modoPesajeIndividual && iniciar.isPending);
+  const registrandoCodigo =
+    agregar.isPending || registrar.isPending || (modoPesajeIndividual && (iniciar.isPending || leyendo));
   // Posta con varias pre-órdenes (tiendas): la canastilla autorizada va a la remisión de una tienda.
   const tiendasFuera = tipo === 'posta' ? (picking.data?.preordenes ?? []) : [];
   const elegirTienda = tiendasFuera.length >= 2;
@@ -588,8 +592,22 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         enfocarCodigo();
         return null;
       };
-      const a = arrumeActual.current;
-      if (!a) return rechazar('Primero sube el arrume a la báscula, lee el peso y confirma el peso bruto.');
+      let a = arrumeActual.current;
+      if (!a) {
+        const v = sinBascula ? null : await leerBascula();
+        if (v != null && v > 0) {
+          setConfirmarBruto(v);
+          return rechazar('Confirma el peso bruto del arrume y vuelve a pistolear la etiqueta.');
+        }
+        // Sin báscula: arrume sin pesar, los productos salen con el neto de su etiqueta.
+        if (v == null) setSinBascula(true);
+        try {
+          a = await iniciar.mutateAsync({ pesoBrutoKg: 0, taraCanastillaKg: 0, taraEstibaKg: 0 });
+          arrumeActual.current = a;
+        } catch (err) {
+          return rechazar(mensajeApi(err, 'No se pudo abrir el arrume sin pesar.'));
+        }
+      }
       try {
         const r = await agregar.mutateAsync({
           id: a.id,
@@ -799,6 +817,13 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   /** Posta: lee la báscula; con un arrume abierto, es su nuevo peso bruto. */
   async function leerBasculaPosta() {
     const v = await leerBascula();
+    if (v == null && !arrume) {
+      // No respondió la báscula: se ofrece abrir el arrume sin pesar.
+      setSinBascula(true);
+      setConfirmarBruto(0);
+      return;
+    }
+    if (v != null) setSinBascula(false);
     if (v != null && !arrume) {
       if (v < 0) avisar('El peso de la báscula no puede ser negativo.');
       else setConfirmarBruto(v);
