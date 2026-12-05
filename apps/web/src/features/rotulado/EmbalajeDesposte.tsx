@@ -97,13 +97,13 @@ function bloqueoCanastilla(estado: EstadoRotulado | undefined) {
   if (c.unds >= estado.capacidadCanastilla) {
     if (estado.capacidadCanastilla < estado.undsPorCaja) {
       const t = estado.tiendas.find((x) => x.tiendaId === c.tiendaId);
-      return `La tienda ${c.tiendaCodigo} completó su pedido (${t?.etiquetadas ?? c.unds}/${t?.requeridas ?? c.unds}). Cierra la canastilla N.º ${c.numero} con el botón de caja.`;
+      return `La tienda ${c.tiendaCodigo} completó su pedido (${t?.etiquetadas ?? c.unds}/${t?.requeridas ?? c.unds}). Cierra la caja.`;
     }
-    return `Canastilla N.º ${c.numero} llena (${c.unds}/${estado.undsPorCaja}). Ciérrala con el botón de caja.`;
+    return `Caja llena (${c.unds}/${estado.undsPorCaja}). Ciérrala con el botón de caja.`;
   }
   const sig = estado.tiendas.find((t) => t.tiendaId === estado.siguienteTiendaId);
   if (sig && sig.tiendaId !== c.tiendaId) {
-    return `La tienda ${c.tiendaCodigo} completó este producto. Cierra la canastilla N.º ${c.numero} para seguir con la tienda ${sig.codigo}.`;
+    return `La tienda ${c.tiendaCodigo} completó este producto. Cierra la caja para seguir con la tienda ${sig.codigo}.`;
   }
   return null;
 }
@@ -296,17 +296,17 @@ export function EmbalajeDesposte({
       setAlerta({
         id: Date.now(),
         texto: resultado.ok
-          ? `Canastilla N.º ${c.numero} ${
+          ? `Caja ${
               reimpresion
                 ? 'reimpresa'
                 : copias > 1
                   ? `cerrada: ${copias} etiquetas impresas`
                   : 'cerrada e impresa'
             }.`
-          : resultado.error || 'No se pudo imprimir la etiqueta de la canastilla.',
+          : resultado.error || 'No se pudo imprimir la etiqueta de la caja.',
       });
     } catch {
-      setAlerta({ id: Date.now(), texto: 'No se pudo enviar la etiqueta de la canastilla a la impresora.' });
+      setAlerta({ id: Date.now(), texto: 'No se pudo enviar la etiqueta de la caja a la impresora.' });
     }
   }
 
@@ -321,7 +321,7 @@ export function EmbalajeDesposte({
       setSeleccionada(null);
       await imprimirCanastilla(c);
     } catch (err) {
-      setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo cerrar la canastilla.') });
+      setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo cerrar la caja.') });
     }
   }
 
@@ -442,14 +442,14 @@ export function EmbalajeDesposte({
     if (canastilla && canastilla.tiendaId !== tiendaId) {
       setAlerta({
         id: Date.now(),
-        texto: `La canastilla N.º ${canastilla.numero} es de la tienda ${canastilla.tiendaCodigo}. Ciérrala antes de seguir.`,
+        texto: `La caja abierta es de la tienda ${canastilla.tiendaCodigo}. Ciérrala antes de seguir.`,
       });
       return;
     }
     if (taraDistinta && canastilla?.taraPiezas != null) {
       setAlerta({
         id: Date.now(),
-        texto: `La tara de la canastilla N.º ${canastilla.numero} es ${canastilla.taraPiezas.toFixed(2)} kg; todas sus piezas deben llevar la misma tara.`,
+        texto: `La tara de la caja es ${canastilla.taraPiezas.toFixed(2)} kg; todas sus piezas deben llevar la misma tara.`,
       });
       setTara(canastilla.taraPiezas.toFixed(2));
       return;
@@ -814,7 +814,7 @@ export function EmbalajeDesposte({
                       <>
                         <td className="font-semibold">
                           <span className="inline-flex items-center gap-1">
-                            <Package className="size-4" /> Canast. {f.c.numero}
+                            <Package className="size-4" /> Caja
                           </span>
                         </td>
                         <td className="font-mono font-semibold">{f.c.codigo}</td>
@@ -858,7 +858,7 @@ export function EmbalajeDesposte({
             {!filas.length && (
               <p className="p-6 text-center text-sm text-muted-foreground">
                 {alVacio && ultimaCanastilla?.cerradaAt
-                  ? `Canastilla N.º ${ultimaCanastilla.numero} cerrada (${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
+                  ? `Caja cerrada (${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
                   : 'Aún no hay etiquetas de este producto.'}
               </p>
             )}
@@ -868,7 +868,7 @@ export function EmbalajeDesposte({
 
       {/* Panel de pesaje */}
       <div className="flex min-h-0 flex-col gap-3 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm">
-        {/* Canastilla abierta */}
+        {/* Caja abierta */}
         <div
           className={cn(
             'rounded-lg px-3 py-2',
@@ -876,7 +876,7 @@ export function EmbalajeDesposte({
           )}
           title={
             estado
-              ? `Esta canastilla lleva hasta ${estado.capacidadCanastilla} (caja de ${estado.undsPorCaja}${
+              ? `Esta caja lleva hasta ${estado.capacidadCanastilla} (caja de ${estado.undsPorCaja}${
                   estado.capacidadCanastilla < estado.undsPorCaja ? '; limitada por lo que pide la tienda' : ''
                 }).`
               : undefined
@@ -884,7 +884,7 @@ export function EmbalajeDesposte({
         >
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {canastilla ? `Canastilla N.º ${canastilla.numero}` : 'Canastilla'}
+              Caja
             </span>
             <span className={cn('text-lg font-bold tabular-nums', llena ? 'text-amber-700' : 'text-foreground')}>
               {canastilla?.unds ?? 0}/{capacidad || '—'} und
@@ -912,7 +912,7 @@ export function EmbalajeDesposte({
               inputMode="none"
               title={
                 canastilla?.taraPiezas != null
-                  ? `Tara de la canastilla N.º ${canastilla.numero}: ${canastilla.taraPiezas.toFixed(2)} kg`
+                  ? `Tara de la caja: ${canastilla.taraPiezas.toFixed(2)} kg`
                   : undefined
               }
               className={cn(
@@ -935,7 +935,7 @@ export function EmbalajeDesposte({
           </FieldBox>
         </div>
         {taraDistinta && (
-          <p className="-mt-1 text-xs font-medium text-red-600">La tara no coincide con la de la canastilla abierta.</p>
+          <p className="-mt-1 text-xs font-medium text-red-600">La tara no coincide con la de la caja abierta.</p>
         )}
 
         {/* Neto: calculado, no se puede digitar */}
@@ -969,7 +969,7 @@ export function EmbalajeDesposte({
               title={seleccionada ? 'Reimprimir la etiqueta seleccionada' : (bloqueo ?? 'Etiquetar producto')}
             >
               {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Barcode className="size-5" />}
-              {seleccionada ? (canastillaSel ? 'Reimprimir canastilla' : 'Reimprimir etiqueta') : 'Etiqueta pieza'}
+              {seleccionada ? (canastillaSel ? 'Reimprimir caja' : 'Reimprimir etiqueta') : 'Etiqueta pieza'}
             </Button>
             <Button
               variant="outline"
@@ -978,12 +978,12 @@ export function EmbalajeDesposte({
               disabled={imprimiendo || cerrarCanastilla.isPending || !canastilla}
               title={
                 canastilla
-                  ? `Cerrar ya la canastilla N.º ${canastilla.numero} (${canastilla.unds} und) e imprimir su etiqueta`
-                  : 'No hay canastilla abierta'
+                  ? `Cerrar ya la caja (${canastilla.unds} und) e imprimir su etiqueta`
+                  : 'No hay caja abierta'
               }
             >
               {cerrarCanastilla.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
-              Cerrar canastilla
+              Cerrar caja
             </Button>
           </>
         ) : (
@@ -995,6 +995,19 @@ export function EmbalajeDesposte({
           >
             {cerrarCanastilla.isPending || imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
             Registrar caja
+          </Button>
+        )}
+        {/* A granel la caja se cierra sola; si quedó abierta (p. ej. falló la impresión), se cierra aquí. */}
+        {!alVacio && canastilla && (
+          <Button
+            variant="outline"
+            className="h-12 animate-pulse border-amber-500 bg-amber-50 text-base text-amber-900"
+            onClick={() => void cerrar(canastilla.taraPiezas ?? taraKg, canastilla.id)}
+            disabled={imprimiendo || cerrarCanastilla.isPending}
+            title={`Cerrar la caja abierta (${canastilla.unds} und) e imprimir sus etiquetas`}
+          >
+            {cerrarCanastilla.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
+            Cerrar caja
           </Button>
         )}
 
@@ -1014,7 +1027,7 @@ export function EmbalajeDesposte({
               <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última etiqueta</span>
               <span className="block truncate text-sm tabular-nums">
                 {ultimaEsCanastilla && ultimaCanastilla
-                  ? `Canast. ${ultimaCanastilla.numero} · ${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg · ${horaDe(ultimaCanastilla.cerradaAt!)}`
+                  ? `Caja · ${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg · ${horaDe(ultimaCanastilla.cerradaAt!)}`
                   : ultima
                     ? `#${formatPieza(ultima.pieza)} · ${kg(ultima.netoKg)} kg · ${horaDe(ultima.createdAt)}`
                     : '—'}
@@ -1030,13 +1043,13 @@ export function EmbalajeDesposte({
                 type="button"
                 onClick={() => reimprimible && exigir('reimprimir') && void imprimirCanastilla(reimprimible, true)}
                 disabled={!reimprimible}
-                title={reimprimible ? 'Tocá para reimprimir la etiqueta de la canastilla' : undefined}
+                title={reimprimible ? 'Tocá para reimprimir la etiqueta de la caja' : undefined}
                 className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
               >
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Último empaque</span>
                   <span className="block truncate text-sm tabular-nums">
-                    {u ? `Canast. ${u.numero} · T${u.tiendaCodigo} · ${u.unds} und · ${kg(u.netoKg)} kg` : '—'}
+                    {u ? `Caja · T${u.tiendaCodigo} · ${u.unds} und · ${kg(u.netoKg)} kg` : '—'}
                   </span>
                 </span>
                 {reimprimible && <Printer className="size-4 shrink-0 text-muted-foreground" />}
@@ -1067,7 +1080,7 @@ export function EmbalajeDesposte({
                     disabled={otraCanastilla}
                     title={
                       otraCanastilla
-                        ? `Cierra primero la canastilla N.º ${canastilla!.numero} (tienda ${canastilla!.tiendaCodigo}).`
+                        ? `Cierra primero la caja abierta (tienda ${canastilla!.tiendaCodigo}).`
                         : undefined
                     }
                     onClick={() => {
@@ -1106,11 +1119,11 @@ export function EmbalajeDesposte({
           <div className="space-y-4">
             <p className="text-base">
               La pieza <b>#{formatPieza(confirmarBorrado.pieza)}</b> ({kg(confirmarBorrado.netoKg)} kg) está en la{' '}
-              <b>canastilla N.º {confirmarBorrado.canastillaNumero}</b>, que ya estaba cerrada.
+              <b>caja</b> que ya estaba cerrada.
             </p>
             <p className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
               Si la borras, la pieza vuelve a quedar pendiente para la tienda {confirmarBorrado.tiendaCodigo} y la
-              canastilla N.º {confirmarBorrado.canastillaNumero} se reabre: habrá que cerrarla de nuevo y
+              caja se reabre: habrá que cerrarla de nuevo y
               reimprimir su etiqueta.
             </p>
             <div className="flex justify-end gap-2">
