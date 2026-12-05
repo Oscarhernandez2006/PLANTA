@@ -258,19 +258,12 @@ export class DispatchOrderService {
         id: true,
         cava: true,
         pesoKg: true,
-        evento: { select: { ordenBeneficio: { select: { cliente: true } } } },
         despacho: { select: { dispatchOrder: { select: { odNumber: true } } } },
         despachoCanal: { select: { canalDispatchOrder: { select: { dcNumber: true } } } },
       },
     });
     const etiqueta = barcode.trim().toUpperCase();
     if (!pieza) throw new NotFoundException(`No se encontró la canal ${etiqueta}.`);
-    const clienteCanal = pieza.evento.ordenBeneficio.cliente.trim().toUpperCase();
-    if (clienteCanal !== order.cliente.concepto.trim().toUpperCase()) {
-      throw new BadRequestException(
-        `La canal ${etiqueta} es del cliente ${pieza.evento.ordenBeneficio.cliente}, no de ${order.cliente.concepto}.`,
-      );
-    }
     if (pieza.despacho) {
       const od = `OD${pieza.despacho.dispatchOrder.odNumber}`;
       throw new ConflictException(`La canal ${etiqueta} ya fue despachada en la orden ${od}.`);
