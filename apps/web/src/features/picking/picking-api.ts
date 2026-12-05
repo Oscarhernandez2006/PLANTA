@@ -195,6 +195,18 @@ export interface Arrume {
   items: LineaArrume[];
 }
 
+/** Suma de los arrumes ya confirmados de la orden. */
+export interface ArrumesConfirmados {
+  arrumes: number;
+  canastillas: number;
+  unds: number;
+  pesoBrutoKg: number;
+  taraTotalKg: number;
+  netoKg: number;
+  netoEtiquetasKg: number;
+  diferenciaKg: number;
+}
+
 export interface PesoArrume {
   pesoBrutoKg: number;
   taraCanastillaKg: number;
@@ -206,7 +218,11 @@ export function useArrumeAbierto(tipo: TipoPicking, ordenId: string | null) {
     queryKey: ['arrume', tipo, ordenId],
     /** Arrume abierto y merma (kg) de los arrumes ya terminados de la orden. */
     queryFn: async () =>
-      (await api.get<{ arrume: Arrume | null; mermaKg?: number }>(`/picking/${tipo}/${ordenId}/arrume`)).data,
+      (
+        await api.get<{ arrume: Arrume | null; mermaKg?: number; confirmados?: ArrumesConfirmados }>(
+          `/picking/${tipo}/${ordenId}/arrume`,
+        )
+      ).data,
     enabled: !!ordenId,
   });
 }
@@ -269,7 +285,7 @@ export function useAgregarArrume(tipo: TipoPicking, ordenId: string) {
       ).data,
     // El arrume actualizado entra al caché antes de recargar la lista (la etiqueta no "salta" a Reporte).
     onSuccess: (r) =>
-      qc.setQueryData<{ arrume: Arrume | null; mermaKg?: number }>(['arrume', tipo, ordenId], (prev) => ({
+      qc.setQueryData<{ arrume: Arrume | null; mermaKg?: number; confirmados?: ArrumesConfirmados }>(['arrume', tipo, ordenId], (prev) => ({
         ...prev,
         arrume: r.arrume,
       })),

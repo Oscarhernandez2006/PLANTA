@@ -125,8 +125,20 @@ export class ArrumeService {
       }),
     ]);
     // Merma de la orden: diferencia (neto báscula - neto etiquetas) de los arrumes terminados.
-    const mermaKg = r2(terminados.reduce((s, t) => s + calcularArrume(t).diferenciaKg, 0));
-    return { arrume: a ? await this.dto(a) : null, mermaKg };
+    const calculados = terminados.map((t) => ({ t, r: calcularArrume(t) }));
+    const mermaKg = r2(calculados.reduce((s, { r }) => s + r.diferenciaKg, 0));
+    // Suma de los arrumes confirmados con el peso con que quedaron (Reporte en Despacho Posta).
+    const confirmados = {
+      arrumes: calculados.length,
+      canastillas: calculados.reduce((s, { r }) => s + r.canastillas, 0),
+      unds: calculados.reduce((s, { r }) => s + r.items.reduce((u, i) => u + i.unds, 0), 0),
+      pesoBrutoKg: r2(calculados.reduce((s, { t }) => s + Number(t.pesoBrutoKg), 0)),
+      taraTotalKg: r2(calculados.reduce((s, { r }) => s + r.taraTotalKg, 0)),
+      netoKg: r2(calculados.reduce((s, { r }) => s + r.netoKg, 0)),
+      netoEtiquetasKg: r2(calculados.reduce((s, { r }) => s + r.netoEtiquetasKg, 0)),
+      diferenciaKg: mermaKg,
+    };
+    return { arrume: a ? await this.dto(a) : null, mermaKg, confirmados };
   }
 
   /** Paso 1: el arrume está en la báscula y se captura su peso bruto. */

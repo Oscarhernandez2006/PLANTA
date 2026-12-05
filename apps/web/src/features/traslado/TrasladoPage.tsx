@@ -77,7 +77,7 @@ const pideTienda = (err: unknown) => isAxiosError(err) && err.response?.data?.er
 function agrupar(items: ItemTraslado[]) {
   const porProducto = new Map<
     string,
-    { codigo: string; producto: string; empaques: number; unds: number; kg: number; tara: number; bruto: number }
+    { codigo: string; producto: string; empaques: number; unds: number; kg: number; tara: number; bruto: number; etiqueta: number }
   >();
   for (const i of items) {
     const g = porProducto.get(i.productoCodigo) ?? {
@@ -88,12 +88,14 @@ function agrupar(items: ItemTraslado[]) {
       kg: 0,
       tara: 0,
       bruto: 0,
+      etiqueta: 0,
     };
     g.empaques += 1;
     g.unds += i.unds;
     g.kg += i.netoKg;
     g.tara += i.taraKg;
     g.bruto += i.pesoKg;
+    g.etiqueta += i.netoEtiquetaKg;
     porProducto.set(i.productoCodigo, g);
   }
   return [...porProducto.values()].sort((a, b) =>
@@ -526,7 +528,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     ? lista
     : tabPosta === 'registro'
       ? listaRegistro
-      : tabPosta === 'reporte'
+      : tabPosta === 'reporte' || tabPosta === 'totales'
         ? listaReporte
         : lista;
   const estibaKg = Number(estiba) || 0;
@@ -737,14 +739,36 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   }
 
   const indicadores = modoPesajeIndividual
-    ? [
-        { label: 'Canastillas', valor: String(totales.empaques) },
-        { label: 'Unds', valor: String(totales.unds) },
-        { label: 'Tara (kg)', valor: kg(totales.tara) },
-        { label: 'Neto (kg)', valor: kg(totales.kg), color: 'text-emerald-700' },
-        { label: 'Bruto (kg)', valor: kg(totales.bruto), color: 'text-red-600' },
-        { label: 'Merma (kg)', valor: kg(mermaOrdenKg), color: 'text-blue-700' },
-      ]
+    ? (() => {
+        // Registro = arrume en curso; Reporte y Totales = arrumes confirmados (peso con que quedaron).
+        const enCurso = tabPosta === 'registro';
+        const c = arrumeQ.data?.confirmados;
+        const v = enCurso
+          ? {
+              canastillas: arrume?.canastillas ?? 0,
+              unds: (arrume?.items ?? []).reduce((s, i) => s + i.unds, 0),
+              tara: arrume?.taraTotalKg ?? 0,
+              neto: arrume?.netoEtiquetasKg ?? 0,
+              bruto: arrume?.pesoBrutoKg ?? 0,
+              merma: arrume?.diferenciaKg ?? 0,
+            }
+          : {
+              canastillas: c?.canastillas ?? 0,
+              unds: c?.unds ?? 0,
+              tara: c?.taraTotalKg ?? 0,
+              neto: c?.netoEtiquetasKg ?? 0,
+              bruto: c?.pesoBrutoKg ?? 0,
+              merma: c?.diferenciaKg ?? mermaOrdenKg,
+            };
+        return [
+          { label: 'Canastillas', valor: String(v.canastillas) },
+          { label: 'Unds', valor: String(v.unds) },
+          { label: 'Tara (kg)', valor: kg(v.tara) },
+          { label: 'Neto (kg)', valor: kg(v.neto), color: 'text-emerald-700' },
+          { label: 'Bruto (kg)', valor: kg(v.bruto), color: 'text-red-600' },
+          { label: 'Merma (kg)', valor: kg(v.merma), color: 'text-blue-700' },
+        ];
+      })()
     : config.indicadoresDespacho
     ? [
         { label: 'Canastillas', valor: String(totales.empaques) },
@@ -854,32 +878,6 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         </Button>
       </div>
 
-      {modoPesajeIndividual && arrume && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
-          <span className="mr-1 text-sm font-bold uppercase tracking-wide text-primary">Arrume N.º {arrume.numero}</span>
-          {[
-            { label: 'Bruto', valor: kg(arrume.pesoBrutoKg) },
-            {
-              label: `Tara (etiquetas ${(arrume.taraEtiquetasKg ?? arrume.taraTotalKg - arrume.taraEstibaKg).toFixed(2)} + base ${arrume.taraEstibaKg.toFixed(2)})`,
-              valor: kg(arrume.taraTotalKg),
-            },
-            { label: 'Neto báscula', valor: kg(arrume.netoKg), color: 'text-emerald-700' },
-            { label: 'Neto etiquetas', valor: kg(arrume.netoEtiquetasKg) },
-            { label: 'Merma', valor: kg(arrume.diferenciaKg), color: 'text-blue-700' },
-          ].map((c) => (
-            <div key={c.label} className="flex items-baseline gap-2 rounded-md bg-card px-2.5 py-1 shadow-sm">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</span>
-              <span className={cn('text-base font-bold tabular-nums', c.color)}>{c.valor}</span>
-            </div>
-          ))}
-          <div className="ml-auto flex gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setConfirmarCancelar(true)} disabled={cancelarArrume.isPending}>
-              <Trash2 className="size-4" />
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      )}
 
       {/* Captura: Lote · Cero · Código de barras · Quitar · Tara (canastilla base) · Báscula · Leer báscula */}
       <div className="flex shrink-0 flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
@@ -1084,8 +1082,10 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                       : 'Aún no hay arrumes confirmados en esta orden.'
                 }
               />
-            ) : !lista.length ? (
-              <Mensaje text="Aún no hay productos registrados en esta orden." />
+            ) : !listaTab.length ? (
+              <Mensaje
+                text={modoPesajeIndividual ? 'Aún no hay arrumes confirmados en esta orden.' : 'Aún no hay productos registrados en esta orden.'}
+              />
             ) : (
               <table className="w-full min-w-[40rem] text-sm tabular-nums">
                 <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1100,15 +1100,15 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {agrupar(lista).map((g) => (
+                  {agrupar(listaTab).map((g) => (
                     <tr key={g.codigo} className="h-11 hover:bg-muted/40 [&>td]:px-3">
                       <td className="text-muted-foreground">{g.codigo}</td>
                       <td className="font-semibold uppercase">{g.producto}</td>
                       <td className="text-center">{g.empaques}</td>
                       <td className="text-center">{g.unds}</td>
                       <td className="text-right text-muted-foreground">{kg(g.tara)}</td>
-                      <td className="text-right">{kg(g.bruto)}</td>
-                      <td className="text-right font-bold text-emerald-700">{kg(g.kg)}</td>
+                      <td className="text-right">{kg(modoPesajeIndividual ? g.etiqueta + g.tara : g.bruto)}</td>
+                      <td className="text-right font-bold text-emerald-700">{kg(modoPesajeIndividual ? g.etiqueta : g.kg)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1117,7 +1117,16 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap justify-end gap-1.5 border-t border-border px-3 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 border-t border-border px-3 py-2">
+          {modoPesajeIndividual && (
+            <span className="mr-auto text-sm font-bold uppercase tracking-wide text-primary">
+              {tabPosta === 'registro'
+                ? arrume
+                  ? `Arrume N.º ${arrume.numero}`
+                  : 'Sin arrume en la báscula'
+                : `${arrumeQ.data?.confirmados?.arrumes ?? 0} arrume(s) confirmado(s)`}
+            </span>
+          )}
           {indicadores.map((c) => (
             <div key={c.label} className="flex w-40 items-baseline justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1">
               <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</span>
