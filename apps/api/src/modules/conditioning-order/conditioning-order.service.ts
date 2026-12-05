@@ -396,7 +396,7 @@ export class ConditioningOrderService {
   /** Canastilla abierta del producto (al vacío), su capacidad y la última cerrada. */
   async estado(ctx: AuthContext, id: string, productId: string) {
     const oc = await this.orden(ctx, id);
-    const [cp, abierta, ultima] = await Promise.all([
+    const [cp, abierta, cerradas] = await Promise.all([
       this.prisma.clienteProducto.findFirst({
         where: { clienteId: oc.clienteId, productId },
         select: { undsPorCaja: true },
@@ -405,17 +405,19 @@ export class ConditioningOrderService {
         where: { conditioningOrderId: oc.id, productId, cerradaAt: null },
         select: canastillaSelect,
       }),
-      this.prisma.acondicionamientoCanastilla.findFirst({
+      this.prisma.acondicionamientoCanastilla.findMany({
         where: { conditioningOrderId: oc.id, productId, cerradaAt: { not: null } },
         orderBy: { cerradaAt: 'desc' },
         select: canastillaSelect,
       }),
     ]);
+    const canastillas = cerradas.map(canastillaDto);
     return {
       activa: oc.status === DispatchOrderStatus.activo,
       undsPorCaja: capacidadCanastilla(cp?.undsPorCaja),
       canastilla: abierta ? canastillaDto(abierta) : null,
-      ultimaCanastilla: ultima ? canastillaDto(ultima) : null,
+      ultimaCanastilla: canastillas[0] ?? null,
+      canastillas,
     };
   }
 

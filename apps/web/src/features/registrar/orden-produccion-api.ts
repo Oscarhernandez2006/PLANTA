@@ -197,6 +197,8 @@ export interface EstadoRotulado {
   siguienteTiendaId: string | null;
   canastilla: CanastillaRotulado | null;
   ultimaCanastilla: CanastillaRotulado | null;
+  /** Canastillas cerradas del producto, la más reciente primero. */
+  canastillas: CanastillaRotulado[];
 }
 
 const rotuladoKey = (ordenId: string, productId: string) =>

@@ -310,8 +310,16 @@ export class ProductionOrderService {
     };
   }
 
-  estado(ctx: AuthContext, productionOrderId: string, productId: string) {
-    return this.estadoProducto(this.prisma, ctx, productionOrderId, productId);
+  async estado(ctx: AuthContext, productionOrderId: string, productId: string) {
+    const [estado, cerradas] = await Promise.all([
+      this.estadoProducto(this.prisma, ctx, productionOrderId, productId),
+      this.prisma.rotuladoCanastilla.findMany({
+        where: { productionOrderId, productId, plantId: ctx.plantId, cerradaAt: { not: null } },
+        orderBy: { cerradaAt: 'desc' },
+        select: canastillaSelect,
+      }),
+    ]);
+    return { ...estado, canastillas: cerradas.map(canastillaDto) };
   }
 
   // Estaciones con Embalaje abierto, por orden (en memoria; se renuevan con latidos).

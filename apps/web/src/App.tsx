@@ -43,6 +43,7 @@ import { ProductosPage } from './features/products/ProductosPage';
 import { ClientesPage } from './features/clientes/ClientesPage';
 import { ConservacionPage } from './features/conservacion/ConservacionPage';
 import { TrasladoBodegasPage } from './features/traslado-bodegas/TrasladoBodegasPage';
+import { GeneralProductosPage } from './features/general-productos/GeneralProductosPage';
 import { InformesPage } from './features/informes/InformesPage';
 import { TallerDespostePage } from './features/talleres/TallerDespostePage';
 import { TallerAcondicionamientoPage } from './features/talleres/TallerAcondicionamientoPage';
@@ -110,6 +111,7 @@ const router = createRouter([
       { path: 'clientes', element: <ClientesPage /> },
       { path: 'conservacion', element: <ConservacionPage /> },
       { path: 'traslado-bodegas', element: <TrasladoBodegasPage /> },
+      { path: 'general-productos', element: <GeneralProductosPage /> },
       { path: 'piezas-desposte', element: <Navigate to="/conservacion" replace /> },
       { path: 'informes', element: <Navigate to="/informes/beneficio" replace /> },
       { path: 'informes/beneficio', element: <InformesPage key="beneficio" grupo="beneficio" /> },

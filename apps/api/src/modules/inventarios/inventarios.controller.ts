@@ -45,6 +45,16 @@ export class InventariosController {
     return this.service.bodegas(user);
   }
 
+  @Get('general-productos')
+  generalProductos(@CurrentUser() user: AuthContext) {
+    return this.service.generalProductos(user);
+  }
+
+  @Get('general-productos/:clienteId')
+  generalProductosCliente(@CurrentUser() user: AuthContext, @Param('clienteId', ParseUUIDPipe) clienteId: string) {
+    return this.service.generalProductosCliente(user, clienteId);
+  }
+
   @Get('bodegas/:id')
   bodega(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.bodega(user, id);

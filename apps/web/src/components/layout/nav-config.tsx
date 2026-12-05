@@ -1,4 +1,4 @@
-import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft, ScanBarcode } from 'lucide-react';
+import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft, ScanBarcode, Boxes } from 'lucide-react';
 import { CanalFriaIcon } from '@/components/icons/CanalFriaIcon';
 import { CanalReciboIcon } from '@/components/icons/CanalReciboIcon';
 import { PostaReciboIcon } from '@/components/icons/PostaReciboIcon';
@@ -78,6 +78,7 @@ export const navGroups: NavGroup[] = [
       { to: '/productos', label: 'Productos', icon: Package },
       { to: '/conservacion', label: 'Conservación', icon: Snowflake },
       { to: '/traslado-bodegas', label: 'Traslado entre bodegas', icon: ArrowRightLeft },
+      { to: '/general-productos', label: 'General productos', icon: Boxes },
     ],
   },
   {

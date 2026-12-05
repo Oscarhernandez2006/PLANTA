@@ -985,6 +985,119 @@ export class InventariosService {
   }
 
   /**
+   * Existencias de productos (desposte, acondicionamiento y recibo en posta) aún en planta.
+   * Lo rotulado que ya pasó a acondicionamiento (OC cerrada) no cuenta: se volvió otro producto.
+   */
+  private async existenciasProductos(ctx: AuthContext, clienteId?: string) {
+    const enBodega = clienteId ? { bodega: { clienteId } } : { bodegaId: { not: null } };
+    const transformado = {
+      transferOrder: { conditioningOrders: { some: { deletedAt: null, status: DispatchOrderStatus.facturado } } },
+    };
+    const sel = {
+      netoKg: true,
+      product: { select: { codigo: true, nombre: true } },
+      bodega: { select: { nombre: true, cliente: { select: { id: true, nit: true, concepto: true } } } },
+    } as const;
+    const [etiquetas, acond, posta] = await Promise.all([
+      this.prisma.rotuladoEtiqueta.findMany({
+        where: {
+          plantId: ctx.plantId,
+          deletedAt: null,
+          ...enBodega,
+          ...etiquetaNoDespachada,
+          NOT: { OR: [{ traslado: transformado }, { canastilla: { traslado: transformado } }] },
+        },
+        select: sel,
+      }),
+      this.prisma.acondicionamientoEtiqueta.findMany({
+        where: { plantId: ctx.plantId, deletedAt: null, ...enBodega, ...etiquetaNoDespachada },
+        select: sel,
+      }),
+      this.prisma.postaReceiptItem.findMany({
+        where: {
+          plantId: ctx.plantId,
+          receiptOrder: { ...reciboEnInventario, ...(clienteId ? { bodega: { clienteId } } : {}) },
+          ...despachoActivoONulo,
+        },
+        select: {
+          netoKg: true,
+          piezas: true,
+          product: { select: { codigo: true, nombre: true } },
+          receiptOrder: {
+            select: { bodega: { select: { nombre: true, cliente: { select: { id: true, nit: true, concepto: true } } } } },
+          },
+        },
+      }),
+    ]);
+    return [
+      ...etiquetas.map((e) => ({ ...e, unidades: 1 })),
+      ...acond.map((e) => ({ ...e, unidades: 1 })),
+      ...posta.map((p) => ({ netoKg: p.netoKg, product: p.product, bodega: p.receiptOrder.bodega, unidades: p.piezas })),
+    ].flatMap((e) =>
+      e.bodega
+        ? [{ cliente: e.bodega.cliente, bodega: e.bodega.nombre, producto: e.product, unidades: e.unidades, kg: Number(e.netoKg) }]
+        : [],
+    );
+  }
+
+  /** General productos: existencias de productos en kg agrupadas por cliente. */
+  async generalProductos(ctx: AuthContext) {
+    const filas = await this.existenciasProductos(ctx);
+    const porCliente = new Map<string, { clienteId: string; nit: string | null; cliente: string; unidades: number; kg: number }>();
+    for (const f of filas) {
+      const c = porCliente.get(f.cliente.id) ?? { clienteId: f.cliente.id, nit: f.cliente.nit, cliente: f.cliente.concepto, unidades: 0, kg: 0 };
+      c.unidades += f.unidades;
+      c.kg += f.kg;
+      porCliente.set(f.cliente.id, c);
+    }
+    const clientes = [...porCliente.values()]
+      .map((c) => ({ ...c, kg: r2(c.kg) }))
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'));
+    return {
+      generadoAt: new Date().toISOString(),
+      clientes,
+      totalUnidades: clientes.reduce((s, c) => s + c.unidades, 0),
+      totalKg: r2(clientes.reduce((s, c) => s + c.kg, 0)),
+    };
+  }
+
+  /** Existencias de productos de un cliente, agrupadas por producto. */
+  async generalProductosCliente(ctx: AuthContext, clienteId: string) {
+    const cliente = await this.prisma.cliente.findUnique({
+      where: { id: clienteId },
+      select: { id: true, nit: true, concepto: true },
+    });
+    if (!cliente) throw new NotFoundException('Cliente no encontrado.');
+    const filas = await this.existenciasProductos(ctx, clienteId);
+    const porProducto = new Map<string, { codigo: string; producto: string; unidades: number; kg: number; bodegas: Set<string> }>();
+    for (const f of filas) {
+      const p = porProducto.get(f.producto.codigo) ?? {
+        codigo: f.producto.codigo,
+        producto: f.producto.nombre,
+        unidades: 0,
+        kg: 0,
+        bodegas: new Set<string>(),
+      };
+      p.unidades += f.unidades;
+      p.kg += f.kg;
+      p.bodegas.add(f.bodega);
+      porProducto.set(f.producto.codigo, p);
+    }
+    const productos = [...porProducto.values()]
+      .map((p) => ({ ...p, kg: r2(p.kg), bodegas: [...p.bodegas].sort() }))
+      .sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+    return {
+      generadoAt: new Date().toISOString(),
+      clienteId: cliente.id,
+      nit: cliente.nit,
+      cliente: cliente.concepto,
+      productos,
+      totalUnidades: productos.reduce((s, p) => s + p.unidades, 0),
+      totalKg: r2(productos.reduce((s, p) => s + p.kg, 0)),
+    };
+  }
+
+  /**
    * Los subproductos no guardan bodega: se ubican en la bodega donde quedaron las canales
    * de su misma orden de beneficio. Devuelve `cliente|bodega` -> ítems en cava.
    */

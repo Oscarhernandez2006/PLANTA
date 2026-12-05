@@ -609,7 +609,7 @@ function VistaGuia({
       <div className="relative flex h-[32rem] items-center justify-center overflow-hidden rounded-md border bg-muted/30">
         {url ? (
           <>
-            <iframe title="Guía de transporte" src={`${url}#toolbar=0&view=FitH`} className="pointer-events-none h-full w-full" />
+            <iframe title="Remisión de despacho" src={`${url}#toolbar=0&view=FitH`} className="pointer-events-none h-full w-full" />
             <button
               type="button"
               title="Ver documento completo"
@@ -622,7 +622,7 @@ function VistaGuia({
             </button>
           </>
         ) : error ? (
-          <p className="px-4 text-center text-sm text-destructive">No se pudo generar la guía.</p>
+          <p className="px-4 text-center text-sm text-destructive">No se pudo generar la remisión.</p>
         ) : (
           <LoaderCircle className="h-6 w-6 animate-spin text-muted-foreground" />
         )}
@@ -635,7 +635,7 @@ function VistaGuia({
           disabled={!url}
           onClick={() => void descargarGuiaDespacho(dcId, operario, 'cliente', pickingId)}
         >
-          <FileDown className="h-3.5 w-3.5" /> Descargar PDF
+          <FileDown className="h-3.5 w-3.5" /> Descargar PDFs
         </button>
       </figcaption>
       {ampliada && (

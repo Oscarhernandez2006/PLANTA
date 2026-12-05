@@ -11,9 +11,10 @@ import {
   useRemisiones,
   type DespachoCerrado,
   type RemisionResumen,
+  type DocumentoDespacho,
   type VistaRemision,
 } from '../guias-transporte/api';
-import { DescargarRemision, MarcoPdf, PestanasVista, useUrlRemision } from '../guias-transporte/VisorRemision';
+import { DescargarRemision, MarcoPdf, PestanasDocumento, PestanasVista, useUrlRemision } from '../guias-transporte/VisorRemision';
 import { formatDC } from '../registrar/despacho-canales-api';
 import { FiltrosInforme, useFiltrosInforme, usePeriodoInforme } from './InformesPage';
 
@@ -189,13 +190,14 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
   const { user } = useAuth();
   const operario = user?.fullName ?? '';
   const [vista, setVista] = useState<VistaRemision>('cliente');
+  const [documento, setDocumento] = useState<DocumentoDespacho>('remision');
   const varias = orden.remisiones > 1;
   const remisiones = useRemisiones(varias ? orden.id : null);
   const lista = remisiones.data ?? [];
   const [elegida, setElegida] = useState<string | null>(null);
   const pickingId = varias ? (elegida ?? lista[0]?.pickingId ?? null) : null;
   // Con varias remisiones, el PDF espera a saber cuál mostrar.
-  const { url, error } = useUrlRemision(varias && !pickingId ? '' : orden.id, operario, vista, pickingId);
+  const { url, error } = useUrlRemision(varias && !pickingId ? '' : orden.id, operario, vista, pickingId, documento);
   const grupos = useMemo(() => {
     const m = new Map<string, { guia: RemisionResumen['guia']; items: RemisionResumen[] }>();
     for (const r of lista) {
@@ -219,7 +221,8 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
       scrollInterno
       acciones={
         <>
-          <PestanasVista vista={vista} onChange={setVista} />
+          <PestanasDocumento documento={documento} onChange={setDocumento} />
+          {documento === 'remision' && <PestanasVista vista={vista} onChange={setVista} />}
           <DescargarRemision dcId={orden.id} operario={operario} vista={vista} pickingId={pickingId} disabled={!url} />
         </>
       }

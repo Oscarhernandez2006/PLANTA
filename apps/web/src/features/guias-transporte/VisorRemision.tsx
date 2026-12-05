@@ -3,15 +3,26 @@ import { createPortal } from 'react-dom';
 import { FileDown, LoaderCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDC } from '../registrar/despacho-canales-api';
-import { descargarGuiaDespacho, urlGuiaDespacho, type VistaRemision } from './api';
+import { descargarGuiaDespacho, urlGuiaDespacho, type DocumentoDespacho, type VistaRemision } from './api';
 
 const VISTAS: { id: VistaRemision; label: string; ayuda: string }[] = [
   { id: 'cliente', label: 'Vista cliente', ayuda: 'Consolidado por producto y lote' },
   { id: 'interna', label: 'Vista interna', ayuda: 'Código de barras por código de barras' },
 ];
 
-/** URL (blob) del PDF de la remisión en la vista pedida; se libera al cambiar o desmontar. */
-export function useUrlRemision(dcId: string, operario: string, vista: VistaRemision, pickingId?: string | null) {
+const DOCUMENTOS: { id: DocumentoDespacho; label: string; ayuda: string }[] = [
+  { id: 'remision', label: 'Remisión de despacho', ayuda: 'Documento comercial del despacho' },
+  { id: 'guia', label: 'Guía de movilización', ayuda: 'Guía de transporte nacional de carne (con INVIMA)' },
+];
+
+/** URL (blob) del PDF del documento y vista pedidos; se libera al cambiar o desmontar. */
+export function useUrlRemision(
+  dcId: string,
+  operario: string,
+  vista: VistaRemision,
+  pickingId?: string | null,
+  documento: DocumentoDespacho = 'remision',
+) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
@@ -21,7 +32,7 @@ export function useUrlRemision(dcId: string, operario: string, vista: VistaRemis
     setUrl(null);
     setError(false);
     if (!dcId) return;
-    urlGuiaDespacho(dcId, operario, vista, pickingId)
+    urlGuiaDespacho(dcId, operario, vista, pickingId, documento)
       .then((u) => {
         creada = u;
         if (vivo) setUrl(u);
@@ -32,25 +43,32 @@ export function useUrlRemision(dcId: string, operario: string, vista: VistaRemis
       vivo = false;
       if (creada) URL.revokeObjectURL(creada);
     };
-  }, [dcId, operario, vista, pickingId]);
+  }, [dcId, operario, vista, pickingId, documento]);
 
   return { url, error };
 }
 
-/** Pestañas para alternar entre la vista cliente y la vista interna de la remisión. */
-export function PestanasVista({ vista, onChange }: { vista: VistaRemision; onChange: (v: VistaRemision) => void }) {
+function Pestanas<T extends string>({
+  opciones,
+  valor,
+  onChange,
+}: {
+  opciones: { id: T; label: string; ayuda: string }[];
+  valor: T;
+  onChange: (v: T) => void;
+}) {
   return (
     <div className="flex w-fit rounded-lg border bg-muted/40 p-0.5" role="tablist">
-      {VISTAS.map((v) => (
+      {opciones.map((v) => (
         <button
           key={v.id}
           type="button"
           role="tab"
-          aria-selected={vista === v.id}
+          aria-selected={valor === v.id}
           title={v.ayuda}
           className={cn(
             'rounded-md px-3 py-2 text-xs font-medium transition-colors sm:py-1',
-            vista === v.id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            valor === v.id ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
           onClick={() => onChange(v.id)}
         >
@@ -59,6 +77,22 @@ export function PestanasVista({ vista, onChange }: { vista: VistaRemision; onCha
       ))}
     </div>
   );
+}
+
+/** Pestañas para alternar entre la vista cliente y la vista interna de la remisión. */
+export function PestanasVista({ vista, onChange }: { vista: VistaRemision; onChange: (v: VistaRemision) => void }) {
+  return <Pestanas opciones={VISTAS} valor={vista} onChange={onChange} />;
+}
+
+/** Pestañas para alternar entre la remisión de despacho y la guía de movilización. */
+export function PestanasDocumento({
+  documento,
+  onChange,
+}: {
+  documento: DocumentoDespacho;
+  onChange: (d: DocumentoDespacho) => void;
+}) {
+  return <Pestanas opciones={DOCUMENTOS} valor={documento} onChange={onChange} />;
 }
 
 /** Visor embebido del PDF (con carga y error). */
@@ -76,7 +110,7 @@ export function MarcoPdf({ url, error, className }: { url: string | null; error:
   );
 }
 
-/** Botón de descarga del PDF de la remisión en la vista actual. */
+/** Botón que descarga los dos PDF separados: primero la remisión y luego la guía de movilización. */
 export function DescargarRemision({
   dcId,
   operario,
@@ -96,13 +130,14 @@ export function DescargarRemision({
       type="button"
       className="inline-flex h-10 items-center gap-1.5 rounded-md border px-3 sm:h-9 text-sm font-medium hover:bg-muted disabled:opacity-50"
       disabled={disabled || descargando}
+      title="Descarga la remisión de despacho y la guía de movilización (dos PDF)"
       onClick={() => {
         setDescargando(true);
         void descargarGuiaDespacho(dcId, operario, vista, pickingId).finally(() => setDescargando(false));
       }}
     >
       {descargando ? <LoaderCircle className="size-4 animate-spin" /> : <FileDown className="size-4 text-red-700" />}
-      PDF
+      PDFs
     </button>
   );
 }
@@ -131,7 +166,8 @@ export function VisorRemision({
   onClose: () => void;
 }) {
   const [vista, setVista] = useState<VistaRemision>(vistaInicial);
-  const { url, error } = useUrlRemision(dcId, operario, vista, pickingId);
+  const [documento, setDocumento] = useState<DocumentoDespacho>('remision');
+  const { url, error } = useUrlRemision(dcId, operario, vista, pickingId, documento);
 
   useEffect(() => {
     // Captura en document para que Esc cierre solo el visor y no el modal de abajo.
@@ -155,10 +191,10 @@ export function VisorRemision({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-sm font-semibold">
-              Remisión / guía de transporte
-              {titulo ? ` · ${titulo}` : dcNumber != null && ` · ${formatDC(dcNumber)}`}
+              {titulo ? titulo : dcNumber != null && formatDC(dcNumber)}
             </h3>
-            <PestanasVista vista={vista} onChange={setVista} />
+            <PestanasDocumento documento={documento} onChange={setDocumento} />
+            {documento === 'remision' && <PestanasVista vista={vista} onChange={setVista} />}
           </div>
           <div className="flex items-center gap-2">
             <DescargarRemision dcId={dcId} operario={operario} vista={vista} pickingId={pickingId} disabled={!url} />

@@ -380,6 +380,11 @@ export function EmbalajeDesposte({
       if (exigir('reimprimir')) await reimprimir(filaSel);
       return;
     }
+    const canastSel = estado?.canastillas.find((c) => c.id === seleccionada);
+    if (canastSel) {
+      if (exigir('reimprimir')) await imprimirCanastilla(canastSel, true);
+      return;
+    }
     if (registroPendiente) {
       setImprimiendo(true);
       await registrar(registroPendiente);
@@ -545,6 +550,14 @@ export function EmbalajeDesposte({
     (!!bloqueo && !registroPendiente && !seleccionada) ||
     imprimiendo;
   const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
+  const canastillaSel = (estado?.canastillas ?? []).find((c) => c.id === seleccionada) ?? null;
+  // Al vacío la tabla muestra la canastilla madre (cerrada) y no sus piezas; sin canastilla, cada etiqueta.
+  const filas = [
+    ...etiquetas
+      .filter((e) => e.canastillaNumero == null)
+      .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e })),
+    ...(estado?.canastillas ?? []).map((c) => ({ tipo: 'canastilla' as const, id: c.id, fecha: c.cerradaAt ?? '', c })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const capacidad = estado?.capacidadCanastilla ?? 0;
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
@@ -739,7 +752,7 @@ export function EmbalajeDesposte({
         <div className="flex min-h-[18rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Etiquetas <span className="tabular-nums text-foreground">({etiquetas.length})</span>
+              Etiquetas <span className="tabular-nums text-foreground">({filas.length})</span>
             </h3>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
@@ -777,44 +790,74 @@ export function EmbalajeDesposte({
                   <th>Código de barras</th>
                   <th>Hora</th>
                   <th>Tienda</th>
-                  <th>Canast.</th>
+                  <th>Unds</th>
                   <th className="text-right">Bruto</th>
                   <th className="text-right">Tara</th>
                   <th className="text-right">Neto</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {etiquetas.map((e) => (
+                {filas.map((f) => (
                   <tr
-                    key={e.id}
-                    onClick={() => setSeleccionada((s) => (s === e.id ? null : e.id))}
-                    title="Tocá para reimprimirla o borrarla"
+                    key={f.id}
+                    onClick={() => setSeleccionada((s) => (s === f.id ? null : f.id))}
+                    title={f.tipo === 'canastilla' ? 'Tocá para reimprimir la etiqueta de la canastilla' : 'Tocá para reimprimirla o borrarla'}
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
-                      seleccionada === e.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
+                      seleccionada === f.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
                     )}
                   >
-                    <td className="font-semibold">#{formatPieza(e.pieza)}</td>
-                    <td className="font-mono font-semibold">{e.codigo ?? '—'}</td>
-                    <td>{horaDe(e.createdAt)}</td>
-                    <td>
-                      {e.tiendaCodigo}
-                      {e.sobrante && (
-                        <span className="ml-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
-                          SOBRANTE
-                        </span>
-                      )}
-                    </td>
-                    <td>{e.canastillaNumero ?? ''}</td>
-                    <td className="text-right">{kg(e.brutoKg)}</td>
-                    <td className="text-right">{kg(e.taraKg)}</td>
-                    <td className="text-right font-bold">{kg(e.netoKg)}</td>
+                    {f.tipo === 'canastilla' ? (
+                      <>
+                        <td className="font-semibold">
+                          <span className="inline-flex items-center gap-1">
+                            <Package className="size-4" /> Canast. {f.c.numero}
+                          </span>
+                        </td>
+                        <td className="font-mono font-semibold">{f.c.codigo}</td>
+                        <td>{f.c.cerradaAt ? horaDe(f.c.cerradaAt) : '—'}</td>
+                        <td>
+                          {f.c.tiendaCodigo}
+                          {f.c.sobrantes > 0 && (
+                            <span className="ml-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                              SOBRANTE
+                            </span>
+                          )}
+                        </td>
+                        <td>{f.c.unds}</td>
+                        <td className="text-right">{kg(f.c.brutoKg ?? 0)}</td>
+                        <td className="text-right">{kg(f.c.taraKg ?? 0)}</td>
+                        <td className="text-right font-bold">{kg(f.c.netoKg)}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="font-semibold">#{formatPieza(f.e.pieza)}</td>
+                        <td className="font-mono font-semibold">{f.e.codigo ?? '—'}</td>
+                        <td>{horaDe(f.e.createdAt)}</td>
+                        <td>
+                          {f.e.tiendaCodigo}
+                          {f.e.sobrante && (
+                            <span className="ml-1.5 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                              SOBRANTE
+                            </span>
+                          )}
+                        </td>
+                        <td>1</td>
+                        <td className="text-right">{kg(f.e.brutoKg)}</td>
+                        <td className="text-right">{kg(f.e.taraKg)}</td>
+                        <td className="text-right font-bold">{kg(f.e.netoKg)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!etiquetas.length && (
-              <p className="p-6 text-center text-sm text-muted-foreground">Aún no hay etiquetas de este producto.</p>
+            {!filas.length && (
+              <p className="p-6 text-center text-sm text-muted-foreground">
+                {canastilla?.unds
+                  ? `La canastilla N.º ${canastilla.numero} está abierta (${canastilla.unds} piezas); sale en la tabla al cerrarla.`
+                  : 'Aún no hay etiquetas de este producto.'}
+              </p>
             )}
           </div>
         </div>
@@ -923,7 +966,7 @@ export function EmbalajeDesposte({
               title={seleccionada ? 'Reimprimir la etiqueta seleccionada' : (bloqueo ?? 'Etiquetar producto')}
             >
               {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Barcode className="size-5" />}
-              {seleccionada ? 'Reimprimir etiqueta' : 'Etiqueta pieza'}
+              {seleccionada ? (canastillaSel ? 'Reimprimir canastilla' : 'Reimprimir etiqueta') : 'Etiqueta pieza'}
             </Button>
             <Button
               variant="outline"

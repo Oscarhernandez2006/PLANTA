@@ -167,6 +167,8 @@ export interface EstadoRotuladoAcond {
   undsPorCaja: number;
   canastilla: CanastillaAcond | null;
   ultimaCanastilla: CanastillaAcond | null;
+  /** Canastillas cerradas del producto, la más reciente primero. */
+  canastillas: CanastillaAcond[];
 }
 
 export function useEstadoRotuladoAcond(ocId: string, productId?: string) {

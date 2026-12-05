@@ -170,32 +170,39 @@ export async function obtenerRemision(dcId: string, pickingId?: string | null) {
   ).data;
 }
 
-/** Trae la remisión de la orden (o de una tienda) y descarga la guía de transporte en PDF. */
+/** Remisión de despacho (comercial) o guía de movilización (sanitaria, con INVIMA). */
+export type DocumentoDespacho = 'remision' | 'guia';
+
+/**
+ * Trae la remisión de la orden (o de una tienda) y descarga dos PDF separados:
+ * primero la remisión de despacho y luego la guía de movilización.
+ */
 export async function descargarGuiaDespacho(
   dcId: string,
   operario: string,
   vista: VistaRemision = 'cliente',
   pickingId?: string | null,
 ) {
-  const [remision, { descargarGuiaPdf }] = await Promise.all([
+  const [remision, { descargarDocumentosPdf }] = await Promise.all([
     obtenerRemision(dcId, pickingId),
     import('./guia-transporte-pdf'),
   ]);
-  await descargarGuiaPdf(remision, operario, vista);
+  await descargarDocumentosPdf(remision, operario, vista);
 }
 
-/** URL (blob) del PDF de la remisión para un visor; liberar con `URL.revokeObjectURL`. */
+/** URL (blob) del PDF del documento pedido para un visor; liberar con `URL.revokeObjectURL`. */
 export async function urlGuiaDespacho(
   dcId: string,
   operario: string,
   vista: VistaRemision = 'cliente',
   pickingId?: string | null,
+  documento: DocumentoDespacho = 'remision',
 ) {
-  const [remision, { urlGuiaPdf }] = await Promise.all([
+  const [remision, { urlDocumentoPdf }] = await Promise.all([
     obtenerRemision(dcId, pickingId),
     import('./guia-transporte-pdf'),
   ]);
-  return urlGuiaPdf(remision, operario, vista);
+  return urlDocumentoPdf(remision, operario, documento, vista);
 }
 
 export interface RemisionResumen {
