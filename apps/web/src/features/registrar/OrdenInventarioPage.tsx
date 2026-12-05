@@ -14,6 +14,7 @@ import {
   LockOpen,
   Plus,
   RefreshCw,
+  Save,
   ScanBarcode,
   Search,
   TriangleAlert,
@@ -22,10 +23,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
+import { Input, Label } from '@/components/ui/input';
+import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
 import { usePermiso } from '@/lib/permisos';
-import { cn, formatFechaDia } from '@/lib/utils';
+import { cn, formatFechaDia, plantToday as today } from '@/lib/utils';
 import type { OrdenDespachoStatus } from './orden-despacho-api';
 import { formatOP } from './orden-produccion-api';
 import type { EstadoOrdenGestion } from './orden-traslado-api';
@@ -318,102 +321,76 @@ function NuevaOrdenDialog({
   onClose: () => void;
   onCreada: (o: { id: string; oiNumber: number }) => void;
 }) {
-  const [busqueda, setBusqueda] = useState('');
-  const [opId, setOpId] = useState<string | null>(null);
+  const hoy = today();
+  const keyboard = useKeyboard();
+  const [opId, setOpId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const next = useOrdenInventarioNextNumber();
-  const ops = useOpsConInventario(busqueda);
+  const ops = useOpsConInventario('');
   const crear = useCreateOrdenInventario();
-  const lista = ops.data ?? [];
-  const elegida = lista.find((o) => o.id === opId);
 
-  async function guardar() {
-    if (!opId) return;
+  // Una OP con una OI abierta no puede tener otra.
+  const opOptions = useMemo(
+    () =>
+      (ops.data ?? [])
+        .filter((o) => o.oiAbierta === null)
+        .map((o) => ({
+          value: o.id,
+          label: `${formatOP(o.opNumber)} - ${o.cliente.concepto} (${o.canastillas} canastillas)`,
+        })),
+    [ops.data],
+  );
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
     setError(null);
+    if (!opId) return setError('Selecciona la orden de producción a puntear.');
     try {
       onCreada(await crear.mutateAsync(opId));
     } catch (err) {
-      setError(mensajeApi(err, 'No se pudo crear la orden de inventario.'));
+      setError(mensajeApi(err, 'No se pudo registrar la orden de inventario.'));
     }
   }
 
   return (
-    <Dialog open onClose={onClose} title="Nueva orden de inventario" className="max-w-2xl">
-      <div className="space-y-4">
+    <Dialog open onClose={onClose} title="Nueva orden de inventario" className="max-w-xl">
+      <form onSubmit={guardar} className="space-y-4">
         <div className="rounded-lg border border-border bg-muted/30 p-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">OI N.º</div>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">{next.data ? formatOI(next.data.next) : '—'}</p>
-          <p className="text-xs text-muted-foreground">
-            Se asigna al guardar. La orden toma las canastillas de la OP que siguen en inventario (sin despachar ni trasladar).
+          <Label className="text-xs uppercase tracking-wide text-muted-foreground">OI N.º</Label>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-primary sm:text-3xl">
+            {next.data ? formatOI(next.data.next) : '—'}
           </p>
+          <p className="text-xs text-muted-foreground">Se asigna automáticamente al guardar.</p>
         </div>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            autoFocus
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar OP o cliente"
-            className="h-11 pl-10 text-base"
+        <div className="space-y-1.5">
+          <Label htmlFor="oi-fec-registro">Fecha de registro</Label>
+          <Input id="oi-fec-registro" type="date" className="h-10 sm:h-9" value={hoy} disabled />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="oi-op">Orden de producción a puntear</Label>
+          <Combobox
+            id="oi-op"
+            className="h-10 sm:h-9"
+            options={opOptions}
+            value={opId}
+            onChange={setOpId}
+            placeholder={ops.isLoading ? 'Cargando…' : 'Buscar OP o cliente…'}
+            emptyText="Sin órdenes de producción con canastillas en inventario"
+            onKeyboard={keyboard.open}
           />
-        </div>
-
-        <div className="scrollbar-app max-h-80 overflow-auto rounded-lg border border-border">
-          {ops.isLoading ? (
-            <div className="flex justify-center p-6 text-muted-foreground">
-              <LoaderCircle className="size-5 animate-spin" />
-            </div>
-          ) : !lista.length ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay órdenes de producción con canastillas en inventario.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {lista.map((o) => {
-                const bloqueada = o.oiAbierta !== null;
-                return (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      disabled={bloqueada}
-                      onClick={() => setOpId(o.id)}
-                      className={cn(
-                        'flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors',
-                        opId === o.id ? 'bg-primary/10' : 'hover:bg-muted/50',
-                        bloqueada && 'cursor-not-allowed opacity-60',
-                      )}
-                    >
-                      <span className="w-24 shrink-0 text-base font-bold tabular-nums text-primary">{formatOP(o.opNumber)}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold uppercase">{o.cliente.concepto}</span>
-                        <span className="text-xs text-muted-foreground">
-                          Proceso {dia(o.processDate)}
-                          {bloqueada && ` · ya tiene la ${formatOI(o.oiAbierta!)} abierta`}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right text-xs tabular-nums">
-                        <b className="text-sm">{o.canastillas}</b> canastillas
-                        <div className="text-muted-foreground">{kg(o.netoKg)} kg</div>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
         </div>
 
         {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={() => void guardar()} disabled={!elegida || crear.isPending}>
-            {crear.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            {elegida ? `Crear OI de ${formatOP(elegida.opNumber)}` : 'Crear orden'}
+        <div className="flex justify-end border-t border-border pt-4">
+          <Button type="submit" size="lg" className="h-10 w-full px-8 sm:h-9 sm:w-auto" disabled={!opId || crear.isPending}>
+            <Save className="size-5" />
+            {crear.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
         </div>
-      </div>
+      </form>
     </Dialog>
   );
 }
