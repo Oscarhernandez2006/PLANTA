@@ -10,7 +10,6 @@ import { formatOT } from '../registrar/orden-traslado-api';
 import {
   formatOC,
   useOrdenesAcondicionamientoActivas,
-  useResumenAcondicionamiento,
   type OrdenAcondicionamiento,
 } from '../registrar/orden-acondicionamiento-api';
 import { EmbalajeAcondicionamiento } from './EmbalajeAcondicionamiento';
@@ -259,9 +258,6 @@ export function RotuladoAcondicionamientoPage() {
   const [producto, setProducto] = useState<ProductoAsignado | null>(null);
   const ordenes = useOrdenesAcondicionamientoActivas();
   const { puede, exigir } = usePermiso('/rotulado-acondicionamiento');
-  // Para Inyectado: productos del traslado, para no elegir de todo el catálogo.
-  const resumen = useResumenAcondicionamiento(orden?.id ?? '');
-  const productosInyectado = orden?.proceso === 'inyectado' ? (resumen.data?.recibido ?? []).map((r) => r.productId) : undefined;
 
   function elegirOrden(o: OrdenAcondicionamiento) {
     if (o.id !== orden?.id) {
@@ -351,7 +347,6 @@ export function RotuladoAcondicionamientoPage() {
                 clienteId={orden.cliente.id}
                 seleccionado={producto}
                 grupoInicial={null}
-                soloProductos={productosInyectado}
                 onSelect={setProducto}
               />
             </div>

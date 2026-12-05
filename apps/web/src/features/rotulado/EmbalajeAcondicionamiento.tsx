@@ -390,12 +390,8 @@ export function EmbalajeAcondicionamiento({
           });
         }
       }
-      if (alVacio) {
-        // Al completar las unds x caja la canastilla se cierra sola e imprime su etiqueta.
-        const nuevo = (await estadoQuery.refetch()).data;
-        const c = nuevo?.canastilla;
-        if (c && nuevo && c.unds >= nuevo.undsPorCaja) await cerrar(c.id);
-      }
+      // Al vacío la canastilla no se cierra sola: el operario la cierra con su botón.
+      if (alVacio) await estadoQuery.refetch();
     } catch (err) {
       setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo registrar la etiqueta.') });
     } finally {

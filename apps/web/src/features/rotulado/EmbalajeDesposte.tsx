@@ -246,7 +246,7 @@ export function EmbalajeDesposte({
     await leerBascula();
   }
 
-  async function registrar(registro: GuardarEtiquetaInput, autoCerrar = true) {
+  async function registrar(registro: GuardarEtiquetaInput, refrescar = true) {
     try {
       await guardarEtiqueta.mutateAsync(registro);
       setRegistroPendiente(null);
@@ -259,15 +259,8 @@ export function EmbalajeDesposte({
       });
       return false;
     }
-    // Al vacío: si con esta pieza la canastilla quedó llena (o su tienda completa), se cierra sola
-    // y salen sus 2 etiquetas, sin preguntar. A granel el cierre lo maneja el botón de caja.
-    if (autoCerrar) {
-      const { data: nuevo } = await estadoQuery.refetch();
-      const c = nuevo?.canastilla;
-      if (c && c.unds > 0 && bloqueoCanastilla(nuevo)) {
-        await cerrar(c.taraPiezas ?? registro.taraKg, c.id);
-      }
-    }
+    // Al vacío la canastilla no se cierra sola: el operario la cierra con el botón de caja.
+    if (refrescar) await estadoQuery.refetch();
     return true;
   }
 
