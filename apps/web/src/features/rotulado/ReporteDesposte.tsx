@@ -14,41 +14,58 @@ import {
   type OrdenProduccion,
 } from '../registrar/orden-produccion-api';
 import { Mensaje } from './ui';
-import { formatPieza } from './etiqueta-desposte-zpl';
-import { formatOT } from '../registrar/orden-traslado-api';
 
 const kg = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const fecha = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
+const COLUMNAS = ['Código', 'Producto', 'Empaque', 'Conservación', 'Piezas', 'Canast.', 'Bruto (kg)', 'Tara (kg)', 'Neto (kg)'];
 
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+type FilaProducto = {
+  clave: string;
+  codigo: string;
+  nombre: string;
+  empaque: string;
+  conservacion: string;
+  piezas: number;
+  canastillas: number;
+  sobrantes: number;
+  brutoKg: number;
+  taraKg: number;
+  netoKg: number;
+};
 
-const COLUMNAS = [
-  'Hora',
-  'Código de barras',
-  'Pieza',
-  'Código',
-  'Producto',
-  'N.º canast.',
-  'Bruto (kg)',
-  'Tara (kg)',
-  'Neto (kg)',
-  'Empaque',
-  'Conservación',
-  'Sacrificio',
-  'F. empaque',
-  'Vence',
-  'Ref',
-  'Bodega',
-  'Estación',
-  'Usuario',
-  'Impresa',
-  'Estado',
-];
-
-/** Reporte de Rotulado Desposte: etiquetas de la orden agrupadas por tienda. */
+/** Consolida las etiquetas de una tienda por producto. */
+function porProducto(filas: EtiquetaReporte[]): FilaProducto[] {
+  const mapa = new Map<string, FilaProducto & { canast: Set<number> }>();
+  for (const e of filas) {
+    const clave = `${e.productoCodigo}|${e.empaque}|${e.conservacion} ${e.temperatura}`;
+    const p = mapa.get(clave) ?? {
+      clave,
+      codigo: e.productoCodigo,
+      nombre: e.productoNombre,
+      empaque: e.empaque,
+      conservacion: `${e.conservacion} ${e.temperatura}`.trim(),
+      piezas: 0,
+      canastillas: 0,
+      sobrantes: 0,
+      brutoKg: 0,
+      taraKg: 0,
+      netoKg: 0,
+      canast: new Set<number>(),
+    };
+    p.piezas += 1;
+    if (e.sobrante) p.sobrantes += 1;
+    if (e.canastillaNumero !== null) p.canast.add(e.canastillaNumero);
+    p.brutoKg += e.brutoKg;
+    p.taraKg += e.taraKg;
+    p.netoKg += e.netoKg;
+    mapa.set(clave, p);
+  }
+  return [...mapa.values()]
+    .map(({ canast, ...p }) => ({ ...p, canastillas: canast.size }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+/** Reporte de Rotulado Desposte: lo etiquetado de la orden, por tienda y consolidado por producto. */
 export function ReporteDesposte({
   orden,
   prefijo,
@@ -175,48 +192,39 @@ export function ReporteDesposte({
                       </tr>
                     </thead>
                     <tbody>
-                      {g.filas.map((e) => (
-                        <tr key={e.id} className="border-b border-border odd:bg-muted/30">
-                          <td className="px-2 py-1">{hora(e.createdAt)}</td>
-                          <td className="px-2 py-1 font-semibold">{e.codigo ?? '—'}</td>
-                          <td className="px-2 py-1 font-semibold">#{formatPieza(e.pieza)}</td>
-                          <td className="px-2 py-1">{e.productoCodigo}</td>
-                          <td className="px-2 py-1 font-medium uppercase">
-                            {e.productoNombre}
-                            {e.sobrante && (
+                      {porProducto(g.filas).map((p) => (
+                        <tr key={p.clave} className="border-b border-border odd:bg-muted/30">
+                          <td className="px-2 py-1.5 font-semibold">{p.codigo}</td>
+                          <td className="px-2 py-1.5 font-medium uppercase">
+                            {p.nombre}
+                            {p.sobrantes > 0 && (
                               <span className="ml-1.5 rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
-                                SOBRANTE
+                                {p.sobrantes} SOBRANTE{p.sobrantes > 1 ? 'S' : ''}
                               </span>
                             )}
                           </td>
-                          <td className="px-2 py-1 text-center">{e.canastillaNumero ?? '—'}</td>
-                          <td className="px-2 py-1 text-right">{kg(e.brutoKg)}</td>
-                          <td className="px-2 py-1 text-right">{kg(e.taraKg)}</td>
-                          <td className="px-2 py-1 text-right font-bold text-emerald-700">{kg(e.netoKg)}</td>
-                          <td className="px-2 py-1">{e.empaque}</td>
-                          <td className="px-2 py-1 uppercase">
-                            {e.conservacion} {e.temperatura}
-                          </td>
-                          <td className="px-2 py-1">{fecha(e.fechaSacrificio)}</td>
-                          <td className="px-2 py-1">{fecha(e.fechaEmpaque)}</td>
-                          <td className="px-2 py-1">{fecha(e.fechaVencimiento)}</td>
-                          <td className="px-2 py-1">{e.ref || '—'}</td>
-                          <td className="px-2 py-1 uppercase">{e.bodega ?? '—'}</td>
-                          <td className="px-2 py-1 uppercase">{e.estacion || '—'}</td>
-                          <td className="px-2 py-1">{e.usuario}</td>
-                          <td className="px-2 py-1 text-center">{e.impresa ? 'Sí' : 'No'}</td>
-                          <td className="px-2 py-1">
-                            {e.trasladoOt ? (
-                              <span className="rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
-                                EN PROCESO · {formatOT(e.trasladoOt)}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-emerald-700">DISPONIBLE</span>
-                            )}
-                          </td>
+                          <td className="px-2 py-1.5">{p.empaque}</td>
+                          <td className="px-2 py-1.5 uppercase">{p.conservacion}</td>
+                          <td className="px-2 py-1.5 text-right font-semibold">{p.piezas}</td>
+                          <td className="px-2 py-1.5 text-right">{p.canastillas || '—'}</td>
+                          <td className="px-2 py-1.5 text-right">{kg(p.brutoKg)}</td>
+                          <td className="px-2 py-1.5 text-right">{kg(p.taraKg)}</td>
+                          <td className="px-2 py-1.5 text-right font-bold text-emerald-700">{kg(p.netoKg)}</td>
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot className="sticky bottom-0 bg-muted font-bold">
+                      <tr>
+                        <td className="px-2 py-1.5 uppercase" colSpan={4}>
+                          Total tienda
+                        </td>
+                        <td className="px-2 py-1.5 text-right">{g.filas.length}</td>
+                        <td className="px-2 py-1.5 text-right">{canastillas || '—'}</td>
+                        <td className="px-2 py-1.5 text-right">{kg(g.filas.reduce((s, e) => s + e.brutoKg, 0))}</td>
+                        <td className="px-2 py-1.5 text-right">{kg(g.filas.reduce((s, e) => s + e.taraKg, 0))}</td>
+                        <td className="px-2 py-1.5 text-right text-emerald-700">{kg(netoTotal)}</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               ))}
