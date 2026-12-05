@@ -138,7 +138,6 @@ export class DespachoPostaService {
           `${etiqueta} aún no está en inventario: primero se debe cerrar su orden de recibo RP${rp.receiptNumber}.`,
         );
       }
-      if (p.receiptOrder.clienteId !== dc.clienteId) throw new BadRequestException(`${etiqueta} es de otro cliente.`);
       if (p.despacho) throw new ConflictException(`${etiqueta} ${ya(p.despacho.canalDispatchOrder.dcNumber)}.`);
       return {
         tipo: 'pieza' as const,
@@ -180,9 +179,6 @@ export class DespachoPostaService {
         },
       });
       if (!e) throw new NotFoundException(`No se encontró la etiqueta ${valor} (o fue borrada).`);
-      if (e.conditioningOrder.clienteId !== dc.clienteId) {
-        throw new BadRequestException('La etiqueta es de otro cliente.');
-      }
       if (e.despacho) throw new ConflictException(`La pieza #${e.pieza} ${ya(e.despacho.canalDispatchOrder.dcNumber)}.`);
       if (e.canastilla?.despacho) {
         throw new ConflictException(
@@ -233,9 +229,6 @@ export class DespachoPostaService {
       if (!c) throw new NotFoundException(`No se encontró la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} aún no está cerrada.`);
       if (!c.unds) throw new BadRequestException(`La canastilla N.º ${c.numero} no tiene paquetes (fue eliminada).`);
-      if (c.conditioningOrder.clienteId !== dc.clienteId) {
-        throw new BadRequestException('La canastilla es de otro cliente.');
-      }
       if (c.despacho) throw new ConflictException(`La canastilla ${ya(c.despacho.canalDispatchOrder.dcNumber)}.`);
       const paquete = c.etiquetas[0];
       if (paquete?.despacho) {
@@ -294,9 +287,6 @@ export class DespachoPostaService {
       if (!c) throw new NotFoundException(`No se encontró la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} aún no está cerrada.`);
       if (!c.unds) throw new BadRequestException(`La canastilla N.º ${c.numero} no tiene piezas (fue eliminada).`);
-      if (c.productionOrder.clienteId !== dc.clienteId) {
-        throw new BadRequestException('La canastilla es de otro cliente.');
-      }
       if (c.despacho) throw new ConflictException(`La canastilla ${ya(c.despacho.canalDispatchOrder.dcNumber)}.`);
       if (c.traslado) throw new ConflictException(`La canastilla ${enProceso(c.traslado.transferOrder.otNumber)}.`);
       const pieza = c.etiquetas[0];
@@ -346,9 +336,6 @@ export class DespachoPostaService {
       },
     });
     if (!e) throw new NotFoundException(`No se encontró la etiqueta ${valor} (o fue borrada).`);
-    if (e.productionOrder.clienteId !== dc.clienteId) {
-      throw new BadRequestException('La etiqueta es de otro cliente.');
-    }
     if (e.despacho) throw new ConflictException(`La pieza #${e.pieza} ${ya(e.despacho.canalDispatchOrder.dcNumber)}.`);
     if (e.traslado) throw new ConflictException(`La pieza #${e.pieza} ${enProceso(e.traslado.transferOrder.otNumber)}.`);
     if (e.canastilla?.despacho) {
