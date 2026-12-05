@@ -206,9 +206,9 @@ export class DispatchOrderService {
   }
 
   /** Canal recibida de un tercero (RC#-NN): sale de su cava hacia la orden. */
-  private async addRecibida(ctx: AuthContext, orderId: string, clienteId: string, barcode: string, despachoKg?: number) {
+  private async addRecibida(ctx: AuthContext, orderId: string, barcode: string, despachoKg?: number) {
     return this.prisma.$transaction(async (tx) => {
-      const id = await canalRecibidaDisponible(tx, ctx, barcode, clienteId);
+      const id = await canalRecibidaDisponible(tx, ctx, barcode);
       const n = await tx.canalReceiptItem.updateMany({
         where: { id, dispatchOrderId: null, canalDispatchOrderId: null },
         data: {
@@ -241,7 +241,7 @@ export class DispatchOrderService {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
     barcode = await resolverBarcodeExterno(this.prisma, ctx, barcode);
-    if (parseReciboCanal(barcode)) return this.addRecibida(ctx, orderId, order.clienteId, barcode, despachoKg);
+    if (parseReciboCanal(barcode)) return this.addRecibida(ctx, orderId, barcode, despachoKg);
     const codigo = parseCanalBarcode(barcode);
     if (!codigo) throw new BadRequestException('Código de barras no válido.');
 

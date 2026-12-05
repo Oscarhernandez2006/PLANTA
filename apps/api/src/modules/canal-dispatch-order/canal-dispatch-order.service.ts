@@ -155,7 +155,7 @@ export class CanalDispatchOrderService {
     if (parseReciboCanal(barcode)) {
       return this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`despacho-canal:${ctx.plantId}`}))`;
-        const itemId = await canalRecibidaDisponible(tx, ctx, barcode, dc.clienteId);
+        const itemId = await canalRecibidaDisponible(tx, ctx, barcode);
         await tx.canalReceiptItem.update({
           where: { id: itemId },
           data: { canalDispatchOrderId: dc.id, despachadoAt: new Date(), despachadoById: ctx.userId },

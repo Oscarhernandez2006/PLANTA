@@ -110,10 +110,10 @@ export function canalRecibidaRow(i: CanalRecibida) {
 }
 
 /**
- * Canal recibida lista para salir: su recibo está cerrado (ya entró a la bodega del cliente),
- * es del mismo cliente de la orden de despacho y no ha salido en otra orden.
+ * Canal recibida lista para salir: su recibo está cerrado (ya entró a la bodega) y no ha salido
+ * en otra orden. Puede despacharse a cualquier cliente.
  */
-export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode: string, clienteId: string) {
+export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode: string) {
   const ref = parseReciboCanal(barcode)!;
   let etiqueta = piezaRC(ref.receiptNumber, ref.codigo);
   const item = await db.canalReceiptItem.findFirst({
@@ -125,7 +125,7 @@ export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode:
     select: {
       id: true,
       barcodeExterno: true,
-      receiptOrder: { select: { status: true, bodegaId: true, clienteId: true } },
+      receiptOrder: { select: { status: true, bodegaId: true } },
       dispatchOrder: { select: { odNumber: true } },
       canalDispatchOrder: { select: { dcNumber: true } },
     },
@@ -136,9 +136,6 @@ export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode:
     throw new BadRequestException(
       `La canal ${etiqueta} aún no está en inventario: primero se debe cerrar su orden de recibo RC${ref.receiptNumber}.`,
     );
-  }
-  if (item.receiptOrder.clienteId !== clienteId) {
-    throw new BadRequestException(`La canal ${etiqueta} es de otro cliente.`);
   }
   if (item.dispatchOrder) {
     throw new ConflictException(`La canal ${etiqueta} ya está en la orden de despacho a proceso OD${item.dispatchOrder.odNumber}.`);
