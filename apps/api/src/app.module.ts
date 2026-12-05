@@ -10,6 +10,7 @@ import { PermisosModule } from './modules/permisos/permisos.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 import { DispatchOrderModule } from './modules/dispatch-order/dispatch-order.module';
 import { TransferOrderModule } from './modules/transfer-order/transfer-order.module';
+import { InventoryOrderModule } from './modules/inventory-order/inventory-order.module';
 import { ConditioningOrderModule } from './modules/conditioning-order/conditioning-order.module';
 import { CanalDispatchOrderModule } from './modules/canal-dispatch-order/canal-dispatch-order.module';
 import { GuiaTransporteModule } from './modules/guia-transporte/guia-transporte.module';
@@ -51,6 +52,7 @@ import { TalleresModule } from './modules/talleres/talleres.module';
     ConductorModule,
     DispatchOrderModule,
     TransferOrderModule,
+    InventoryOrderModule,
     ConditioningOrderModule,
     CanalDispatchOrderModule,
     GuiaTransporteModule,

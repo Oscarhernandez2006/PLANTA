@@ -33,6 +33,7 @@ const DESCRIPCION: Record<string, string> = {
   '/orden-despacho': 'Canales que pasan a desposte',
   '/despacho-canales': 'Órdenes de despacho de canales a clientes',
   '/orden-traslado': 'Órdenes de traslado a proceso',
+  '/orden-inventario': 'Punteo de canastillas de una orden de producción',
   '/orden-produccion': 'Órdenes de producción del desposte',
   '/orden-acondicionamiento': 'Órdenes de acondicionamiento',
   '/recibo-canal': 'Órdenes para recibir canales externas',

@@ -1,4 +1,4 @@
-import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft, ScanBarcode, Boxes } from 'lucide-react';
+import { Warehouse, FileBarChart, Package, Snowflake, Users, Factory, ArrowLeftRight, Truck, PackageCheck, Container, ThermometerSun, ThermometerSnowflake, Beef, SlidersHorizontal, ShieldCheck, UserCog, LayoutDashboard, History, RotateCcw, Layers, Repeat2, BadgeDollarSign, Database, ChartColumnBig, ChartNoAxesCombined, Tags, Calculator, HandCoins, TrendingUp, ScrollText, ArrowRightLeft, ScanBarcode, Boxes, ClipboardCheck } from 'lucide-react';
 import { CanalFriaIcon } from '@/components/icons/CanalFriaIcon';
 import { CanalReciboIcon } from '@/components/icons/CanalReciboIcon';
 import { PostaReciboIcon } from '@/components/icons/PostaReciboIcon';
@@ -102,6 +102,7 @@ export const navGroups: NavGroup[] = [
       { to: '/orden-traslado', label: 'Orden de Traslado', icon: ArrowLeftRight },
       { to: '/orden-produccion', label: 'Órdenes de Producción', icon: Factory },
       { to: '/orden-acondicionamiento', label: 'Órdenes de Acondicionamiento', icon: PackageCheck },
+      { to: '/orden-inventario', label: 'Órdenes de Inventario', icon: ClipboardCheck },
       { to: '/recibo-canal', label: 'Orden recibo de canales', icon: CanalReciboIcon },
       { to: '/recibo-posta', label: 'Orden recibo en posta', icon: PostaReciboIcon },
     ],

@@ -582,6 +582,51 @@ model TransferOrder {
   @@map("transfer_order")
 }
 
+// Orden de Inventario (O.I.): consecutivo propio por planta (OI1). Verifica (punteo)
+// que las canastillas de una orden de producción que siguen en inventario estén
+// físicamente; al crearla se toma la foto de las canastillas esperadas.
+model InventoryOrder {
+  id                String              @id @default(uuid()) @db.Uuid
+  plantId           String              @map("plant_id") @db.Uuid
+  oiNumber          Int                 @map("oi_number")
+  productionOrderId String              @map("production_order_id") @db.Uuid
+  status            DispatchOrderStatus @default(activo)
+  createdById       String              @map("created_by") @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  closedAt          DateTime?           @map("closed_at") @db.Timestamptz(6)
+  closedById        String?             @map("closed_by") @db.Uuid
+  deletedAt         DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  deletedById       String?             @map("deleted_by") @db.Uuid
+  motivoAnulacion   String?             @map("motivo_anulacion")
+
+  plant           Plant                @relation(fields: [plantId], references: [id])
+  productionOrder ProductionOrder      @relation(fields: [productionOrderId], references: [id])
+  createdBy       AppUser              @relation("inventoryCreatedBy", fields: [createdById], references: [id])
+  items           InventoryOrderItem[]
+
+  @@unique([plantId, oiNumber])
+  @@index([plantId, status])
+  @@index([productionOrderId])
+  @@map("inventory_order")
+}
+
+// Canastilla esperada en una O.I.; punteadaAt queda en null si no se encontró (faltante).
+model InventoryOrderItem {
+  id               String    @id @default(uuid()) @db.Uuid
+  inventoryOrderId String    @map("inventory_order_id") @db.Uuid
+  canastillaId     String    @map("canastilla_id") @db.Uuid
+  punteadaAt       DateTime? @map("punteada_at") @db.Timestamptz(6)
+  punteadaById     String?   @map("punteada_by") @db.Uuid
+
+  inventoryOrder InventoryOrder     @relation(fields: [inventoryOrderId], references: [id], onDelete: Cascade)
+  canastilla     RotuladoCanastilla @relation(fields: [canastillaId], references: [id])
+
+  @@unique([inventoryOrderId, canastillaId])
+  @@index([canastillaId])
+  @@map("inventory_order_item")
+}
+
 // Orden de Acondicionamiento (O.C.): consecutivo propio por planta (OC0000001),
 // ligada a una orden de traslado cerrada del mismo cliente.
 model ConditioningOrder {
@@ -879,6 +924,7 @@ model ProductionOrder {
   canastillas                  RotuladoCanastilla[]
   tiendas                      ProductionOrderTienda[]
   serviciosManuales            ServicioManual[]
+  ordenesInventario            InventoryOrder[]
 
   @@unique([plantId, opNumber])
   @@index([plantId, status])
@@ -1045,6 +1091,7 @@ model RotuladoCanastilla {
   etiquetas       RotuladoEtiqueta[]
   traslado        TransferOrderItem?
   despacho        DispatchProductItem?
+  inventarios     InventoryOrderItem[]
 
   @@unique([productionOrderId, productId, numero])
   @@index([productionOrderId, productId, cerradaAt])
@@ -1305,6 +1352,7 @@ model Plant {
   dispatchOrders               DispatchOrder[]
   productionOrders             ProductionOrder[]
   transferOrders               TransferOrder[]
+  inventoryOrders              InventoryOrder[]
   conditioningOrders           ConditioningOrder[]
   canalDispatchOrders          CanalDispatchOrder[]
   pickings                     Picking[]
@@ -1354,6 +1402,7 @@ model AppUser {
   dispatchItems             DispatchOrderItem[]         @relation("dispatchItemCreatedBy")
   productionOrders          ProductionOrder[]           @relation("productionCreatedBy")
   transferOrders            TransferOrder[]             @relation("transferCreatedBy")
+  inventoryOrders           InventoryOrder[]            @relation("inventoryCreatedBy")
   transferItems             TransferOrderItem[]         @relation("transferItemCreatedBy")
   dispatchProductItems      DispatchProductItem[]       @relation("dispatchProductItemCreatedBy")
   pickings                  Picking[]                   @relation("pickingCreatedBy")

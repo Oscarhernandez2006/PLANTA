@@ -36,6 +36,7 @@ import { DespachoCanalesPage } from './features/registrar/DespachoCanalesPage';
 import { DespachoLogisticaPage } from './features/logistica/DespachoLogisticaPage';
 import { GuiasTransportePage } from './features/guias-transporte/GuiasTransportePage';
 import { OrdenTrasladoPage } from './features/registrar/OrdenTrasladoPage';
+import { OrdenInventarioPage } from './features/registrar/OrdenInventarioPage';
 import { OrdenAcondicionamientoPage } from './features/registrar/OrdenAcondicionamientoPage';
 import { TrasladoPage } from './features/traslado/TrasladoPage';
 import { OrdenProduccionPage } from './features/registrar/OrdenProduccionPage';
@@ -104,6 +105,7 @@ const router = createRouter([
       { path: 'despacho-posta', element: <DespachoLogisticaPage key="posta" tipo="posta" /> },
       { path: 'guias-transporte', element: <GuiasTransportePage /> },
       { path: 'orden-traslado', element: <OrdenTrasladoPage /> },
+      { path: 'orden-inventario', element: <OrdenInventarioPage /> },
       { path: 'traslado', element: <TrasladoPage /> },
       { path: 'orden-produccion', element: <OrdenProduccionPage /> },
       { path: 'orden-acondicionamiento', element: <OrdenAcondicionamientoPage /> },

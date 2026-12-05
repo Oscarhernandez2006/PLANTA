@@ -100,6 +100,11 @@ export const ACCIONES_MODULO: Record<string, { accion: Accion; label: string }[]
     { accion: 'anular', label: 'Anular orden' },
     { accion: 'reabrir', label: 'Reabrir orden' },
   ],
+  '/orden-inventario': [
+    { accion: 'cerrar', label: 'Cerrar orden' },
+    { accion: 'anular', label: 'Anular orden' },
+    { accion: 'reabrir', label: 'Reabrir orden' },
+  ],
   '/clientes': [{ accion: 'editar', label: 'Editar cliente, bodegas, tiendas y puntos de envío' }],
   '/productos': [{ accion: 'editar', label: 'Editar producto' }],
   '/talleres/precios': [{ accion: 'eliminar', label: 'Eliminar lista de precios' }],
