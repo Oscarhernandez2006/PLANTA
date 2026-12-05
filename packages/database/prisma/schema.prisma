@@ -727,6 +727,8 @@ model AcondicionamientoCanastilla {
   cerradaAt           DateTime? @map("cerrada_at") @db.Timestamptz(6)
   cerradaById         String?   @map("cerrada_by") @db.Uuid
   diseno              Int       @default(1)
+  // Estación dueña: cada estación llena (y cierra) su propia canastilla. Null = anteriores.
+  estacion            String?
   createdById         String    @map("created_by") @db.Uuid
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -1083,6 +1085,8 @@ model RotuladoCanastilla {
   cerradaById       String?   @map("cerrada_by") @db.Uuid
   // Diseño con que se imprimió la etiqueta (1 = anterior, 2 = 6x6 de dic-2026).
   diseno            Int       @default(1)
+  // Estación dueña: cada estación llena (y cierra) su propia canastilla. Null = anteriores.
+  estacion          String?
   createdById       String    @map("created_by") @db.Uuid
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 

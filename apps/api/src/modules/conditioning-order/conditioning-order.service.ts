@@ -8,6 +8,7 @@ import {
 import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { normalizarCodigoBarras, siguienteCodigoBarras } from '../../common/codigo-barras';
+import { abiertaDeEstacion, estacionDe, validarDuenoCanastilla } from '../../common/canastilla-estacion';
 import type { AuthContext } from '../../common/auth/auth-context';
 import {
   CreateConditioningOrderDto,
@@ -334,7 +335,7 @@ export class ConditioningOrderService {
     }
   }
 
-  /** Canastilla abierta del producto donde va el paquete (la crea si no hay). */
+  /** Canastilla abierta de la estación para el producto donde va el paquete (la crea si no hay). */
   private async canastillaParaPaquete(
     tx: Prisma.TransactionClient,
     ctx: AuthContext,
@@ -342,12 +343,16 @@ export class ConditioningOrderService {
     dto: CrearEtiquetaAcondDto,
     capacidad: number,
   ) {
+    const duena = estacionDe(dto.estacion);
+    const propia = abiertaDeEstacion(duena);
     const abierta = await tx.acondicionamientoCanastilla.findFirst({
-      where: { conditioningOrderId, productId: dto.productId, cerradaAt: null },
+      where: { conditioningOrderId, productId: dto.productId, ...propia.where },
+      orderBy: propia.orderBy,
       select: {
         id: true,
         numero: true,
         tiendaId: true,
+        estacion: true,
         tienda: { select: { codigo: true } },
         etiquetas: {
           where: { deletedAt: null },
@@ -378,12 +383,19 @@ export class ConditioningOrderService {
           `La tara de la canastilla N.º ${abierta.numero} es ${tara.toFixed(2)} kg; todos sus paquetes deben llevar la misma tara.`,
         );
       }
+      // Una sin dueño (anterior al cambio) queda de esta estación.
+      if (abierta.estacion !== duena) {
+        await tx.acondicionamientoCanastilla.update({ where: { id: abierta.id }, data: { estacion: duena } });
+      }
       return abierta.id;
     }
     if (abierta) {
       // Abierta pero vacía (se borraron sus paquetes): pasa a la tienda actual.
-      if (abierta.tiendaId !== dto.tiendaId) {
-        await tx.acondicionamientoCanastilla.update({ where: { id: abierta.id }, data: { tiendaId: dto.tiendaId } });
+      if (abierta.tiendaId !== dto.tiendaId || abierta.estacion !== duena) {
+        await tx.acondicionamientoCanastilla.update({
+          where: { id: abierta.id },
+          data: { tiendaId: dto.tiendaId, estacion: duena },
+        });
       }
       return abierta.id;
     }
@@ -399,6 +411,7 @@ export class ConditioningOrderService {
         tiendaId: dto.tiendaId,
         numero: (agg._max.numero ?? 0) + 1,
         codigo: await siguienteCodigoBarras(tx, ctx.plantId),
+        estacion: duena,
         createdById: ctx.userId,
       },
       select: { id: true },
@@ -406,16 +419,19 @@ export class ConditioningOrderService {
     return nueva.id;
   }
 
-  /** Canastilla abierta del producto (al vacío), su capacidad y la última cerrada. */
-  async estado(ctx: AuthContext, id: string, productId: string) {
+  /** Canastilla abierta de la estación para el producto (al vacío), su capacidad y las cerradas. */
+  async estado(ctx: AuthContext, id: string, productId: string, estacion?: string) {
     const oc = await this.orden(ctx, id);
+    const duena = estacionDe(estacion);
+    const propia = abiertaDeEstacion(duena);
     const [cp, abierta, cerradas] = await Promise.all([
       this.prisma.clienteProducto.findFirst({
         where: { clienteId: oc.clienteId, productId },
         select: { undsPorCaja: true },
       }),
       this.prisma.acondicionamientoCanastilla.findFirst({
-        where: { conditioningOrderId: oc.id, productId, cerradaAt: null },
+        where: { conditioningOrderId: oc.id, productId, ...propia.where },
+        orderBy: propia.orderBy,
         select: canastillaSelect,
       }),
       this.prisma.acondicionamientoCanastilla.findMany({
@@ -429,13 +445,16 @@ export class ConditioningOrderService {
       activa: oc.status === DispatchOrderStatus.activo,
       undsPorCaja: capacidadCanastilla(cp?.undsPorCaja),
       canastilla: abierta ? canastillaDto(abierta) : null,
-      ultimaCanastilla: canastillas[0] ?? null,
+      ultimaCanastilla: (duena ? canastillas.find((c) => c.estacion === duena) : canastillas[0]) ?? null,
       canastillas,
     };
   }
 
-  /** Cierra la canastilla: guarda unds, neto (suma de paquetes), tara y bruto (neto + tara). */
-  async cerrarCanastilla(ctx: AuthContext, canastillaId: string) {
+  /**
+   * Cierra la canastilla: guarda unds, neto (suma de paquetes), tara y bruto (neto + tara).
+   * Solo la cierra la estación dueña.
+   */
+  async cerrarCanastilla(ctx: AuthContext, canastillaId: string, estacion?: string) {
     return this.prisma.$transaction(async (tx) => {
       const actual = await tx.acondicionamientoCanastilla.findFirst({
         where: { id: canastillaId, plantId: ctx.plantId },
@@ -450,6 +469,12 @@ export class ConditioningOrderService {
       if (c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} ya está cerrada.`);
       const dto = canastillaDto(c);
       if (!dto.unds) throw new BadRequestException('La canastilla está vacía.');
+      const ultimaPieza = await tx.acondicionamientoEtiqueta.findFirst({
+        where: { canastillaId, deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      validarDuenoCanastilla(c, estacionDe(estacion), ultimaPieza?.createdAt ?? null);
       const tara = dto.taraPaquetes ?? 0;
       const cerrada = await tx.acondicionamientoCanastilla.update({
         where: { id: canastillaId },
@@ -481,7 +506,9 @@ export class ConditioningOrderService {
         productId: true,
         conditioningOrder: { select: { status: true } },
         despacho: { select: { id: true } },
-        canastilla: { select: { id: true, numero: true, cerradaAt: true, despacho: { select: { id: true } } } },
+        canastilla: {
+          select: { id: true, numero: true, cerradaAt: true, estacion: true, despacho: { select: { id: true } } },
+        },
       },
     });
     if (!e) throw new NotFoundException('Etiqueta no encontrada.');
@@ -500,9 +527,14 @@ export class ConditioningOrderService {
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`acond:${e.conditioningOrderId}:${e.productId}`}))`;
       if (cerrada) {
-        // Solo puede haber una canastilla abierta por producto.
+        // Cada estación tiene una sola canastilla abierta por producto; la reabierta vuelve a su dueña.
         const abierta = await tx.acondicionamientoCanastilla.findFirst({
-          where: { conditioningOrderId: e.conditioningOrderId, productId: e.productId, cerradaAt: null },
+          where: {
+            conditioningOrderId: e.conditioningOrderId,
+            productId: e.productId,
+            cerradaAt: null,
+            estacion: cerrada.estacion,
+          },
           select: { id: true, numero: true, _count: { select: { etiquetas: { where: { deletedAt: null } } } } },
         });
         if (abierta && abierta._count.etiquetas > 0) {
@@ -645,6 +677,7 @@ const canastillaSelect = {
   brutoKg: true,
   cerradaAt: true,
   diseno: true,
+  estacion: true,
   tienda: { select: { codigo: true, nombre: true } },
   etiquetas: {
     where: { deletedAt: null },
@@ -683,6 +716,8 @@ const canastillaDto = (c: Prisma.AcondicionamientoCanastillaGetPayload<{ select:
     cerrada: c.cerradaAt !== null,
     cerradaAt: c.cerradaAt?.toISOString() ?? null,
     diseno: c.diseno,
+    /** Estación dueña (null = anterior al embalaje por estación). */
+    estacion: c.estacion,
     datos: ultima
       ? {
           empaque: ultima.empaque,

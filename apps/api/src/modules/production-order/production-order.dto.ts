@@ -62,6 +62,12 @@ export class ReservarEtiquetaDto {
 export class EstadoRotuladoDto {
   @IsUUID()
   productId!: string;
+
+  /** Estación que consulta: se le devuelve su propia canastilla abierta. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  estacion?: string;
 }
 
 export class PresenciaRotuladoDto {
@@ -89,6 +95,12 @@ export class CerrarCanastillaDto {
   @Min(0)
   @Max(999)
   taraKg?: number;
+
+  /** Estación que cierra: solo la dueña de la canastilla puede cerrarla. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  estacion?: string;
 }
 
 export class CerrarOrdenDto {

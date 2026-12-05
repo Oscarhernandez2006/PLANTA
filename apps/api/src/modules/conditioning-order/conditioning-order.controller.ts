@@ -15,6 +15,7 @@ import type { AuthContext } from '../../common/auth/auth-context';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   BuscarEtiquetaAcondDto,
+  CerrarCanastillaAcondDto,
   CreateConditioningOrderDto,
   CrearEtiquetaAcondDto,
   EstadoRotuladoAcondDto,
@@ -63,8 +64,9 @@ export class ConditioningOrderController {
   cerrarCanastilla(
     @CurrentUser() user: AuthContext,
     @Param('canastillaId', ParseUUIDPipe) canastillaId: string,
+    @Body() dto: CerrarCanastillaAcondDto,
   ) {
-    return this.service.cerrarCanastilla(user, canastillaId);
+    return this.service.cerrarCanastilla(user, canastillaId, dto.estacion);
   }
 
   @Get(':id/rotulado/estado')
@@ -73,7 +75,7 @@ export class ConditioningOrderController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: EstadoRotuladoAcondDto,
   ) {
-    return this.service.estado(user, id, query.productId);
+    return this.service.estado(user, id, query.productId, query.estacion);
   }
 
   @Get(':id/resumen')

@@ -168,6 +168,8 @@ export interface CanastillaRotulado {
   cerradaAt: string | null;
   /** Diseño con que se imprimió la etiqueta (1 = anterior). */
   diseno: number;
+  /** Estación dueña: solo ella la llena y la cierra (null = anterior). */
+  estacion: string | null;
   datos: {
     empaque: string;
     conservacion: string;
@@ -204,13 +206,13 @@ export interface EstadoRotulado {
 const rotuladoKey = (ordenId: string, productId: string) =>
   ['production-orders', ordenId, 'rotulado', productId];
 
-export function useEstadoRotulado(ordenId: string, productId: string) {
+export function useEstadoRotulado(ordenId: string, productId: string, estacion?: string | null) {
   return useQuery({
-    queryKey: [...rotuladoKey(ordenId, productId), 'estado'],
+    queryKey: [...rotuladoKey(ordenId, productId), 'estado', estacion ?? null],
     queryFn: async () =>
       (
         await api.get<EstadoRotulado>(`/production-orders/${ordenId}/rotulado/estado`, {
-          params: { productId },
+          params: { productId, estacion: estacion || undefined },
         })
       ).data,
     refetchInterval: 10000,
@@ -332,11 +334,11 @@ export function registrarReimpresion(codigo: string | null | undefined, estacion
 export function useCerrarCanastilla(ordenId: string, productId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { canastillaId: string; taraKg: number }) =>
+    mutationFn: async (input: { canastillaId: string; taraKg: number; estacion?: string | null }) =>
       (
         await api.post<CanastillaRotulado>(
           `/production-orders/canastillas/${input.canastillaId}/cerrar`,
-          { taraKg: input.taraKg },
+          { taraKg: input.taraKg, estacion: input.estacion || undefined },
         )
       ).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: rotuladoKey(ordenId, productId) }),

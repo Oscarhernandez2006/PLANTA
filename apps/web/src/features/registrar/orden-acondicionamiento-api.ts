@@ -150,6 +150,8 @@ export interface CanastillaAcond {
   cerrada: boolean;
   cerradaAt: string | null;
   diseno: number;
+  /** Estación dueña: solo ella la llena y la cierra (null = anterior). */
+  estacion: string | null;
   datos: {
     empaque: string;
     conservacion: string;
@@ -171,24 +173,29 @@ export interface EstadoRotuladoAcond {
   canastillas: CanastillaAcond[];
 }
 
-export function useEstadoRotuladoAcond(ocId: string, productId?: string) {
+export function useEstadoRotuladoAcond(ocId: string, productId?: string, estacion?: string | null) {
   return useQuery({
-    queryKey: ['conditioning-orders', ocId, 'estado', productId],
+    queryKey: ['conditioning-orders', ocId, 'estado', productId, estacion ?? null],
     queryFn: async () =>
       (
         await api.get<EstadoRotuladoAcond>(`/conditioning-orders/${ocId}/rotulado/estado`, {
-          params: { productId },
+          params: { productId, estacion: estacion || undefined },
         })
       ).data,
     enabled: !!productId,
+    refetchInterval: 10000,
   });
 }
 
 export function useCerrarCanastillaAcond(ocId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (canastillaId: string) =>
-      (await api.post<CanastillaAcond>(`/conditioning-orders/canastillas/${canastillaId}/cerrar`)).data,
+    mutationFn: async ({ canastillaId, estacion }: { canastillaId: string; estacion?: string | null }) =>
+      (
+        await api.post<CanastillaAcond>(`/conditioning-orders/canastillas/${canastillaId}/cerrar`, {
+          estacion: estacion || undefined,
+        })
+      ).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['conditioning-orders', ocId] }),
   });
 }

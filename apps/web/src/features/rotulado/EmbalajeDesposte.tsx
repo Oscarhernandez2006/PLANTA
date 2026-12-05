@@ -160,10 +160,10 @@ export function EmbalajeDesposte({
   const [imprimir, setImprimir] = useState(true);
   const etiquetasQuery = useEtiquetasRotulado(orden.id, producto.id);
   const etiquetas = etiquetasQuery.data ?? [];
-  const estadoQuery = useEstadoRotulado(orden.id, producto.id);
+  const equipo = useDevice();
+  const estadoQuery = useEstadoRotulado(orden.id, producto.id, equipo.hostname);
   const estado = estadoQuery.data;
   const { user } = useAuth();
-  const equipo = useDevice();
   usePresenciaRotulado(orden.id, producto.id, {
     id: equipo.mac ?? equipo.hostname ?? '',
     nombre: equipo.hostname ?? 'Estación',
@@ -316,6 +316,7 @@ export function EmbalajeDesposte({
       const c = await cerrarCanastilla.mutateAsync({
         canastillaId,
         taraKg: taraCanastilla,
+        estacion: equipo.hostname,
       });
       setSeleccionada(null);
       await imprimirCanastilla(c);

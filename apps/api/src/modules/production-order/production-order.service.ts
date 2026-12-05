@@ -10,6 +10,7 @@ import { verificarPinSupervisor } from '../../common/auth/supervisor-pin';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { agruparCanales, piezaRecibida } from '../../common/canales-traslado';
+import { abiertaDeEstacion, estacionDe, validarDuenoCanastilla } from '../../common/canastilla-estacion';
 import {
   normalizarCodigoBarras,
   secuenciaDesdeCodigo,
@@ -90,6 +91,7 @@ const canastillaSelect = {
   brutoKg: true,
   cerradaAt: true,
   diseno: true,
+  estacion: true,
   tienda: { select: { codigo: true, nombre: true } },
   etiquetas: {
     where: { deletedAt: null },
@@ -132,6 +134,8 @@ const canastillaDto = (c: CanastillaRow) => {
     cerrada: c.cerradaAt !== null,
     cerradaAt: c.cerradaAt?.toISOString() ?? null,
     diseno: c.diseno,
+    /** Estación dueña (null = anterior al embalaje por estación). */
+    estacion: c.estacion,
     datos: ultima
       ? {
           empaque: ultima.empaque,
@@ -233,9 +237,16 @@ export class ProductionOrderService {
 
   /**
    * Estado de un producto en Rotulado: piezas que le tocan a cada tienda preparada
-   * (canales asignadas × piezas por canal), lo ya etiquetado y la canastilla abierta.
+   * (canales asignadas × piezas por canal), lo ya etiquetado y la canastilla abierta de la
+   * estación (cada estación llena la suya; las tiendas se completan entre todas).
    */
-  async estadoProducto(db: Db, ctx: AuthContext, productionOrderId: string, productId: string) {
+  async estadoProducto(
+    db: Db,
+    ctx: AuthContext,
+    productionOrderId: string,
+    productId: string,
+    estacion: string | null = null,
+  ) {
     const order = await db.productionOrder.findFirst({
       where: { id: productionOrderId, plantId: ctx.plantId, deletedAt: null },
       select: { clienteId: true, status: true },
@@ -258,11 +269,17 @@ export class ProductionOrderService {
         _count: { _all: true },
       }),
       db.rotuladoCanastilla.findFirst({
-        where: { productionOrderId, productId, cerradaAt: null },
+        where: { productionOrderId, productId, ...abiertaDeEstacion(estacion).where },
+        orderBy: abiertaDeEstacion(estacion).orderBy,
         select: canastillaSelect,
       }),
       db.rotuladoCanastilla.findFirst({
-        where: { productionOrderId, productId, cerradaAt: { not: null } },
+        where: {
+          productionOrderId,
+          productId,
+          cerradaAt: { not: null },
+          ...(estacion ? { estacion } : {}),
+        },
         orderBy: { cerradaAt: 'desc' },
         select: canastillaSelect,
       }),
@@ -310,9 +327,9 @@ export class ProductionOrderService {
     };
   }
 
-  async estado(ctx: AuthContext, productionOrderId: string, productId: string) {
+  async estado(ctx: AuthContext, productionOrderId: string, productId: string, estacion?: string) {
     const [estado, cerradas] = await Promise.all([
-      this.estadoProducto(this.prisma, ctx, productionOrderId, productId),
+      this.estadoProducto(this.prisma, ctx, productionOrderId, productId, estacionDe(estacion)),
       this.prisma.rotuladoCanastilla.findMany({
         where: { productionOrderId, productId, plantId: ctx.plantId, cerradaAt: { not: null } },
         orderBy: { cerradaAt: 'desc' },
@@ -461,7 +478,13 @@ export class ProductionOrderService {
     productionOrderId: string,
     dto: { productId: string; tiendaId: string; sobrante?: boolean; taraKg?: number; estacion?: string },
   ) {
-    const estado = await this.estadoProducto(this.prisma, ctx, productionOrderId, dto.productId);
+    const estado = await this.estadoProducto(
+      this.prisma,
+      ctx,
+      productionOrderId,
+      dto.productId,
+      estacionDe(dto.estacion),
+    );
     this.validarDestino(estado, dto.tiendaId, dto.sobrante ?? false, dto.taraKg);
 
     const estacion = numeroEstacion(dto.estacion);
@@ -540,15 +563,20 @@ export class ProductionOrderService {
     try {
       const creada = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rot:${productionOrderId}:${dto.productId}`}))`;
-        const estado = await this.estadoProducto(tx, ctx, productionOrderId, dto.productId);
+        const duena = estacionDe(dto.estacion);
+        const estado = await this.estadoProducto(tx, ctx, productionOrderId, dto.productId, duena);
         this.validarDestino(estado, dto.tiendaId, dto.sobrante ?? false, dto.taraKg);
 
         let canastillaId = estado.canastilla?.id;
-        if (canastillaId && estado.canastilla!.tiendaId !== dto.tiendaId) {
-          // Canastilla abierta pero vacía: pasa a la tienda que toca.
+        if (
+          canastillaId &&
+          (estado.canastilla!.tiendaId !== dto.tiendaId || estado.canastilla!.estacion !== duena)
+        ) {
+          // Canastilla abierta pero vacía: pasa a la tienda que toca. Una sin dueño (anterior)
+          // queda de esta estación.
           await tx.rotuladoCanastilla.update({
             where: { id: canastillaId },
-            data: { tiendaId: dto.tiendaId },
+            data: { tiendaId: dto.tiendaId, estacion: duena },
           });
         }
         if (!canastillaId) {
@@ -565,6 +593,7 @@ export class ProductionOrderService {
               tiendaId: dto.tiendaId,
               numero,
               codigo: await siguienteCodigoBarras(tx, ctx.plantId),
+              estacion: duena,
               createdById: ctx.userId,
             },
             select: { id: true },
@@ -611,8 +640,11 @@ export class ProductionOrderService {
     }
   }
 
-  /** Cierra la canastilla abierta: guarda unds, neto, tara (la de sus piezas) y bruto (neto + tara). */
-  async cerrarCanastilla(ctx: AuthContext, canastillaId: string, taraKg?: number) {
+  /**
+   * Cierra la canastilla abierta: guarda unds, neto, tara (la de sus piezas) y bruto (neto + tara).
+   * Solo la cierra la estación dueña.
+   */
+  async cerrarCanastilla(ctx: AuthContext, canastillaId: string, taraKg?: number, estacion?: string) {
     return this.prisma.$transaction(async (tx) => {
       const actual = await tx.rotuladoCanastilla.findFirst({
         where: { id: canastillaId, plantId: ctx.plantId },
@@ -627,6 +659,12 @@ export class ProductionOrderService {
       if (c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} ya está cerrada.`);
       const dto = canastillaDto(c);
       if (!dto.unds) throw new BadRequestException('La canastilla está vacía.');
+      const ultimaPieza = await tx.rotuladoEtiqueta.findFirst({
+        where: { canastillaId, deletedAt: null },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      validarDuenoCanastilla(c, estacionDe(estacion), ultimaPieza?.createdAt ?? null);
       const tara = dto.taraPiezas ?? 0;
       if (taraKg !== undefined && Math.abs(taraKg - tara) > 0.001) {
         throw new BadRequestException(
@@ -800,7 +838,7 @@ export class ProductionOrderService {
         id: true,
         productionOrderId: true,
         productId: true,
-        canastilla: { select: { id: true, numero: true, cerradaAt: true } },
+        canastilla: { select: { id: true, numero: true, cerradaAt: true, estacion: true } },
       },
     });
     if (!etiqueta) throw new NotFoundException('Etiqueta no encontrada.');
@@ -814,12 +852,13 @@ export class ProductionOrderService {
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`rot:${etiqueta.productionOrderId}:${etiqueta.productId}`}))`;
       if (cerrada) {
-        // Solo puede haber una canastilla abierta por producto.
+        // Cada estación tiene una sola canastilla abierta por producto; la reabierta vuelve a su dueña.
         const abierta = await tx.rotuladoCanastilla.findFirst({
           where: {
             productionOrderId: etiqueta.productionOrderId,
             productId: etiqueta.productId,
             cerradaAt: null,
+            estacion: cerrada.estacion,
           },
           select: { id: true, numero: true, _count: { select: { etiquetas: { where: { deletedAt: null } } } } },
         });

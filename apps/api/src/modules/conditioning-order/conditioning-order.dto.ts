@@ -116,6 +116,20 @@ export class QueryEtiquetasAcondDto {
 export class EstadoRotuladoAcondDto {
   @IsUUID()
   productId!: string;
+
+  /** Estación que consulta: se le devuelve su propia canastilla abierta. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  estacion?: string;
+}
+
+export class CerrarCanastillaAcondDto {
+  /** Estación que cierra: solo la dueña de la canastilla puede cerrarla. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  estacion?: string;
 }
 
 export class BuscarEtiquetaAcondDto {

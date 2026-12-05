@@ -209,7 +209,7 @@ export function EmbalajeAcondicionamiento({
   const ultima = etiquetas[0] ?? null;
   const prefijo = orden.cliente.nit ?? '';
 
-  const estadoQuery = useEstadoRotuladoAcond(orden.id, producto.id);
+  const estadoQuery = useEstadoRotuladoAcond(orden.id, producto.id, equipo.hostname);
   const estado = estadoQuery.data;
   // La última etiqueta impresa puede ser la de una canastilla recién cerrada.
   const ultimaCanastilla = estado?.ultimaCanastilla ?? null;
@@ -274,7 +274,7 @@ export function EmbalajeAcondicionamiento({
 
   async function cerrar(canastillaId: string) {
     try {
-      const c = await cerrarCanastilla.mutateAsync(canastillaId);
+      const c = await cerrarCanastilla.mutateAsync({ canastillaId, estacion: equipo.hostname });
       setSeleccionada(null);
       await imprimirCanastilla(c);
     } catch (err) {

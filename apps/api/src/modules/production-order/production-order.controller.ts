@@ -59,7 +59,7 @@ export class ProductionOrderController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: EstadoRotuladoDto,
   ) {
-    return this.service.estado(user, id, query.productId);
+    return this.service.estado(user, id, query.productId, query.estacion);
   }
 
   @Get('rotulado/etiqueta')
@@ -107,7 +107,7 @@ export class ProductionOrderController {
     @Param('canastillaId', ParseUUIDPipe) canastillaId: string,
     @Body() dto: CerrarCanastillaDto,
   ) {
-    return this.service.cerrarCanastilla(user, canastillaId, dto.taraKg);
+    return this.service.cerrarCanastilla(user, canastillaId, dto.taraKg, dto.estacion);
   }
 
   @Post(':id/etiquetas')
