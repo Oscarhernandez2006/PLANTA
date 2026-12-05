@@ -129,8 +129,8 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     redondeo,
   });
   /** Texto centrado en [x, x + espacio] que se angosta si no cabe en ese ancho. */
-  const ajustado = (x: number, y: number, alto: number, espacio: number, valor: string) =>
-    texto(x, y, alto, anchoQueCabe(valor, alto, espacio), valor, espacio);
+  const ajustado = (x: number, y: number, alto: number, espacio: number, valor: string, factor?: number) =>
+    texto(x, y, alto, anchoQueCabe(valor, alto, espacio, factor), valor, espacio);
   /** Una línea grande si cabe; si no, dos líneas centradas en el mismo bloque. */
   const bloque = (
     x: number,
@@ -140,10 +140,11 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     dos: { y: number[]; alto: number },
     minimo = 0.8,
   ) => {
-    const lineas = anchoQueCabe(valor, una.alto, espacio) >= una.alto * minimo ? [valor] : partirEnDos(valor);
+    const lineas =
+      anchoQueCabe(valor, una.alto, espacio, FACTOR_NOMBRE) >= una.alto * minimo ? [valor] : partirEnDos(valor);
     return lineas.length === 1
-      ? [ajustado(x, una.y, una.alto, espacio, valor)]
-      : lineas.map((l, i) => ajustado(x, dos.y[i], dos.alto, espacio, l));
+      ? [ajustado(x, una.y, una.alto, espacio, valor, FACTOR_NOMBRE)]
+      : lineas.map((l, i) => ajustado(x, dos.y[i], dos.alto, espacio, l, FACTOR_NOMBRE));
   };
 
   const tiendaNombre = (datos.tiendaNombre ?? '').trim().toUpperCase();
@@ -215,10 +216,16 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
 }
 
 /** Ancho aproximado de la fuente 0 de Zebra: cada carácter ocupa ~0.45 × su ancho nominal. */
-function anchoQueCabe(valor: string, alto: number, espacio: number) {
+function anchoQueCabe(valor: string, alto: number, espacio: number, factor = 0.45) {
   if (!valor) return alto;
-  return Math.max(8, Math.min(alto, Math.floor((espacio - 8) / (valor.length * 0.45))));
+  return Math.max(8, Math.min(alto, Math.floor((espacio - 8) / (valor.length * factor))));
 }
+
+/**
+ * Ancho real por letra de los nombres largos en mayúsculas con la fuente 0 de la Zebra. Con 0,45 la
+ * Zebra desborda el ^FB de una línea y monta el final encima (p. ej. "VACIO" sobre "HUESO BLANCO AL").
+ */
+const FACTOR_NOMBRE = 0.6;
 
 /** Parte un texto en dos líneas por la palabra más cercana a la mitad. */
 function partirEnDos(valor: string): string[] {
