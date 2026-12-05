@@ -13,6 +13,7 @@ const fechaISO = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 1
 
 const guiaSelect = {
   numero: true,
+  codigo: true,
   fecha: true,
   tipoVehiculo: true,
   placa: true,
@@ -21,9 +22,14 @@ const guiaSelect = {
   observacion: true,
 } as const;
 
-/** DC3-GM1 (remisión única) o DC3-GM1-T01 (remisión de la tienda N.º 1 de la orden). */
-export function codigoRemision(dcNumber: number, guia: number | null, tienda: number | null) {
-  return [`DC${dcNumber}`, guia != null ? `GM${guia}` : null, tienda != null ? `T${String(tienda).padStart(2, '0')}` : null]
+type GuiaNumero = { numero: number; codigo?: string | null };
+
+/** Número de la guía de movilización (INVIMA-consecutivo-año, p. ej. 466BD-2-26); GM{n} si aún no lo tiene. */
+export const codigoGuia = (g: GuiaNumero) => g.codigo ?? `GM${g.numero}`;
+
+/** DC3-466BD-1-26 (remisión única) o DC3-466BD-1-26-T01 (remisión de la tienda N.º 1 de la orden). */
+export function codigoRemision(dcNumber: number, guia: GuiaNumero | null, tienda: number | null) {
+  return [`DC${dcNumber}`, guia ? codigoGuia(guia) : null, tienda != null ? `T${String(tienda).padStart(2, '0')}` : null]
     .filter(Boolean)
     .join('-');
 }
@@ -53,7 +59,7 @@ export class RemisionService {
       select: {
         id: true,
         dcNumber: true,
-        guiaTransporte: { select: { numero: true, placa: true, conductor: true } },
+        guiaTransporte: { select: { numero: true, codigo: true, placa: true, conductor: true } },
         puntoEnvio: { select: { razonSocial: true } },
         cliente: { select: { concepto: true } },
       },
@@ -68,7 +74,7 @@ export class RemisionService {
         tiendaCodigo: true,
         tiendaNombre: true,
         remisionNumero: true,
-        guiaTransporte: { select: { numero: true, placa: true, conductor: true } },
+        guiaTransporte: { select: { numero: true, codigo: true, placa: true, conductor: true } },
         despachoItems: { select: { netoKg: true } },
       },
     });
@@ -76,7 +82,7 @@ export class RemisionService {
       return [
         {
           pickingId: null,
-          codigo: codigoRemision(dc.dcNumber, dc.guiaTransporte?.numero ?? null, null),
+          codigo: codigoRemision(dc.dcNumber, dc.guiaTransporte, null),
           destino: dc.puntoEnvio?.razonSocial ?? dc.cliente.concepto,
           tienda: null,
           ocNumero: null,
@@ -88,7 +94,7 @@ export class RemisionService {
     }
     return tiendas.map((t) => ({
       pickingId: t.id,
-      codigo: codigoRemision(dc.dcNumber, t.guiaTransporte?.numero ?? null, t.remisionNumero),
+      codigo: codigoRemision(dc.dcNumber, t.guiaTransporte, t.remisionNumero),
       destino: nombreTienda(t) ?? dc.cliente.concepto,
       tienda: t.tiendaCodigo || t.tiendaNombre ? { codigo: t.tiendaCodigo, nombre: t.tiendaNombre } : null,
       ocNumero: t.ocNumero,
@@ -173,7 +179,7 @@ export class RemisionService {
     return {
       id: dc.id,
       pickingId: tienda?.id ?? null,
-      codigo: codigoRemision(dc.dcNumber, g?.numero ?? null, tienda?.remisionNumero ?? null),
+      codigo: codigoRemision(dc.dcNumber, g, tienda?.remisionNumero ?? null),
       dcNumber: dc.dcNumber,
       tipo: dc.tipo,
       status: dc.status,

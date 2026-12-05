@@ -214,7 +214,11 @@ model PuntoEnvio {
 model GuiaTransporte {
   id           String    @id @default(uuid()) @db.Uuid
   plantId      String    @map("plant_id") @db.Uuid
+  // Consecutivo del año: vuelve a 1 cada año.
   numero       Int
+  anio         Int       @default(dbgenerated("(EXTRACT(year FROM (now() AT TIME ZONE 'America/Bogota'::text)))::integer"))
+  // Número de la guía de movilización: código INVIMA-consecutivo-año (2 dígitos), p. ej. 466BD-2-26.
+  codigo       String?
   fecha        DateTime  @db.Date
   tipoVehiculo String    @map("tipo_vehiculo")
   placa        String
@@ -232,7 +236,8 @@ model GuiaTransporte {
   // Remisiones por tienda (pre-órdenes) de despachos posta que van en esta guía.
   remisiones Picking[]
 
-  @@unique([plantId, numero])
+  @@unique([plantId, anio, numero])
+  @@unique([plantId, codigo])
   @@index([plantId, fecha])
   @@map("guia_transporte")
 }

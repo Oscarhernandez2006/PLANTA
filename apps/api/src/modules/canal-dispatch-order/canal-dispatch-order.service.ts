@@ -19,6 +19,7 @@ import {
 } from '../canal-receipt/recibo-despacho';
 import { CerrarCanalDispatchOrderDto, CreateCanalDispatchOrderDto, QueryCanalDispatchOrderDto } from './canal-dispatch-order.dto';
 import { crearGuia } from '../guia-transporte/guia-transporte.service';
+import { codigoGuia } from './remision.service';
 import { exigirSinArrumeAbierto } from '../picking/arrume';
 import { exigirPreordenesCompletas } from '../picking/preordenes-completas';
 import { nombrePreorden } from '../picking/avance-preorden';
@@ -28,8 +29,8 @@ const include = {
 } as const;
 
 /** Una guía de movilidad va con un solo despacho: para el mismo camión se crea otra guía. */
-const guiaUsada = (numero: number) =>
-  `La guía GM${numero} ya salió con otra orden de despacho y no se puede volver a usar. Crea una guía nueva (puedes copiar sus datos).`;
+const guiaUsada = (guia: { numero: number; codigo: string | null }) =>
+  `La guía ${codigoGuia(guia)} ya salió con otra orden de despacho y no se puede volver a usar. Crea una guía nueva (puedes copiar sus datos).`;
 
 @Injectable()
 export class CanalDispatchOrderService {
@@ -328,10 +329,10 @@ export class CanalDispatchOrderService {
     if (dto.guiaTransporteId && !porTienda) {
       const guia = await this.prisma.guiaTransporte.findFirst({
         where: { id: dto.guiaTransporteId, plantId: ctx.plantId, deletedAt: null },
-        select: { id: true, numero: true, _count: { select: { despachos: true, remisiones: true } } },
+        select: { id: true, numero: true, codigo: true, _count: { select: { despachos: true, remisiones: true } } },
       });
       if (!guia) throw new BadRequestException('La guía de transporte no existe.');
-      if (guia._count.despachos || guia._count.remisiones) throw new BadRequestException(guiaUsada(guia.numero));
+      if (guia._count.despachos || guia._count.remisiones) throw new BadRequestException(guiaUsada(guia));
     }
     if (porTienda && remisionTiendas!.sinTienda) {
       throw new BadRequestException(
@@ -409,11 +410,11 @@ export class CanalDispatchOrderService {
     if (existentes.length) {
       const encontradas = await this.prisma.guiaTransporte.findMany({
         where: { id: { in: existentes }, plantId: ctx.plantId, deletedAt: null },
-        select: { numero: true, _count: { select: { despachos: true, remisiones: true } } },
+        select: { numero: true, codigo: true, _count: { select: { despachos: true, remisiones: true } } },
       });
       if (encontradas.length !== existentes.length) throw new BadRequestException('Una de las guías de transporte no existe.');
       const usada = encontradas.find((g) => g._count.despachos || g._count.remisiones);
-      if (usada) throw new BadRequestException(guiaUsada(usada.numero));
+      if (usada) throw new BadRequestException(guiaUsada(usada));
     }
     const asignacion = new Map<string, number>();
     for (const r of dto.remisiones ?? []) {

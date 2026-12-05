@@ -547,7 +547,7 @@ function DetalleDespacho({ d, netoEtiqueta }: { d: TrazabilidadDespacho; netoEti
         <Seccion titulo="Guía de transporte / remisión">
           {g ? (
             <Grid>
-              <Dato label="Guía" valor={formatGM(g.numero)} resaltar />
+              <Dato label="Guía" valor={formatGM(g)} resaltar />
               {d.remisionCodigo && <Dato label="Remisión" valor={d.remisionCodigo} resaltar />}
               <Dato label="Fecha" valor={g.fecha ? fecha(g.fecha) : '—'} />
               <Dato label="Vehículo" valor={`${g.tipoVehiculo ?? '—'}${g.placa ? ` · ${g.placa}` : ''}`} />

@@ -81,7 +81,7 @@ export function GuiasTransportePage() {
         : await crear.mutateAsync(datos);
       setForm(null);
       setSeleccion(g.id);
-      setAviso(`Guía ${formatGM(g.numero)} ${editando ? 'actualizada' : 'creada'}.`);
+      setAviso(`Guía ${formatGM(g)} ${editando ? 'actualizada' : 'creada'}.`);
       // Guía nueva: enseguida se asocia a la remisión (orden de despacho) que lleva.
       if (!editando) setAsociando(g);
     } catch (err) {
@@ -93,7 +93,7 @@ export function GuiasTransportePage() {
     setAviso(null);
     try {
       await desasociar.mutateAsync({ id: g.id, canalDispatchOrderId: dcId, pickingId });
-      setAviso(`Se quitó la remisión de la guía ${formatGM(g.numero)}.`);
+      setAviso(`Se quitó la remisión de la guía ${formatGM(g)}.`);
     } catch (err) {
       setAviso(mensajeApi(err, 'No se pudo quitar la remisión de la guía.'));
     }
@@ -195,7 +195,7 @@ export function GuiasTransportePage() {
                     className={cn('cursor-pointer', seleccion === g.id && 'bg-emerald-50')}
                     onClick={() => setSeleccion(g.id)}
                   >
-                    <TD className="font-bold tabular-nums text-primary">{formatGM(g.numero)}</TD>
+                    <TD className="font-bold tabular-nums text-primary">{formatGM(g)}</TD>
                     <TD className="tabular-nums">{formatFechaDia(g.fecha)}</TD>
                     <TD>{g.tipoVehiculo}</TD>
                     <TD className="font-semibold tracking-wider">{g.placa}</TD>
@@ -232,7 +232,7 @@ export function GuiasTransportePage() {
             <>
               <div className="shrink-0 space-y-1 border-b border-border pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span className="text-xl font-bold text-primary sm:text-2xl">{formatGM(elegida.numero)}</span>
+                  <span className="text-xl font-bold text-primary sm:text-2xl">{formatGM(elegida)}</span>
                   <span className="text-sm text-muted-foreground">{formatFechaDia(elegida.fecha)}</span>
                 </div>
                 <p className="text-sm">
@@ -316,7 +316,7 @@ export function GuiasTransportePage() {
         <Dialog
           open
           onClose={() => setForm(null)}
-          title={editando ? `Editar guía ${formatGM(editando.numero)}` : 'Nueva guía de transporte'}
+          title={editando ? `Editar guía ${formatGM(editando)}` : 'Nueva guía de transporte'}
           className="max-w-3xl"
         >
           <form onSubmit={guardar}>
@@ -325,9 +325,9 @@ export function GuiasTransportePage() {
               onChange={setValores}
               numero={
                 editando
-                  ? formatGM(editando.numero)
+                  ? formatGM(editando)
                   : next.data
-                    ? `${formatGM(next.data.next)} (al guardar)`
+                    ? `${next.data.codigo ?? formatGM({ numero: next.data.next })} (al guardar)`
                     : undefined
               }
             />
@@ -410,7 +410,7 @@ function AsociarGuiaDialog({
         canalDispatchOrderId: elegida.id,
         ...(elegida.tiendas.length ? { pickingIds: tiendas } : {}),
       });
-      onAsociada(`Guía ${formatGM(guia.numero)} asociada a ${formatDC(elegida.dcNumber)}.`);
+      onAsociada(`Guía ${formatGM(guia)} asociada a ${formatDC(elegida.dcNumber)}.`);
     } catch (err) {
       setError(mensajeApi(err, 'No se pudo asociar la guía.'));
     }
@@ -420,7 +420,7 @@ function AsociarGuiaDialog({
     <Dialog
       open
       onClose={asociar.isPending ? () => undefined : onClose}
-      title={`Asociar guía ${formatGM(guia.numero)} · ${guia.placa}`}
+      title={`Asociar guía ${formatGM(guia)} · ${guia.placa}`}
       description="Elige la orden de despacho cerrada (remisión) que lleva este vehículo."
       className="max-w-3xl"
     >

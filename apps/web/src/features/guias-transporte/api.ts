@@ -3,7 +3,8 @@ import { api } from '@/lib/api';
 
 export type TipoDespacho = 'caliente' | 'frio' | 'posta';
 
-export const formatGM = (n: number) => `GM${n}`;
+/** Número de la guía de movilización: INVIMA-consecutivo-año (p. ej. 466BD-2-26); GM{n} en guías sin código. */
+export const formatGM = (g: { numero: number; codigo?: string | null }) => g.codigo ?? `GM${g.numero}`;
 
 export interface GuiaDespacho {
   id: string;
@@ -19,6 +20,7 @@ export interface GuiaDespacho {
 export interface GuiaTransporte {
   id: string;
   numero: number;
+  codigo?: string | null;
   fecha: string;
   tipoVehiculo: string;
   placa: string;
@@ -59,7 +61,7 @@ export function useGuiasTransporte(filtro: FiltroGuias, enabled = true) {
 export function useNextGuiaNumber(enabled = true) {
   return useQuery({
     queryKey: ['guias-transporte', 'next-number'],
-    queryFn: async () => (await api.get<{ next: number }>('/guias-transporte/next-number')).data,
+    queryFn: async () => (await api.get<{ next: number; codigo?: string }>('/guias-transporte/next-number')).data,
     enabled,
   });
 }
@@ -137,9 +139,9 @@ export interface DespachoCerrado {
   clienteNit: string | null;
   puntoEnvio: string | null;
   municipio: string | null;
-  guia: { numero: number; placa: string; conductor: string } | null;
+  guia: { numero: number; codigo?: string | null; placa: string; conductor: string } | null;
   /** Guías (camiones) de la orden: varias si sus remisiones por tienda van en camiones distintos. */
-  guias: { numero: number; placa: string; conductor: string }[];
+  guias: { numero: number; codigo?: string | null; placa: string; conductor: string }[];
   remisiones: number;
   /** Remisiones de la orden que aún no tienen guía de movilización. */
   sinGuia: number;
@@ -182,6 +184,7 @@ export interface Remision {
   };
   guia: {
     numero: number;
+    codigo?: string | null;
     fecha: string | null;
     tipoVehiculo: string;
     placa: string;
@@ -256,7 +259,7 @@ export interface RemisionResumen {
   destino: string;
   tienda: { codigo: string | null; nombre: string | null } | null;
   ocNumero: string | null;
-  guia: { numero: number; placa: string; conductor: string } | null;
+  guia: { numero: number; codigo?: string | null; placa: string; conductor: string } | null;
   empaques: number | null;
   kg: number | null;
 }

@@ -191,7 +191,7 @@ export function CopiarGuia({ guias, onCopiar }: { guias: GuiaTransporte[]; onCop
         inputClassName="h-10"
         options={guias.map((g) => ({
           value: g.id,
-          label: `${formatGM(g.numero)} · ${g.placa} · ${g.conductor} · ${g.tipoVehiculo}`,
+          label: `${formatGM(g)} · ${g.placa} · ${g.conductor} · ${g.tipoVehiculo}`,
         }))}
         value={id}
         onChange={(v) => {

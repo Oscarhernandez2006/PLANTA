@@ -25,6 +25,7 @@ const despachoGuiaSelect = {
 export const guiaSelect = {
   id: true,
   numero: true,
+  codigo: true,
   fecha: true,
   tipoVehiculo: true,
   placa: true,
@@ -73,18 +74,39 @@ const guiaDto = ({ remisiones, ...g }: GuiaRow) => {
 const inicioDia = (fecha: string) => new Date(`${fecha}T00:00:00-05:00`);
 const diaSiguiente = (fecha: string) => new Date(inicioDia(fecha).getTime() + 86_400_000);
 
-/** Crea la guía con el siguiente consecutivo GM de la planta (dentro de la transacción). */
+/** Código INVIMA de la planta: "Res. 00000 COD INVIMA: 466BD" → 466BD. */
+const codigoInvima = (registro: string | null | undefined) =>
+  registro?.match(/INVIMA\s*:?\s*([A-Za-z0-9]+)/i)?.[1]?.toUpperCase() ?? 'GM';
+
+/** Número de la guía de movilización: INVIMA-consecutivo-año (2 dígitos), p. ej. 466BD-2-26. */
+const armarCodigo = (invima: string, numero: number, anio: number) =>
+  `${invima}-${numero}-${String(anio % 100).padStart(2, '0')}`;
+
+/** Año en Colombia (las guías de hoy). */
+const anioActual = () => Number(new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 4));
+
+async function siguienteGuia(db: Db, plantId: string, anio: number) {
+  const [agg, plant] = await Promise.all([
+    db.guiaTransporte.aggregate({ _max: { numero: true }, where: { plantId, anio } }),
+    db.plant.findUnique({ where: { id: plantId }, select: { invimaRegistry: true } }),
+  ]);
+  const numero = (agg._max.numero ?? 0) + 1;
+  return { numero, codigo: armarCodigo(codigoInvima(plant?.invimaRegistry), numero, anio) };
+}
+
+/** Crea la guía con el siguiente consecutivo del año de la planta (dentro de la transacción). */
 export async function crearGuia(tx: Prisma.TransactionClient, ctx: AuthContext, dto: CreateGuiaTransporteDto) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:guia-transporte`}))`;
-  const agg = await tx.guiaTransporte.aggregate({
-    _max: { numero: true },
-    where: { plantId: ctx.plantId },
-  });
+  const fecha = plantDateOnly(dto.fecha?.slice(0, 10));
+  const anio = fecha.getUTCFullYear();
+  const { numero, codigo } = await siguienteGuia(tx, ctx.plantId, anio);
   return tx.guiaTransporte.create({
     data: {
       plantId: ctx.plantId,
-      numero: (agg._max.numero ?? 0) + 1,
-      fecha: plantDateOnly(dto.fecha?.slice(0, 10)),
+      numero,
+      anio,
+      codigo,
+      fecha,
       tipoVehiculo: dto.tipoVehiculo,
       placa: dto.placa.replace(/\s+/g, ''),
       conductor: dto.conductor,
@@ -92,7 +114,7 @@ export async function crearGuia(tx: Prisma.TransactionClient, ctx: AuthContext, 
       observacion: dto.observacion || null,
       createdById: ctx.userId,
     },
-    select: { id: true, numero: true },
+    select: { id: true, numero: true, codigo: true },
   });
 }
 
@@ -101,11 +123,8 @@ export class GuiaTransporteService {
   constructor(private readonly prisma: PrismaService) {}
 
   async nextNumber(ctx: AuthContext) {
-    const agg = await this.prisma.guiaTransporte.aggregate({
-      _max: { numero: true },
-      where: { plantId: ctx.plantId },
-    });
-    return { next: (agg._max.numero ?? 0) + 1 };
+    const { numero, codigo } = await siguienteGuia(this.prisma, ctx.plantId, anioActual());
+    return { next: numero, codigo };
   }
 
   async list(ctx: AuthContext, q: QueryGuiasTransporteDto) {
@@ -126,6 +145,7 @@ export class GuiaTransporteService {
         ? {
             OR: [
               ...(numero ? [{ numero: Number(numero) }] : []),
+              { codigo: { contains: buscar, mode: 'insensitive' as const } },
               { placa: { contains: buscar.replace(/\s+/g, ''), mode: 'insensitive' as const } },
               { conductor: { contains: buscar, mode: 'insensitive' as const } },
             ],
@@ -134,7 +154,7 @@ export class GuiaTransporteService {
     };
     const rows = await this.prisma.guiaTransporte.findMany({
       where,
-      orderBy: { numero: 'desc' },
+      orderBy: [{ anio: 'desc' }, { numero: 'desc' }],
       take: 200,
       select: guiaSelect,
     });
@@ -198,6 +218,8 @@ export class GuiaTransporteService {
                         ]
                       : []),
                     { cliente: { concepto: { contains: buscar, mode: 'insensitive' as const } } },
+                    { guiaTransporte: { codigo: { contains: buscar, mode: 'insensitive' as const } } },
+                    { pickings: { some: { guiaTransporte: { codigo: { contains: buscar, mode: 'insensitive' as const } } } } },
                     { puntoEnvio: { razonSocial: { contains: buscar, mode: 'insensitive' as const } } },
                     { guiaTransporte: { placa: { contains: buscar, mode: 'insensitive' as const } } },
                     { pickings: { some: { guiaTransporte: { placa: { contains: buscar, mode: 'insensitive' as const } } } } },
@@ -219,11 +241,11 @@ export class GuiaTransporteService {
         updatedAt: true,
         cliente: { select: { concepto: true, nit: true } },
         puntoEnvio: { select: { razonSocial: true, municipio: true } },
-        guiaTransporte: { select: { numero: true, placa: true, conductor: true } },
+        guiaTransporte: { select: { numero: true, codigo: true, placa: true, conductor: true } },
         pickings: {
           where: { remisionNumero: { not: null } },
           orderBy: { remisionNumero: 'asc' },
-          select: { guiaTransporte: { select: { id: true, numero: true, placa: true, conductor: true } } },
+          select: { guiaTransporte: { select: { id: true, numero: true, codigo: true, placa: true, conductor: true } } },
         },
       },
     });
@@ -304,6 +326,7 @@ export class GuiaTransporteService {
       where: { id, plantId: ctx.plantId, deletedAt: null },
       select: {
         numero: true,
+        codigo: true,
         despachos: { where: { deletedAt: null }, select: { id: true } },
         remisiones: { where: { canalDispatchOrder: { deletedAt: null } }, select: { canalDispatchOrderId: true } },
       },
@@ -315,7 +338,7 @@ export class GuiaTransporteService {
     ]);
     otras.delete(dto.canalDispatchOrderId);
     if (otras.size) {
-      throw new BadRequestException(`La guía GM${guia.numero} ya está asociada a otra orden de despacho. Crea una guía nueva.`);
+      throw new BadRequestException(`La guía ${guia.codigo ?? `GM${guia.numero}`} ya está asociada a otra orden de despacho. Crea una guía nueva.`);
     }
     const dc = await this.prisma.canalDispatchOrder.findFirst({
       where: { id: dto.canalDispatchOrderId, plantId: ctx.plantId, deletedAt: null },

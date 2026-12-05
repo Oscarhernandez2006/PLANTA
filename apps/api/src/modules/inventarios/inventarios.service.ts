@@ -2677,6 +2677,7 @@ export class InventariosService {
             guiaTransporte: {
               select: {
                 numero: true,
+                codigo: true,
                 fecha: true,
                 tipoVehiculo: true,
                 placa: true,
@@ -2700,6 +2701,7 @@ export class InventariosService {
             guiaTransporte: {
               select: {
                 numero: true,
+                codigo: true,
                 fecha: true,
                 tipoVehiculo: true,
                 placa: true,
@@ -2924,7 +2926,7 @@ export class InventariosService {
     const guiaDespacho = remisionTienda?.guiaTransporte ?? despacho?.canalDispatchOrder.guiaTransporte ?? null;
     if (dcCerrada) historial.push({
       id: 'cierre-dc',
-      accion: `Cierre de despacho · ${codigoRemision(dcCerrada.dcNumber, guiaDespacho?.numero ?? null, remisionTienda?.remisionNumero ?? null)}`,
+      accion: `Cierre de despacho · ${codigoRemision(dcCerrada.dcNumber, guiaDespacho, remisionTienda?.remisionNumero ?? null)}`,
       at: dcCerrada.cerradaAt ?? dcCerrada.updatedAt,
       usuarioId: null,
     });
@@ -3022,7 +3024,7 @@ export class InventariosService {
               dcNumber: dc.dcNumber,
               remisionPickingId: remisionTienda?.id ?? null,
               remisionCodigo: dc.status === DispatchOrderStatus.facturado
-                ? codigoRemision(dc.dcNumber, g?.numero ?? null, remisionTienda?.remisionNumero ?? null)
+                ? codigoRemision(dc.dcNumber, g, remisionTienda?.remisionNumero ?? null)
                 : null,
               tiendaRemision: remisionTienda
                 ? [remisionTienda.tiendaCodigo, remisionTienda.tiendaNombre].filter(Boolean).join(' - ') || null
@@ -3089,6 +3091,7 @@ export class InventariosService {
               guia: g
                 ? {
                     numero: g.numero,
+                    codigo: g.codigo,
                     fecha: g.fecha ? dia(g.fecha) : null,
                     tipoVehiculo: g.tipoVehiculo,
                     placa: g.placa,

@@ -132,12 +132,12 @@ export function InformeDespachos() {
                       <TD className="px-4 py-3.5 whitespace-nowrap">
                         {f.guias.length > 1 ? (
                           <>
-                            <span className="font-semibold">{f.guias.map((g) => formatGM(g.numero)).join(' · ')}</span>
+                            <span className="font-semibold">{f.guias.map((g) => formatGM(g)).join(' · ')}</span>
                             <span className="block text-xs text-muted-foreground">{f.remisiones} remisiones</span>
                           </>
                         ) : f.guia ? (
                           <>
-                            <span className="font-semibold">{formatGM(f.guia.numero)}</span>
+                            <span className="font-semibold">{formatGM(f.guia)}</span>
                             {f.remisiones > 1 && (
                               <span className="block text-xs text-muted-foreground">{f.remisiones} remisiones</span>
                             )}
@@ -201,7 +201,7 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
   const grupos = useMemo(() => {
     const m = new Map<string, { guia: RemisionResumen['guia']; items: RemisionResumen[] }>();
     for (const r of lista) {
-      const k = r.guia ? String(r.guia.numero) : '-';
+      const k = r.guia ? formatGM(r.guia) : '-';
       const g = m.get(k) ?? { guia: r.guia, items: [] };
       g.items.push(r);
       m.set(k, g);
@@ -238,12 +238,12 @@ function RemisionDialog({ orden, onClose }: { orden: DespachoCerrado; onClose: (
               <LoaderCircle className="mx-auto size-5 animate-spin text-muted-foreground" />
             ) : (
               grupos.map((g) => (
-                <section key={g.guia?.numero ?? '-'} className="space-y-1">
+                <section key={g.guia ? formatGM(g.guia) : '-'} className="space-y-1">
                   <h4 className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs">
                     <Truck className="size-3.5 shrink-0 text-primary" />
                     <span className="min-w-0">
                       <span className="block font-semibold">
-                        {g.guia ? `${formatGM(g.guia.numero)} · ${g.guia.placa}` : 'Sin guía'}
+                        {g.guia ? `${formatGM(g.guia)} · ${g.guia.placa}` : 'Sin guía'}
                       </span>
                       {g.guia && <span className="block truncate uppercase text-muted-foreground">{g.guia.conductor}</span>}
                     </span>

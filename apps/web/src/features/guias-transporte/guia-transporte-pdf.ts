@@ -296,7 +296,7 @@ async function generarRemisionPdf(r: Remision, operario: string, vista: VistaRem
       seccion('3. TRANSPORTE'),
       [
         { content: 'GUÍA DE MOVILIZACIÓN', styles: lbl },
-        { content: g ? formatGM(g.numero) : 'SIN GUÍA', styles: { fontStyle: 'bold' } },
+        { content: g ? formatGM(g) : 'SIN GUÍA', styles: { fontStyle: 'bold' } },
         { content: 'PLACA', styles: lbl },
         { content: v(g?.placa), styles: { fontStyle: 'bold' } },
       ],
