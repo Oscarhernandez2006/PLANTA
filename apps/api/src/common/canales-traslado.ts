@@ -6,6 +6,23 @@ export interface PiezaTraslado {
   kg: number;
 }
 
+/**
+ * Canal recibida de un despacho externo como pieza de traslado. La media "con cola"
+ * cuenta como izquierda y la "SR"/"sin cola" como derecha; las dos medias del mismo
+ * animal comparten la identificación, que hace las veces de evento.
+ */
+export function piezaRecibida(r: {
+  id: string;
+  identificacion: string | null;
+  productoExterno: string | null;
+}): Omit<PiezaTraslado, 'kg'> {
+  const p = (r.productoExterno ?? '').toUpperCase();
+  const eventoId = `rc:${r.identificacion?.trim() || r.id}`;
+  if (!p.includes('MEDIA')) return { pieza: 'canal', eventoId };
+  const der = /\bSR\b|SIN COLA|\bDER/.test(p);
+  return { pieza: der ? 'cder' : 'cizq', eventoId };
+}
+
 interface Grupo {
   canales: number;
   kg: number;

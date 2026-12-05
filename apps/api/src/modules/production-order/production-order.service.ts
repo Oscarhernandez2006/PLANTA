@@ -9,7 +9,7 @@ import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { verificarPinSupervisor } from '../../common/auth/supervisor-pin';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
-import { agruparCanales } from '../../common/canales-traslado';
+import { agruparCanales, piezaRecibida } from '../../common/canales-traslado';
 import {
   normalizarCodigoBarras,
   secuenciaDesdeCodigo,
@@ -858,15 +858,19 @@ export class ProductionOrderService {
         id: true,
         clienteId: true,
         dispatchOrder: {
-          select: { items: { select: { canalPieza: { select: { pieza: true, eventoId: true } } } } },
+          select: {
+            items: { select: { canalPieza: { select: { pieza: true, eventoId: true } } } },
+            canalesRecibidas: { select: { id: true, identificacion: true, productoExterno: true } },
+          },
         },
       },
     });
     if (!op) throw new NotFoundException('Orden de producción no encontrada.');
-    // Media izq + der del mismo animal cuentan como una canal.
-    const totalCanales = agruparCanales(
-      op.dispatchOrder.items.map((i) => ({ ...i.canalPieza, kg: 0 })),
-    ).total;
+    // Media izq + der del mismo animal cuentan como una canal (también las recibidas de despachos externos).
+    const totalCanales = agruparCanales([
+      ...op.dispatchOrder.items.map((i) => ({ ...i.canalPieza, kg: 0 })),
+      ...op.dispatchOrder.canalesRecibidas.map((r) => ({ ...piezaRecibida(r), kg: 0 })),
+    ]).total;
     return { id: op.id, clienteId: op.clienteId, totalCanales };
   }
 

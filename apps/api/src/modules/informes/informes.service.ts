@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { consecutivoBasesDia } from '../../common/turno-semanal';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
-import { agruparCanales } from '../../common/canales-traslado';
+import { agruparCanales, piezaRecibida } from '../../common/canales-traslado';
 import { SUBPRODUCTO_ITEM_BY_TIPO } from '../subproductos/subproducto-items';
 import { consultarListadoInforme, type QueryListadoInforme, type TipoListado } from './listado-informe';
 import { barcodeDe, itemInclude } from '../dispatch-order/dispatch-order.service';
@@ -310,6 +310,19 @@ export class InformesService {
                 },
               },
             },
+            // Canales recibidas de despachos externos cargadas a la misma OD.
+            canalesRecibidas: {
+              select: {
+                id: true,
+                identificacion: true,
+                productoExterno: true,
+                pesoKg: true,
+                despachoKg: true,
+                guia: true,
+                fechaBeneficio: true,
+                createdAt: true,
+              },
+            },
           },
         },
       },
@@ -317,6 +330,7 @@ export class InformesService {
     if (!op) throw new NotFoundException('Orden de producción no encontrada.');
 
     const items = op.dispatchOrder.items;
+    const recibidas = op.dispatchOrder.canalesRecibidas;
     const productos = await this.prisma.product.findMany({
       where: {
         plantId: ctx.plantId,
@@ -329,14 +343,16 @@ export class InformesService {
     const nombrePorCodigo = new Map(productos.map((p) => [p.codigo, p.nombre]));
 
     // Canal completa, medias izq + der del mismo animal juntas, y mitades sueltas.
-    const g = agruparCanales(
-      items.map((i) => ({
+    const piezasMp = [
+      ...items.map((i) => ({
         pieza: i.canalPieza.pieza,
         eventoId: i.canalPieza.eventoId,
         // Peso en frío si ya se pesó en Canal Fría; si no, el de caliente.
         kg: Number(i.despachoKg ?? i.pesoCalienteKg),
       })),
-    );
+      ...recibidas.map((r) => ({ ...piezaRecibida(r), kg: Number(r.despachoKg ?? r.pesoKg) })),
+    ];
+    const g = agruparCanales(piezasMp);
     const nombre = (tipo: CanalPiezaTipo) =>
       nombrePorCodigo.get(PRODUCTO_POR_PIEZA[tipo].codigo) ?? PRODUCTO_POR_PIEZA[tipo].nombre;
     const detalle = [
@@ -360,8 +376,14 @@ export class InformesService {
     const dia = (d: Date) => d.toISOString().slice(0, 10);
     const diaPlanta = (d: Date) =>
       new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(d);
-    const sacrificios = items.map((i) => dia(i.canalPieza.evento.ordenBeneficio.date)).sort();
-    const ingresos = items.map((i) => diaPlanta(i.createdAt)).sort();
+    const sacrificios = [
+      ...items.map((i) => dia(i.canalPieza.evento.ordenBeneficio.date)),
+      ...recibidas.flatMap((r) => (r.fechaBeneficio ? [dia(r.fechaBeneficio)] : [])),
+    ].sort();
+    const ingresos = [
+      ...items.map((i) => diaPlanta(i.createdAt)),
+      ...recibidas.map((r) => diaPlanta(r.createdAt)),
+    ].sort();
 
     // Pesaje y etiquetado: una fila consolidada por producto + tienda, con el total de
     // canastillas usadas. El detalle se despliega empaque por empaque (cada etiqueta).
@@ -527,12 +549,16 @@ export class InformesService {
       // Órdenes cerradas antes de guardar la fecha de cierre: se usa su última actualización.
       cerradaAt: op.cerradaAt?.toISOString() ?? (op.status === 'facturado' ? op.updatedAt.toISOString() : null),
       cerradaPor,
-      canales: new Set(items.map((i) => i.canalPieza.eventoId)).size,
+      // Animales: una canal completa o sus dos medias cuentan como una canal.
+      canales: new Set(piezasMp.map((p) => p.eventoId)).size,
       obReferencias: [
         ...new Set(items.map((i) => i.canalPieza.evento.ordenBeneficio.reference)),
       ].sort((a, b) => a - b),
       guias: [
-        ...new Set(items.flatMap((i) => i.canalPieza.evento.ordenBeneficio.guias.map((g) => g.trim()))),
+        ...new Set([
+          ...items.flatMap((i) => i.canalPieza.evento.ordenBeneficio.guias.map((g) => g.trim())),
+          ...recibidas.map((r) => r.guia?.trim() ?? ''),
+        ]),
       ].filter(Boolean),
       control: {
         noImpresas: etiquetas.filter((e) => !e.impresa).length,

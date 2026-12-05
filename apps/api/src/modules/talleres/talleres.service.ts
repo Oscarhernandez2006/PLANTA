@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly, plantToday } from '../../common/plant-date';
-import { agruparCanales } from '../../common/canales-traslado';
+import { agruparCanales, piezaRecibida } from '../../common/canales-traslado';
 import { MaestrosService } from './maestros.service';
 import { FinanzasService } from './finanzas.service';
 
@@ -96,6 +96,9 @@ export class TalleresService {
                 },
               },
             },
+            canalesRecibidas: {
+              select: { id: true, identificacion: true, productoExterno: true, pesoKg: true, despachoKg: true },
+            },
           },
         },
         etiquetas: {
@@ -122,18 +125,23 @@ export class TalleresService {
 
     return ops.map((op) => {
       const items = op.dispatchOrder.items;
-      const g = agruparCanales(
-        items.map((i) => ({
+      const recibidas = op.dispatchOrder.canalesRecibidas;
+      const g = agruparCanales([
+        ...items.map((i) => ({
           pieza: i.canalPieza.pieza,
           eventoId: i.canalPieza.eventoId,
           kg: Number(i.despachoKg ?? i.pesoCalienteKg),
         })),
-      );
+        ...recibidas.map((r) => ({ ...piezaRecibida(r), kg: Number(r.despachoKg ?? r.pesoKg) })),
+      ]);
       // Una media canal sin su pareja equivale a media res.
       const canales = g.completas.canales + g.pares.canales + (g.sueltasIzq.canales + g.sueltasDer.canales) / 2;
-      const kgCaliente = items.reduce((s, i) => s + Number(i.pesoCalienteKg), 0);
-      const kgFrio = items.reduce((s, i) => s + Number(i.despachoKg ?? i.pesoCalienteKg), 0);
-      const sinFrio = items.filter((i) => i.despachoKg == null).length;
+      const kgCaliente =
+        items.reduce((s, i) => s + Number(i.pesoCalienteKg), 0) + recibidas.reduce((s, r) => s + Number(r.pesoKg), 0);
+      const kgFrio =
+        items.reduce((s, i) => s + Number(i.despachoKg ?? i.pesoCalienteKg), 0) +
+        recibidas.reduce((s, r) => s + Number(r.despachoKg ?? r.pesoKg), 0);
+      const sinFrio = items.filter((i) => i.despachoKg == null).length + recibidas.filter((r) => r.despachoKg == null).length;
 
       const animales = new Map<string, string | null>();
       for (const i of items) animales.set(i.canalPieza.eventoId, i.canalPieza.evento.canalAnimalTipo);
