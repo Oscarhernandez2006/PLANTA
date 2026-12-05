@@ -107,7 +107,7 @@ export class CanalDispatchOrderService {
   private async orden(ctx: AuthContext, id: string) {
     const dc = await this.prisma.canalDispatchOrder.findFirst({
       where: { id, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, status: true, tipo: true, clienteId: true },
+      select: { id: true, status: true, tipo: true, clienteId: true, cliente: { select: { concepto: true } } },
     });
     if (!dc) throw new NotFoundException('Orden de despacho de canales no encontrada.');
     return dc;
@@ -185,6 +185,7 @@ export class CanalDispatchOrderService {
             id: true,
             cava: true,
             pesoKg: true,
+            evento: { select: { ordenBeneficio: { select: { cliente: true } } } },
             despacho: {
               select: {
                 dispatchOrder: {
@@ -199,6 +200,10 @@ export class CanalDispatchOrderService {
           },
         });
         if (!pieza) throw new NotFoundException(`No se encontró la canal ${etiqueta}.`);
+        const clienteCanal = pieza.evento.ordenBeneficio.cliente;
+        if (clienteCanal.trim().toUpperCase() !== dc.cliente.concepto.trim().toUpperCase()) {
+          throw new BadRequestException(`La canal ${etiqueta} es del cliente ${clienteCanal}, no de ${dc.cliente.concepto}.`);
+        }
         if (pieza.despacho) {
           const od = pieza.despacho.dispatchOrder;
           const ops = od.productionOrders.map((o) => formatOP(o.opNumber)).join(', ');
