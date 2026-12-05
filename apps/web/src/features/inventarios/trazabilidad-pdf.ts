@@ -53,6 +53,7 @@ function copiaDelModal(modal: HTMLElement) {
     b.style.cursor = 'default';
   });
   hoja.querySelectorAll<HTMLElement>('table').forEach((t) => (t.style.whiteSpace = 'normal'));
+  hoja.querySelectorAll('[data-pdf-omitir]').forEach((el) => el.remove());
   document.body.appendChild(fuera);
   // Si alguna tabla no cabe aun partiendo el texto, se ensancha la hoja para no recortarla.
   const sobra = Math.max(0, ...[...hoja.querySelectorAll('table')].map((t) => t.scrollWidth - (t.parentElement?.clientWidth ?? 0)));

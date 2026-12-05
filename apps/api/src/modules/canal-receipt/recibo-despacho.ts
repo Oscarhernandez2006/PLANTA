@@ -20,6 +20,38 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const piezaRC = (orden: number, codigo: number) => `RC${orden}-${pad(codigo)}`;
 export const piezaRP = (orden: number, codigo: number) => `RP${orden}-${pad(codigo)}`;
 
+/** Código visible de una canal recibida: el barcode del despacho externo o su rótulo RC. */
+export const etiquetaRecibida = (orden: number, i: { codigo: number; barcodeExterno?: string | null }) =>
+  i.barcodeExterno ?? piezaRC(orden, i.codigo);
+
+export const normalizarBarcode = (b: string) => b.trim().toUpperCase();
+
+/**
+ * Las canales cargadas desde el Excel de un despacho externo se pistolean con su barcode
+ * original. Si el código corresponde a una de ellas, devuelve su rótulo RC para seguir el
+ * mismo flujo de las canales recibidas; si no, devuelve el código tal cual.
+ */
+export async function resolverBarcodeExterno(db: Db, ctx: AuthContext, barcode: string) {
+  if (parseReciboCanal(barcode) || parseReciboPosta(barcode)) return barcode;
+  const items = await db.canalReceiptItem.findMany({
+    where: {
+      plantId: ctx.plantId,
+      barcodeExterno: normalizarBarcode(barcode),
+      receiptOrder: { plantId: ctx.plantId, deletedAt: null },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      codigo: true,
+      dispatchOrderId: true,
+      canalDispatchOrderId: true,
+      receiptOrder: { select: { receiptNumber: true } },
+    },
+  });
+  // Si llegó más de una vez, la que sigue en planta.
+  const i = items.find((x) => !x.dispatchOrderId && !x.canalDispatchOrderId) ?? items[0];
+  return i ? piezaRC(i.receiptOrder.receiptNumber, i.codigo) : barcode;
+}
+
 export function canalRecibidaEnBodega(bodegaId: string): Prisma.CanalReceiptItemWhereInput {
   return { OR: [{ bodegaId }, { bodegaId: null, receiptOrder: { bodegaId } }] };
 }
@@ -32,6 +64,8 @@ export const canalRecibidaSelect = {
   guia: true,
   lote: true,
   identificacion: true,
+  barcodeExterno: true,
+  productoExterno: true,
   despachoKg: true,
   despachadoAt: true,
   createdAt: true,
@@ -48,7 +82,7 @@ export function canalRecibidaRow(i: CanalRecibida) {
   return {
     itemId: i.id,
     piezaId: i.id,
-    barcode: piezaRC(o.receiptNumber, i.codigo),
+    barcode: etiquetaRecibida(o.receiptNumber, i),
     reference: o.receiptNumber,
     cliente: o.cliente.concepto,
     date: o.processDate.toISOString().slice(0, 10),
@@ -57,7 +91,12 @@ export function canalRecibidaRow(i: CanalRecibida) {
     canalTipo: null,
     pieza: 'canal' as const,
     destino: null,
-    observaciones: [i.guia && `GUÍA ${i.guia}`, i.lote && `LOTE ${i.lote}`, i.identificacion && `IDENT. ${i.identificacion}`]
+    observaciones: [
+      i.productoExterno,
+      i.guia && `GUÍA ${i.guia}`,
+      i.lote && `LOTE ${i.lote}`,
+      i.identificacion && `IDENT. ${i.identificacion}`,
+    ]
       .filter(Boolean)
       .join(' · ') || null,
     sequence: i.codigo,
@@ -76,7 +115,7 @@ export function canalRecibidaRow(i: CanalRecibida) {
  */
 export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode: string, clienteId: string) {
   const ref = parseReciboCanal(barcode)!;
-  const etiqueta = piezaRC(ref.receiptNumber, ref.codigo);
+  let etiqueta = piezaRC(ref.receiptNumber, ref.codigo);
   const item = await db.canalReceiptItem.findFirst({
     where: {
       plantId: ctx.plantId,
@@ -85,12 +124,14 @@ export async function canalRecibidaDisponible(db: Db, ctx: AuthContext, barcode:
     },
     select: {
       id: true,
+      barcodeExterno: true,
       receiptOrder: { select: { status: true, bodegaId: true, clienteId: true } },
       dispatchOrder: { select: { odNumber: true } },
       canalDispatchOrder: { select: { dcNumber: true } },
     },
   });
   if (!item) throw new NotFoundException(`No se encontró la canal recibida ${etiqueta}.`);
+  if (item.barcodeExterno) etiqueta = `${item.barcodeExterno} (${etiqueta})`;
   if (item.receiptOrder.status !== DispatchOrderStatus.facturado || !item.receiptOrder.bodegaId) {
     throw new BadRequestException(
       `La canal ${etiqueta} aún no está en inventario: primero se debe cerrar su orden de recibo RC${ref.receiptNumber}.`,

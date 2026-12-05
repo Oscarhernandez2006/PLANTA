@@ -245,7 +245,9 @@ function CavaTab({ cava }: { cava: string }) {
             <td className="tabular-nums">RC{r.recibo.receiptNumber}</td>
             <td className="tabular-nums">—</td>
             <td className="tabular-nums">—</td>
-            <td className="font-mono tabular-nums">RC{r.recibo.receiptNumber}-{String(r.recibo.codigo).padStart(2, '0')}</td>
+            <td className="font-mono tabular-nums">
+              {r.recibo.barcodeExterno ?? `RC${r.recibo.receiptNumber}-${String(r.recibo.codigo).padStart(2, '0')}`}
+            </td>
             <td className="min-w-48 whitespace-normal">{r.cliente}</td>
             <td className="tabular-nums">{r.date}</td>
             <td>

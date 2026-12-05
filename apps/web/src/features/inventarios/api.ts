@@ -46,6 +46,9 @@ export interface CanalRecibida {
   guia: string | null;
   lote: string | null;
   identificacion: string | null;
+  /** Barcode del despacho externo con que llegó; es el que se pistolea. */
+  barcodeExterno: string | null;
+  producto: string | null;
 }
 
 export type CavaSubproductoCategoria =
@@ -574,9 +577,23 @@ export interface TrazabilidadReciboCanal extends TrazabilidadReciboBase {
     guia: string | null;
     lote: string | null;
     identificacion: string | null;
+    barcodeExterno: string | null;
+    producto: string | null;
+    fechaBeneficio: string | null;
+    bodegaAsignada: string | null;
     createdAt: string;
     registradoPor: string | null;
   };
+  /** Despacho externo (Excel) con el que llegó la canal; su PDF se abre aparte. */
+  documento: {
+    id: string;
+    numeroDespacho: string | null;
+    nombreArchivo: string;
+    canales: number;
+    pesoKg: number;
+    cargadoAt: string;
+    cargadoPor: string | null;
+  } | null;
 }
 
 export interface TrazabilidadReciboPosta extends TrazabilidadReciboBase {

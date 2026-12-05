@@ -1,7 +1,10 @@
-import { Beef, CircleCheck, ClipboardList, LoaderCircle, Printer, Scale, Tag, Truck, Warehouse } from 'lucide-react';
+import { useState } from 'react';
+import { Beef, CircleCheck, ClipboardList, FileSpreadsheet, FileText, LoaderCircle, Printer, Scale, Tag, Truck, Warehouse } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { printRaw } from '@/lib/device';
-import { registrarReimpresionRecibo } from '../canal-recibo/api';
+import { abrirPdfDocumentoRecibo, registrarReimpresionRecibo } from '../canal-recibo/api';
+import { PdfVistaPrevia } from '../canal-recibo/PdfVistaPrevia';
 import { generarRotuloReciboZpl } from '../canal-recibo/rotulo-recibo-zpl';
 import { registrarReimpresionPosta } from '../recibo-posta/api';
 import { generarRotuloPostaZpl } from '../recibo-posta/rotulo-posta-zpl';
@@ -77,9 +80,11 @@ export function TrazabilidadReciboDialog({
   const impresora = useImpresoraEtiquetas();
   const equipo = useDevice();
   const codigo = t ? pieza(tipo === 'canal' ? 'RC' : 'RP', t.orden.receiptNumber, t.item.codigo) : null;
+  const externo = tipo === 'canal' ? ((t as TrazabilidadReciboCanal | undefined)?.item.barcodeExterno ?? null) : null;
 
   async function reimprimir(): Promise<string | null> {
     if (!t) return null;
+    if (externo) return `Llegó en un despacho externo: se identifica con su barcode ${externo}, no tiene rótulo propio.`;
     if (!impresora) return SIN_IMPRESORA;
     const fechaItem = new Date(t.item.createdAt);
     try {
@@ -144,7 +149,7 @@ export function TrazabilidadReciboDialog({
       description={
         t
           ? tipo === 'canal'
-            ? `${codigo} · ${t.orden.cliente.concepto}`
+            ? `${externo ? `${externo} (${codigo})` : codigo} · ${t.orden.cliente.concepto}`
             : `${codigo} · ${(t as TrazabilidadReciboPosta).item.producto.nombre}`
           : undefined
       }
@@ -252,10 +257,28 @@ function PasosComunes({ t, ubicacion }: { t: Traza; ubicacion: string }) {
 
 function InformeCanalRecibida({ t }: { t: TrazabilidadReciboCanal }) {
   const i = t.item;
+  const d = t.documento;
+  const [abriendo, setAbriendo] = useState(false);
+  const [errorPdf, setErrorPdf] = useState<string | null>(null);
+  async function verPdf() {
+    if (!d) return;
+    setAbriendo(true);
+    setErrorPdf(null);
+    try {
+      await abrirPdfDocumentoRecibo(d.id);
+    } catch {
+      setErrorPdf('No se pudo abrir el PDF del despacho.');
+    } finally {
+      setAbriendo(false);
+    }
+  }
   return (
     <div className="space-y-5">
       <Resumen
-        estado={{ ...estadoDe(t, `DISPONIBLE · ${i.cava}`), detalle: 'Canal recibida de tercero' }}
+        estado={{
+          ...estadoDe(t, `DISPONIBLE · ${i.cava}`),
+          detalle: d ? `Canal de despacho externo${d.numeroDespacho ? ` No. ${d.numeroDespacho}` : ''}` : 'Canal recibida de tercero',
+        }}
         kpis={[
           { label: 'Peso recibido', valor: kgs(i.pesoKg) },
           { label: 'Peso de despacho', valor: kgs(t.salida?.despachoKg ?? null), detalle: t.salida ? t.salida.orden : 'Sin salida' },
@@ -266,10 +289,17 @@ function InformeCanalRecibida({ t }: { t: TrazabilidadReciboCanal }) {
         ]}
         datos={[
           ['Pieza', <span className="text-base font-bold">{pieza('RC', t.orden.receiptNumber, i.codigo)}</span>],
+          ...(i.barcodeExterno
+            ? ([
+                ['Barcode', <span className="font-mono text-base font-bold">{i.barcodeExterno}</span>],
+                ['Producto', i.producto ?? '—'],
+              ] as [string, React.ReactNode][])
+            : []),
           ['Cliente', t.orden.cliente.concepto],
           ['Guía', i.guia ?? '—'],
           ['Lote', i.lote ?? '—'],
           ['Identificación', i.identificacion ?? '—'],
+          ...(i.fechaBeneficio ? ([['Beneficio', fecha(i.fechaBeneficio)]] as [string, React.ReactNode][]) : []),
           ['Cava', i.cava],
           ['Bodega', t.bodega?.nombre ?? '—'],
           ['Recibida', fechaHora(i.createdAt)],
@@ -277,13 +307,36 @@ function InformeCanalRecibida({ t }: { t: TrazabilidadReciboCanal }) {
       />
       <Linea>
         <PasoOrden t={t} prefijo="RC" titulo="Recibo de canales" />
+        {d && (
+          <Paso tono="origen" icon={FileSpreadsheet} titulo={`Despacho externo${d.numeroDespacho ? ` No. ${d.numeroDespacho}` : ''}`} at={d.cargadoAt} operario={d.cargadoPor}>
+            <Grid>
+              <Dato label="Archivo" valor={d.nombreArchivo} />
+              <Dato label="Canales del despacho" valor={String(d.canales)} />
+              <Dato label="Kg del despacho" valor={kgs(d.pesoKg)} />
+              <Dato label="Bodega asignada" valor={i.bodegaAsignada ?? '—'} />
+            </Grid>
+            <div className="mt-3 flex flex-wrap items-center gap-3" data-pdf-omitir>
+              <Button variant="outline" className="h-10" onClick={() => void verPdf()} disabled={abriendo}>
+                {abriendo ? <LoaderCircle className="size-4 animate-spin" /> : <FileText className="size-4" />}
+                Ver PDF del despacho
+              </Button>
+              {errorPdf && <span className="text-sm font-medium text-red-600">{errorPdf}</span>}
+            </div>
+            <div className="mt-3" data-pdf-omitir>
+              <PdfVistaPrevia docId={d.id} />
+            </div>
+          </Paso>
+        )}
         <Paso id="tr-ingreso" tono="origen" icon={Beef} titulo="Ingreso de la canal" at={i.createdAt} operario={i.registradoPor}>
           <Grid>
             <Dato label="Pieza" valor={pieza('RC', t.orden.receiptNumber, i.codigo)} />
+            {i.barcodeExterno && <Dato label="Barcode" valor={i.barcodeExterno} />}
+            {i.producto && <Dato label="Producto" valor={i.producto} />}
             <Dato label="Peso" valor={kgs(i.pesoKg)} />
             <Dato label="Guía" valor={i.guia ?? '—'} />
             <Dato label="Lote" valor={i.lote ?? '—'} />
             <Dato label="Identificación" valor={i.identificacion ?? '—'} />
+            {i.fechaBeneficio && <Dato label="Fecha de beneficio" valor={fecha(i.fechaBeneficio)} />}
             <Dato label="Cava asignada" valor={i.cava} />
           </Grid>
         </Paso>

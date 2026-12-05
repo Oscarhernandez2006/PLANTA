@@ -3,7 +3,7 @@ import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { barcodeCanal } from '../../common/canal-barcode';
 import { PrismaService } from '../../prisma/prisma.service';
-import { canalRecibidaEnBodega, piezaRC } from '../canal-receipt/recibo-despacho';
+import { canalRecibidaEnBodega, etiquetaRecibida } from '../canal-receipt/recibo-despacho';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const productosCanal = {
@@ -52,6 +52,7 @@ export class CanalesBodegaService {
         },
         select: {
           id: true, codigo: true, pesoKg: true, createdAt: true, bodegaId: true,
+          barcodeExterno: true, productoExterno: true, fechaBeneficio: true,
           receiptOrder: { select: { id: true, receiptNumber: true, processDate: true, clienteId: true, bodegaId: true } },
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -82,11 +83,11 @@ export class CanalesBodegaService {
         const b = bodegas.find((b) => b.id === (p.bodegaId ?? o.bodegaId) && b.clienteId === o.clienteId);
         if (!b) return [];
         return [{
-          ...comunes(b), id: p.id, codigo: piezaRC(o.receiptNumber, p.codigo), pieza: p.codigo,
+          ...comunes(b), id: p.id, codigo: etiquetaRecibida(o.receiptNumber, p), pieza: p.codigo,
           netoKg: Number(p.pesoKg), createdAt: p.createdAt,
-          fechaSacrificio: null, fechaProduccion: o.processDate.toISOString().slice(0, 10),
+          fechaSacrificio: p.fechaBeneficio?.toISOString().slice(0, 10) ?? null, fechaProduccion: o.processDate.toISOString().slice(0, 10),
           productionOrderId: o.id, opNumber: o.receiptNumber, ordenTipo: 'recibo' as const,
-          productId: 'recibida', productCodigo: 'RC', productNombre: 'CANAL RECIBIDA',
+          productId: 'recibida', productCodigo: 'RC', productNombre: p.productoExterno ?? 'CANAL RECIBIDA',
           canalPiezaId: null, canalReceiptItemId: p.id,
         }];
       }),

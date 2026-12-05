@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronRight,
+  FileSpreadsheet,
+  FileText,
   Gauge,
   Inbox,
   LayoutGrid,
@@ -31,6 +33,7 @@ import { cn, formatFechaDia, plantToday, soloDecimal } from '@/lib/utils';
 import { useDevice } from '../device/device-context';
 import { SIN_IMPRESORA, useImpresoraEtiquetas } from '../rotulado/ui';
 import {
+  abrirPdfDocumentoRecibo,
   formatPieza,
   formatRC,
   registrarReimpresionRecibo,
@@ -40,11 +43,15 @@ import {
   destinoCanalReceipt,
   useCreateCanalReceiptItem,
   useDeleteCanalReceiptItem,
+  useDocumentosRecibo,
+  useEliminarDocumentoRecibo,
   type CanalReceipt,
   type CanalReceiptItem,
+  type DocumentoRecibo,
 } from '../canal-recibo/api';
 import { generarRotuloReciboZpl } from '../canal-recibo/rotulo-recibo-zpl';
 import { CierreRecibo } from '../canal-recibo/CierreRecibo';
+import { CargarDespachoDialog } from '../canal-recibo/CargarDespachoDialog';
 
 type Vista = 'ordenes' | 'recibo' | 'totales';
 
@@ -80,6 +87,10 @@ export function ReciboCanalesPage() {
   const crear = useCreateCanalReceiptItem(orden?.id ?? null);
   const borrar = useDeleteCanalReceiptItem(orden?.id ?? null);
   const cerrar = useCerrarCanalReceipt();
+  const documentos = useDocumentosRecibo(orden?.id ?? null);
+  const quitarDocumento = useEliminarDocumentoRecibo();
+  const [cargandoDespacho, setCargandoDespacho] = useState(false);
+  const [quitandoDocumento, setQuitandoDocumento] = useState<DocumentoRecibo | null>(null);
   const { exigir } = usePermiso('/recibo-de-canales');
   const impresora = useImpresoraEtiquetas();
   const equipo = useDevice();
@@ -136,6 +147,10 @@ export function ReciboCanalesPage() {
 
   async function imprimir(item: CanalReceiptItem, reimpresion: boolean) {
     if (!orden) return false;
+    if (item.barcodeExterno) {
+      flash('error', `Esta canal llegó en un despacho externo: se pistolea con su barcode ${item.barcodeExterno}.`);
+      return false;
+    }
     if (!impresora) {
       flash('error', SIN_IMPRESORA);
       return false;
@@ -274,6 +289,15 @@ export function ReciboCanalesPage() {
         <Button
           variant="outline"
           className="h-12 px-5 text-base"
+          onClick={() => setCargandoDespacho(true)}
+          title="Cargar las canales de un despacho de otro software desde su Excel"
+        >
+          <FileSpreadsheet className="size-5" />
+          Cargar despacho
+        </Button>
+        <Button
+          variant="outline"
+          className="h-12 px-5 text-base"
           disabled={!items.length || cerrar.isPending}
           onClick={() => exigir('cerrar') && setPidiendoCierre(true)}
           title={items.length ? 'Cerrar la orden (PIN de supervisor)' : 'La orden no tiene canales'}
@@ -337,6 +361,43 @@ export function ReciboCanalesPage() {
               </div>
             </div>
 
+            {!!documentos.data?.length && (
+              <div className="shrink-0 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  Despachos cargados ({documentos.data.length})
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {documentos.data.map((d) => (
+                    <div key={d.id} className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pl-3 pr-1 text-sm">
+                      <FileSpreadsheet className="size-4 shrink-0 text-emerald-600" />
+                      <span className="font-semibold">{d.numeroDespacho ? `Despacho ${d.numeroDespacho}` : d.nombreArchivo}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {d.canales} · {kg(Number(d.pesoKg))} kg
+                      </span>
+                      <Button
+                        variant="ghost"
+                        className="h-8 px-2"
+                        title="Ver PDF"
+                        onClick={() =>
+                          void abrirPdfDocumentoRecibo(d.id).catch(() => flash('error', 'No se pudo abrir el PDF.'))
+                        }
+                      >
+                        <FileText className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="h-8 px-2 text-red-700 hover:bg-red-50"
+                        title="Quitar el despacho y sus canales"
+                        onClick={() => exigir('eliminar') && setQuitandoDocumento(d)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex h-[25rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-40 lg:flex-1">
               <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3">
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -344,7 +405,12 @@ export function ReciboCanalesPage() {
                 </h3>
                 {seleccionado && (
                   <div className="ml-auto flex gap-2">
-                    <Button variant="outline" className="h-9" disabled={imprimiendo} onClick={() => void imprimir(seleccionado, true)}>
+                    <Button
+                      variant="outline"
+                      className="h-9"
+                      disabled={imprimiendo || !!seleccionado.barcodeExterno}
+                      onClick={() => void imprimir(seleccionado, true)}
+                    >
                       <Printer className="size-4" />
                       Reimprimir
                     </Button>
@@ -371,6 +437,7 @@ export function ReciboCanalesPage() {
                     <thead className="sticky top-0 bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       <tr className="[&>th]:h-10 [&>th]:px-4">
                         <th>Pieza</th>
+                        <th>Barcode</th>
                         <th>Identificación</th>
                         <th>Guía</th>
                         <th>Lote</th>
@@ -392,6 +459,20 @@ export function ReciboCanalesPage() {
                             )}
                           >
                             <td className="font-mono font-bold">{formatPieza(orden.receiptNumber, i.codigo)}</td>
+                            <td>
+                              {i.barcodeExterno ? (
+                                <>
+                                  <span className="font-mono font-semibold">{i.barcodeExterno}</span>
+                                  {i.productoExterno && (
+                                    <span className={cn('block text-xs', sel ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+                                      {i.productoExterno}
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
                             <td className="uppercase">{i.identificacion ?? '—'}</td>
                             <td className="tabular-nums">{i.guia ?? '—'}</td>
                             <td className="uppercase">{i.lote ?? '—'}</td>
@@ -504,6 +585,42 @@ export function ReciboCanalesPage() {
             return null;
           } catch (err) {
             return mensajeApi(err, 'No se pudo cerrar la orden.');
+          }
+        }}
+      />
+      <CargarDespachoDialog
+        open={cargandoDespacho}
+        orden={orden}
+        onClose={() => setCargandoDespacho(false)}
+        onCargado={(m) => {
+          setCargandoDespacho(false);
+          flash('success', m);
+        }}
+      />
+      <SupervisorPinDialog
+        open={!!quitandoDocumento}
+        title="Quitar despacho"
+        accion="Quitar"
+        description={
+          quitandoDocumento && (
+            <>
+              Se quitará el despacho{' '}
+              <b className="text-foreground">{quitandoDocumento.numeroDespacho ?? quitandoDocumento.nombreArchivo}</b> con sus{' '}
+              {quitandoDocumento.canales} canales y su PDF. Ingresa el PIN de un supervisor.
+            </>
+          )
+        }
+        onClose={() => setQuitandoDocumento(null)}
+        onConfirm={async (pin) => {
+          if (!quitandoDocumento) return null;
+          try {
+            await quitarDocumento.mutateAsync({ docId: quitandoDocumento.id, pin });
+            flash('success', 'Despacho quitado de la orden.');
+            setQuitandoDocumento(null);
+            setSeleccionadoId(null);
+            return null;
+          } catch (err) {
+            return mensajeApi(err, 'No se pudo quitar el despacho.');
           }
         }}
       />
@@ -804,6 +921,7 @@ function TotalesRecibo({ orden, items }: { orden: CanalReceipt; items: CanalRece
             <thead className="bg-muted text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <tr className="[&>th]:h-10 [&>th]:px-4">
                 <th>Pieza</th>
+                <th>Barcode</th>
                 <th>Identificación</th>
                 <th>Guía</th>
                 <th>Lote</th>
@@ -816,6 +934,7 @@ function TotalesRecibo({ orden, items }: { orden: CanalReceipt; items: CanalRece
               {items.map((i) => (
                 <tr key={i.id} className="h-11 [&>td]:px-4">
                   <td className="font-mono font-bold">{formatPieza(orden.receiptNumber, i.codigo)}</td>
+                  <td className="font-mono">{i.barcodeExterno ?? '—'}</td>
                   <td className="uppercase">{i.identificacion ?? '—'}</td>
                   <td className="tabular-nums">{i.guia ?? '—'}</td>
                   <td className="uppercase">{i.lote ?? '—'}</td>
@@ -827,7 +946,7 @@ function TotalesRecibo({ orden, items }: { orden: CanalReceipt; items: CanalRece
             </tbody>
             <tfoot className="bg-muted/60 font-semibold tabular-nums">
               <tr className="h-11 [&>td]:px-4">
-                <td colSpan={6}>TOTAL ({items.length} canales)</td>
+                <td colSpan={7}>TOTAL ({items.length} canales)</td>
                 <td className="text-right">{kg(total, 2)}</td>
               </tr>
             </tfoot>

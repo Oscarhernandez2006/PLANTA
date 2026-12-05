@@ -405,6 +405,8 @@ export class InventariosService {
         guia: true,
         lote: true,
         identificacion: true,
+        barcodeExterno: true,
+        productoExterno: true,
         despachoKg: true,
         createdAt: true,
         receiptOrder: reciboSelect,
@@ -470,6 +472,8 @@ export class InventariosService {
         guia: r.guia,
         lote: r.lote,
         identificacion: r.identificacion,
+        barcodeExterno: r.barcodeExterno,
+        producto: r.productoExterno,
       },
     };
   }
@@ -517,6 +521,8 @@ export class InventariosService {
       where: { id: itemId, plantId: ctx.plantId },
       include: {
         receiptOrder: { include: { cliente: { select: { nit: true, concepto: true } }, bodega: { select: { nombre: true } } } },
+        bodega: { select: { nombre: true } },
+        documento: { select: { id: true, numeroDespacho: true, nombreArchivo: true, canales: true, pesoKg: true, createdAt: true, createdById: true } },
         dispatchOrder: { select: { odNumber: true, status: true, updatedAt: true } },
         canalDispatchOrder: { select: { dcNumber: true, tipo: true, status: true, updatedAt: true } },
       },
@@ -529,6 +535,7 @@ export class InventariosService {
       o.createdById,
       o.cerradaById,
       i.despachadoById,
+      i.documento?.createdById,
       ...reimpresiones.map((r) => r.userId),
     ]);
     const salida = i.dispatchOrder
@@ -542,9 +549,10 @@ export class InventariosService {
           }
         : null;
     const enRecibo = !o.deletedAt && o.status === DispatchOrderStatus.facturado && !!o.bodegaId;
+    const d = i.documento;
     return {
       orden: this.ordenRecibo(o, nombre),
-      bodega: o.bodega ? { nombre: o.bodega.nombre, cliente: o.cliente.concepto } : null,
+      bodega: o.bodega ? { nombre: (i.bodega ?? o.bodega).nombre, cliente: o.cliente.concepto } : null,
       enInventario: enRecibo && !salida?.cerrada,
       item: {
         id: i.id,
@@ -554,8 +562,21 @@ export class InventariosService {
         guia: i.guia,
         lote: i.lote,
         identificacion: i.identificacion,
+        barcodeExterno: i.barcodeExterno,
+        producto: i.productoExterno,
+        fechaBeneficio: i.fechaBeneficio?.toISOString().slice(0, 10) ?? null,
+        bodegaAsignada: i.bodega?.nombre ?? null,
         createdAt: i.createdAt.toISOString(),
         registradoPor: nombre(i.createdById),
+      },
+      documento: d && {
+        id: d.id,
+        numeroDespacho: d.numeroDespacho,
+        nombreArchivo: d.nombreArchivo,
+        canales: d.canales,
+        pesoKg: Number(d.pesoKg),
+        cargadoAt: d.createdAt.toISOString(),
+        cargadoPor: nombre(d.createdById),
       },
       salida: salida && {
         ...salida,

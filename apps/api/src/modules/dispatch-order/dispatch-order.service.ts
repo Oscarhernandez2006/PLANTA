@@ -13,6 +13,7 @@ import {
   canalRecibidaRow,
   canalRecibidaSelect,
   parseReciboCanal,
+  resolverBarcodeExterno,
 } from '../canal-receipt/recibo-despacho';
 import { CreateDispatchOrderDto } from './dto/create-dispatch-order.dto';
 import { QueryDispatchOrderDto } from './dto/query-dispatch-order.dto';
@@ -239,6 +240,7 @@ export class DispatchOrderService {
     if (order.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
+    barcode = await resolverBarcodeExterno(this.prisma, ctx, barcode);
     if (parseReciboCanal(barcode)) return this.addRecibida(ctx, orderId, order.clienteId, barcode, despachoKg);
     const codigo = parseCanalBarcode(barcode);
     if (!codigo) throw new BadRequestException('Código de barras no válido.');

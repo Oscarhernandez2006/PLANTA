@@ -127,7 +127,7 @@ export async function descargarReporteInventario(d: Datos) {
     const detalle = hoja('Canales', ['Orden', 'Código de barras', 'Lote', 'Fecha', 'Días en cava', 'Tipo', 'Pieza', 'Cava', 'Bodega', 'Estado', 'Peso base (kg)', 'Peso frío (kg)']);
     for (const o of ordenes) {
       for (const c of ordenarCanales(o.canales)) {
-        const barcode = c.recibo ? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}` :
+        const barcode = c.recibo ? (c.recibo.barcodeExterno ?? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`) :
           c.canalTipo ? codigoBarras({ lote: c.reference, turno: c.turno ?? c.sequence, canalTipo: c.canalTipo, pieza: c.pieza }) : '';
         const dias = diasCanal(c);
         const row = detalle.addRow([

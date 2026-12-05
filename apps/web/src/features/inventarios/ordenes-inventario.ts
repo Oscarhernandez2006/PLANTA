@@ -22,7 +22,7 @@ export const canalDespachada = (c: Canal) => !!c.enDespacho?.cerrada;
 export const canalProcesada = (c: Canal) => !!c.enOrden?.cerrada;
 export const barcodeDe = (c: Canal) =>
   c.recibo
-    ? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`
+    ? (c.recibo.barcodeExterno ?? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`)
     : c.canalTipo
       ? codigoBarras({ lote: c.reference, turno: c.turno ?? c.sequence, canalTipo: c.canalTipo, pieza: c.pieza })
       : '';

@@ -111,7 +111,89 @@ export interface CanalReceiptItem {
   guia: string | null;
   lote: string | null;
   identificacion: string | null;
+  /** Canal que llegó en un despacho externo (Excel): se pistolea con este barcode. */
+  documentoId: string | null;
+  barcodeExterno: string | null;
+  productoExterno: string | null;
+  fechaBeneficio: string | null;
   createdAt: string;
+}
+
+/** Despacho de otro software cargado desde su Excel; guarda la vista previa en PDF. */
+export interface DocumentoRecibo {
+  id: string;
+  numeroDespacho: string | null;
+  nombreArchivo: string;
+  canales: number;
+  pesoKg: string;
+  createdAt: string;
+}
+
+export interface FilaDespachoExterno {
+  barcode: string;
+  orden?: string;
+  lote?: string;
+  identificacion?: string;
+  producto?: string;
+  fechaBeneficio?: string;
+  pesoKg: number;
+}
+
+export interface ImportarDespachoInput {
+  cava: number;
+  bodegaId: string;
+  numeroDespacho?: string;
+  nombreArchivo: string;
+  pdfBase64: string;
+  excelBase64?: string;
+  filas: FilaDespachoExterno[];
+}
+
+export function useDocumentosRecibo(orderId: string | null) {
+  return useQuery({
+    enabled: !!orderId,
+    queryKey: ['canal-receipts', 'documentos', orderId],
+    queryFn: async () =>
+      (await api.get<DocumentoRecibo[]>(`/canal-receipts/${orderId}/documentos`)).data,
+  });
+}
+
+export function useImportarDespacho(orderId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ImportarDespachoInput) =>
+      (await api.post<DocumentoRecibo>(`/canal-receipts/${orderId}/despacho-externo`, input)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['canal-receipts'] }),
+  });
+}
+
+/** Quita un despacho cargado (sus canales y su PDF) con PIN de supervisor. */
+export function useEliminarDocumentoRecibo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ docId, pin }: { docId: string; pin: string }) =>
+      (await api.delete<{ ok: boolean }>(`/canal-receipts/documentos/${docId}`, { data: { pin } })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['canal-receipts'] }),
+  });
+}
+
+/** Abre el PDF del despacho en otra ventana; si no se puede, lo descarga. */
+export async function pdfDocumentoRecibo(docId: string) {
+  const res = await api.get<ArrayBuffer>(`/canal-receipts/documentos/${docId}/pdf`, { responseType: 'arraybuffer' });
+  return res.data;
+}
+
+export async function abrirPdfDocumentoRecibo(docId: string, nombre = 'despacho.pdf') {
+  const res = await api.get<Blob>(`/canal-receipts/documentos/${docId}/pdf`, { responseType: 'blob' });
+  const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+  const win = window.open(url, '_blank');
+  if (!win) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    a.click();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export interface CreateCanalReceiptItemInput {

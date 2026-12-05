@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -21,6 +22,7 @@ import {
   ReimpresionReciboDto,
 } from './dto/create-canal-receipt-item.dto';
 import { QueryCanalReceiptDto } from './dto/query-canal-receipt.dto';
+import { ImportarDespachoExternoDto } from './dto/importar-despacho.dto';
 import { CanalReceiptService } from './canal-receipt.service';
 import { RequiereAccion } from '../../common/auth/acciones';
 
@@ -72,6 +74,36 @@ export class CanalReceiptController {
   @Get(':id/destino')
   destino(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.destino(user, id);
+  }
+
+  @Get('documentos/:docId/pdf')
+  async documentoPdf(@CurrentUser() user: AuthContext, @Param('docId', ParseUUIDPipe) docId: string) {
+    const d = await this.service.documentoPdf(user, docId);
+    return new StreamableFile(d.pdf, { type: 'application/pdf', disposition: `inline; filename="${d.nombre}"` });
+  }
+
+  @RequiereAccion('/recibo-de-canales', 'eliminar')
+  @Delete('documentos/:docId')
+  eliminarDocumento(
+    @CurrentUser() user: AuthContext,
+    @Param('docId', ParseUUIDPipe) docId: string,
+    @Body() dto: PinSupervisorDto,
+  ) {
+    return this.service.eliminarDocumento(user, docId, dto.pin);
+  }
+
+  @Get(':id/documentos')
+  documentos(@CurrentUser() user: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.documentos(user, id);
+  }
+
+  @Post(':id/despacho-externo')
+  importarDespacho(
+    @CurrentUser() user: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ImportarDespachoExternoDto,
+  ) {
+    return this.service.importarDespacho(user, id, dto);
   }
 
   @RequiereAccion('/recibo-de-canales', 'cerrar')

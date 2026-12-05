@@ -217,7 +217,7 @@ function Canales({ d }: { d: BodegaDetalle }) {
                   <td className={cn(td, 'xl:whitespace-normal xl:break-words')}>{c.recibo ? '—' : `A${String(c.sequence).padStart(2, '0')}`}</td>
                   <td className={cn(td, 'xl:whitespace-normal xl:break-all')}>
                     {c.recibo
-                      ? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`
+                      ? (c.recibo.barcodeExterno ?? `RC${c.recibo.receiptNumber}-${String(c.recibo.codigo).padStart(2, '0')}`)
                       : c.canalTipo
                         ? codigoBarras({ lote: c.reference, turno: c.turno ?? c.sequence, canalTipo: c.canalTipo, pieza: c.pieza })
                         : '—'}

@@ -1053,15 +1053,37 @@ model CanalReceiptOrder {
   updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
 
-  plant     Plant              @relation(fields: [plantId], references: [id])
-  cliente   Cliente            @relation(fields: [clienteId], references: [id])
-  bodega    Bodega?            @relation(fields: [bodegaId], references: [id])
-  createdBy AppUser            @relation("canalReceiptCreatedBy", fields: [createdById], references: [id])
-  items     CanalReceiptItem[]
+  plant      Plant                   @relation(fields: [plantId], references: [id])
+  cliente    Cliente                 @relation(fields: [clienteId], references: [id])
+  bodega     Bodega?                 @relation(fields: [bodegaId], references: [id])
+  createdBy  AppUser                 @relation("canalReceiptCreatedBy", fields: [createdById], references: [id])
+  items      CanalReceiptItem[]
+  documentos CanalReceiptDocumento[]
 
   @@unique([plantId, receiptNumber])
   @@index([plantId, status])
   @@map("canal_receipt_order")
+}
+
+// Despacho de canales de otro software cargado desde su Excel; se guarda una vista previa en PDF.
+model CanalReceiptDocumento {
+  id             String   @id @default(uuid()) @db.Uuid
+  plantId        String   @map("plant_id") @db.Uuid
+  receiptOrderId String   @map("receipt_order_id") @db.Uuid
+  numeroDespacho String?  @map("numero_despacho")
+  nombreArchivo  String   @map("nombre_archivo")
+  canales        Int
+  pesoKg         Decimal  @map("peso_kg") @db.Decimal(12, 2)
+  pdf            Bytes
+  excel          Bytes?
+  createdById    String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  receiptOrder CanalReceiptOrder  @relation(fields: [receiptOrderId], references: [id], onDelete: Cascade)
+  items        CanalReceiptItem[]
+
+  @@index([receiptOrderId])
+  @@map("canal_receipt_documento")
 }
 
 // Bitácora de reimpresiones de rótulos de Recibo de Canales.
@@ -1165,6 +1187,11 @@ model CanalReceiptItem {
   guia                 String?
   lote                 String?
   identificacion       String?
+  // Cargada desde el Excel de un despacho externo: se pistolea con su barcode original.
+  documentoId          String?   @map("documento_id") @db.Uuid
+  barcodeExterno       String?   @map("barcode_externo")
+  productoExterno      String?   @map("producto_externo")
+  fechaBeneficio       DateTime? @map("fecha_beneficio") @db.Date
   createdById          String    @map("created_by") @db.Uuid
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   // Salida: orden de despacho a proceso (OD, Canal Fría) o de despacho de canales (DC caliente/frío).
@@ -1174,18 +1201,21 @@ model CanalReceiptItem {
   despachadoAt         DateTime? @map("despachado_at") @db.Timestamptz(6)
   despachadoById       String?   @map("despachado_by") @db.Uuid
 
-  receiptOrder       CanalReceiptOrder    @relation(fields: [receiptOrderId], references: [id], onDelete: Cascade)
-  bodega             Bodega?              @relation(fields: [bodegaId], references: [id])
+  receiptOrder       CanalReceiptOrder      @relation(fields: [receiptOrderId], references: [id], onDelete: Cascade)
+  documento          CanalReceiptDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+  bodega             Bodega?                @relation(fields: [bodegaId], references: [id])
   transfers          BodegaTransferItem[]
-  plant              Plant                @relation(fields: [plantId], references: [id])
-  createdBy          AppUser              @relation("canalReceiptItemCreatedBy", fields: [createdById], references: [id])
-  dispatchOrder      DispatchOrder?       @relation(fields: [dispatchOrderId], references: [id])
-  canalDispatchOrder CanalDispatchOrder?  @relation(fields: [canalDispatchOrderId], references: [id])
+  plant              Plant                  @relation(fields: [plantId], references: [id])
+  createdBy          AppUser                @relation("canalReceiptItemCreatedBy", fields: [createdById], references: [id])
+  dispatchOrder      DispatchOrder?         @relation(fields: [dispatchOrderId], references: [id])
+  canalDispatchOrder CanalDispatchOrder?    @relation(fields: [canalDispatchOrderId], references: [id])
 
   @@index([receiptOrderId])
   @@index([dispatchOrderId])
   @@index([canalDispatchOrderId])
   @@index([bodegaId])
+  @@index([plantId, barcodeExterno])
+  @@index([documentoId])
   @@map("canal_receipt_item")
 }
 
@@ -1795,20 +1825,20 @@ model CanalPieza {
 // Corrección de una pieza ya pesada (peso, destino, pieza, tipo del animal u observaciones):
 // guarda cómo estaba antes, cómo quedó, quién y cuándo.
 model CanalPiezaEdicion {
-  id              String   @id @default(uuid()) @db.Uuid
-  piezaId         String   @map("canal_pieza_id") @db.Uuid
-  pesoAnteriorKg  Decimal  @map("peso_anterior_kg") @db.Decimal(12, 2)
-  pesoNuevoKg     Decimal  @map("peso_nuevo_kg") @db.Decimal(12, 2)
-  destinoAnterior String?  @map("destino_anterior")
-  destinoNuevo    String?  @map("destino_nuevo")
-  piezaAnterior         String? @map("pieza_anterior")
-  piezaNueva            String? @map("pieza_nueva")
-  tipoAnterior          String? @map("tipo_anterior")
-  tipoNuevo             String? @map("tipo_nuevo")
-  observacionesAnterior String? @map("observaciones_anterior")
-  observacionesNueva    String? @map("observaciones_nueva")
-  editedById      String   @map("edited_by") @db.Uuid
-  editedAt        DateTime @default(now()) @map("edited_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @db.Uuid
+  piezaId               String   @map("canal_pieza_id") @db.Uuid
+  pesoAnteriorKg        Decimal  @map("peso_anterior_kg") @db.Decimal(12, 2)
+  pesoNuevoKg           Decimal  @map("peso_nuevo_kg") @db.Decimal(12, 2)
+  destinoAnterior       String?  @map("destino_anterior")
+  destinoNuevo          String?  @map("destino_nuevo")
+  piezaAnterior         String?  @map("pieza_anterior")
+  piezaNueva            String?  @map("pieza_nueva")
+  tipoAnterior          String?  @map("tipo_anterior")
+  tipoNuevo             String?  @map("tipo_nuevo")
+  observacionesAnterior String?  @map("observaciones_anterior")
+  observacionesNueva    String?  @map("observaciones_nueva")
+  editedById            String   @map("edited_by") @db.Uuid
+  editedAt              DateTime @default(now()) @map("edited_at") @db.Timestamptz(6)
 
   pieza CanalPieza @relation(fields: [piezaId], references: [id], onDelete: Cascade)
 

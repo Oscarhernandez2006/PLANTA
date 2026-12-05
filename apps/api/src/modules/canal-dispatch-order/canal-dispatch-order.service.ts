@@ -15,6 +15,7 @@ import {
   canalRecibidaRow,
   canalRecibidaSelect,
   parseReciboCanal,
+  resolverBarcodeExterno,
 } from '../canal-receipt/recibo-despacho';
 import { CerrarCanalDispatchOrderDto, CreateCanalDispatchOrderDto, QueryCanalDispatchOrderDto } from './canal-dispatch-order.dto';
 import { crearGuia } from '../guia-transporte/guia-transporte.service';
@@ -150,6 +151,7 @@ export class CanalDispatchOrderService {
     if (dc.tipo === 'posta') {
       throw new BadRequestException('Las canales no se despachan en Despacho Posta.');
     }
+    barcode = await resolverBarcodeExterno(this.prisma, ctx, barcode);
     if (parseReciboCanal(barcode)) {
       return this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`despacho-canal:${ctx.plantId}`}))`;

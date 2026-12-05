@@ -2,7 +2,10 @@
   "name": "@frigorifico/desktop",
   "version": "0.1.1",
   "private": true,
-  "description": "App de escritorio (Electron) que envuelve el frontend y valida el equipo por MAC nativa.",
+  "description": "SIGPRO - Sistema de planta de beneficio bovino",
+  "author": {
+    "name": "Agropecuaria Santa Cruz"
+  },
   "main": "main.js",
   "scripts": {
     "dev": "electron .",
@@ -14,12 +17,13 @@
     "dist:publish": "node copy-web.js && electron-builder --win --publish always"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
+    "electron": "^45.6.1",
     "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "com.frigorifico.planta",
     "productName": "Frigorifico Planta",
+    "copyright": "Copyright © 2026 Agropecuaria Santa Cruz",
     "directories": {
       "output": "release"
     },
@@ -40,6 +44,7 @@
     ],
     "win": {
       "icon": "build/icon.png",
+      "legalTrademarks": "SIGPRO - Agropecuaria Santa Cruz",
       "target": [
         {
           "target": "nsis",
@@ -51,7 +56,7 @@
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false,
+      "perMachine": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SIGPRO",
