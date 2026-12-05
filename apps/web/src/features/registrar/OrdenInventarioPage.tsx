@@ -101,7 +101,7 @@ function RegistrarOrdenInventarioForm() {
                 value={opId}
                 onChange={setOpId}
                 placeholder={ops.isLoading ? 'Cargando…' : 'Buscar OP o cliente…'}
-                emptyText="Sin órdenes de producción con canastillas en inventario"
+                emptyText="Sin órdenes de producción cerradas con canastillas en inventario"
                 onKeyboard={keyboard.open}
               />
             </div>

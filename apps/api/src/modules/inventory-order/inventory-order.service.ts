@@ -84,6 +84,7 @@ export class InventoryOrderService {
       where: {
         plantId: ctx.plantId,
         deletedAt: null,
+        cerradaAt: { not: null },
         id: { in: conteo.map((c) => c.productionOrderId) },
         ...(q
           ? {
@@ -120,9 +121,12 @@ export class InventoryOrderService {
   async create(ctx: AuthContext, dto: CreateInventoryOrderDto) {
     const op = await this.prisma.productionOrder.findFirst({
       where: { id: dto.productionOrderId, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, opNumber: true },
+      select: { id: true, opNumber: true, cerradaAt: true },
     });
     if (!op) throw new BadRequestException('La orden de producción no existe.');
+    if (!op.cerradaAt) {
+      throw new BadRequestException(`La ${formatOP(op.opNumber)} no está cerrada: solo se puntean órdenes de producción cerradas.`);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:oi`}))`;
