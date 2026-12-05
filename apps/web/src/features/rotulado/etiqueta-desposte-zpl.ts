@@ -132,8 +132,15 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
   const ajustado = (x: number, y: number, alto: number, espacio: number, valor: string) =>
     texto(x, y, alto, anchoQueCabe(valor, alto, espacio), valor, espacio);
   /** Una línea grande si cabe; si no, dos líneas centradas en el mismo bloque. */
-  const bloque = (x: number, espacio: number, valor: string, una: { y: number; alto: number }, dos: { y: number[]; alto: number }) => {
-    const lineas = anchoQueCabe(valor, una.alto, espacio) >= una.alto * 0.8 ? [valor] : partirEnDos(valor);
+  const bloque = (
+    x: number,
+    espacio: number,
+    valor: string,
+    una: { y: number; alto: number },
+    dos: { y: number[]; alto: number },
+    minimo = 0.8,
+  ) => {
+    const lineas = anchoQueCabe(valor, una.alto, espacio) >= una.alto * minimo ? [valor] : partirEnDos(valor);
     return lineas.length === 1
       ? [ajustado(x, una.y, una.alto, espacio, valor)]
       : lineas.map((l, i) => ajustado(x, dos.y[i], dos.alto, espacio, l));
@@ -155,7 +162,9 @@ export function elementosEtiquetaDesposte(datos: EtiquetaDesposteDatos): Element
     caja(157, 17, 307, 86, 3),
     ajustado(19, 25, 19, 141, 'DEP. / TIENDA'),
     ajustado(19, 46, 58, 141, datos.tienda),
-    ...bloque(160, 301, tiendaNombre, { y: 38, alto: 50 }, { y: [26, 62], alto: 38 }),
+    // Nombre de tienda: si no cabe a tamaño completo va en dos líneas; angostado en una sola,
+    // la Zebra lo desborda y monta el final encima (p. ej. "EXITO" sobre "ALMACENES").
+    ...bloque(160, 301, tiendaNombre, { y: 38, alto: 50 }, { y: [26, 62], alto: 38 }, 1),
     // Producto
     ...bloque(19, 445, nombre, { y: 118, alto: 44 }, { y: [106, 138], alto: 34 }),
     caja(19, 170, 445, 3, 3),
