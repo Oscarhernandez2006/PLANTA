@@ -246,7 +246,7 @@ function DetalleCliente({
         <Indicador icon={Snowflake} titulo="Se pueden congelar" valor={congelables} detalle="Tienen días de congelado" />
       </div>
 
-      <div className="flex h-[30rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
+      <div className="panel-alto flex h-[30rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -143,7 +143,7 @@ export function AppShell() {
           </div>
         )}
         <main className="scrollbar-app flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5">
-          <div className="mx-auto flex h-full w-full max-w-[1800px] flex-col">
+          <div className="app-contenido mx-auto flex h-full w-full max-w-[1800px] flex-col">
             {/* Entrar por URL a un módulo sin permiso lleva al inicio. */}
             {sinAcceso ? (
               <Navigate to="/" replace />

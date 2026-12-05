@@ -269,7 +269,7 @@ export class ConditioningOrderService {
       this.resumen(ctx, id),
     ]);
     if (!cp || !product) throw new BadRequestException('El producto no está en la conservación del cliente.');
-    if (!tienda) throw new BadRequestException('La tienda no pertenece al cliente de la orden.');
+    if (!tienda) throw new BadRequestException('Escoge una tienda del cliente de la orden.');
     if (dto.bodegaId && !bodega) throw new BadRequestException('La bodega no pertenece al cliente de la orden.');
     if (!resumen.recibido.length || !resumen.sacrificio) {
       throw new BadRequestException(
@@ -287,11 +287,15 @@ export class ConditioningOrderService {
         });
         const pieza = (agg._max.pieza ?? 0) + 1;
         if (pieza > 9999) throw new BadRequestException('Se agotó el consecutivo de etiquetas para este producto.');
-        // Al vacío cada paquete va en la canastilla abierta del producto (se despacha completa).
-        const canastillaId =
-          dto.empaque === 'AL VACIO'
-            ? await this.canastillaParaPaquete(tx, ctx, oc.id, dto, capacidadCanastilla(cp.undsPorCaja))
-            : null;
+        // Igual que desposte: toda etiqueta va en la canastilla abierta del producto. Al vacío
+        // se cierra a mano; a granel la pantalla la cierra enseguida (una caja = una pieza).
+        const canastillaId = await this.canastillaParaPaquete(
+          tx,
+          ctx,
+          oc.id,
+          dto,
+          dto.empaque === 'AL VACIO' ? capacidadCanastilla(cp.undsPorCaja) : 1,
+        );
         return tx.acondicionamientoEtiqueta.create({
           data: {
             plantId: ctx.plantId,
@@ -345,13 +349,22 @@ export class ConditioningOrderService {
         numero: true,
         tiendaId: true,
         tienda: { select: { codigo: true } },
-        etiquetas: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, select: { taraKg: true } },
+        etiquetas: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'desc' },
+          select: { taraKg: true, empaque: true },
+        },
       },
     });
     if (abierta && abierta.etiquetas.length) {
       if (abierta.tiendaId !== dto.tiendaId) {
         throw new BadRequestException(
           `La canastilla N.º ${abierta.numero} es de la tienda ${abierta.tienda.codigo}. Ciérrala antes de seguir.`,
+        );
+      }
+      if (abierta.etiquetas[0].empaque !== dto.empaque) {
+        throw new BadRequestException(
+          `La canastilla N.º ${abierta.numero} es ${abierta.etiquetas[0].empaque}. Ciérrala antes de seguir.`,
         );
       }
       if (abierta.etiquetas.length >= capacidad) {

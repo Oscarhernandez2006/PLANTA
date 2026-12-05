@@ -567,6 +567,65 @@ function imprimirUnaVez(printerName, content) {
 
 let mainWindow = null;
 
+/**
+ * Ctrl+P: captura lo que se ve en la ventana, lo arma en un PDF tamaño carta
+ * (horizontal o vertical según la forma de la pantalla) y lo abre en el visor
+ * de PDF, desde donde se puede guardar o imprimir como en el navegador.
+ */
+let capturando = false;
+async function capturarPantallaEnPdf(win) {
+  if (capturando || win.isDestroyed()) return;
+  capturando = true;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sigpro-captura-'));
+  let generador = null;
+  try {
+    const imagen = await win.webContents.capturePage();
+    const { width, height } = imagen.getSize();
+    const horizontal = width >= height;
+    // Carta (8.5x11 in) con márgenes de 0.3 in: la imagen se escala para caber en una sola hoja.
+    const anchoUtil = (horizontal ? 11 : 8.5) - 0.6;
+    const altoUtil = (horizontal ? 8.5 : 11) - 0.6;
+    const escala = Math.min(anchoUtil / width, altoUtil / height);
+    fs.writeFileSync(path.join(dir, 'captura.png'), imagen.toPNG());
+    const htmlPath = path.join(dir, 'captura.html');
+    fs.writeFileSync(
+      htmlPath,
+      `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}img{display:block;margin:0 auto;width:${(width * escala).toFixed(3)}in;height:${(height * escala).toFixed(3)}in}</style></head><body><img src="captura.png"></body></html>`,
+    );
+    generador = new BrowserWindow({ show: false });
+    await generador.loadFile(htmlPath);
+    const pdf = await generador.webContents.printToPDF({
+      landscape: horizontal,
+      pageSize: 'Letter',
+      printBackground: true,
+      margins: { top: 0.3, bottom: 0.3, left: 0.3, right: 0.3 },
+    });
+    const ahora = new Date();
+    const dosDigitos = (n) => String(n).padStart(2, '0');
+    const nombre = `SIGPRO ${ahora.getFullYear()}-${dosDigitos(ahora.getMonth() + 1)}-${dosDigitos(ahora.getDate())} ${dosDigitos(ahora.getHours())}${dosDigitos(ahora.getMinutes())}${dosDigitos(ahora.getSeconds())}.pdf`;
+    const pdfPath = path.join(dir, nombre);
+    fs.writeFileSync(pdfPath, pdf);
+
+    const visor = new BrowserWindow({
+      width: 1100,
+      height: 800,
+      parent: win.isDestroyed() ? undefined : win,
+      title: 'Captura de pantalla - SIGPRO',
+      icon: path.join(__dirname, 'build', 'icon.png'),
+      autoHideMenuBar: true,
+      webPreferences: { plugins: true, contextIsolation: true, nodeIntegration: false },
+    });
+    visor.on('closed', () => fs.rm(dir, { recursive: true, force: true }, () => {}));
+    await visor.loadFile(pdfPath);
+  } catch (err) {
+    console.error('No se pudo generar la captura en PDF:', err);
+    fs.rm(dir, { recursive: true, force: true }, () => {});
+  } finally {
+    if (generador && !generador.isDestroyed()) generador.destroy();
+    capturando = false;
+  }
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -590,6 +649,12 @@ function createWindow() {
     void win.loadURL(DEV_URL);
     // DevTools no se abren solas; usar F12 / Ctrl+Shift+I si hacen falta.
   }
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && (input.control || input.meta) && !input.alt && !input.shift && input.key.toLowerCase() === 'p') {
+      event.preventDefault();
+      void capturarPantallaEnPdf(win);
+    }
+  });
   mainWindow = win;
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;

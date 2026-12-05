@@ -145,6 +145,29 @@
   }
 }
 
+/* Pantallas angostas o bajas (portátiles 1366x768, tablets, celulares): los
+   módulos dejan de encajarse a la altura de la ventana —donde las tablas
+   quedaban de pocas filas— y crecen con su contenido; el área principal hace
+   scroll. Las zonas de scroll internas se limitan para conservar encabezados
+   fijos. `.panel-alto` mantiene una altura definida para paneles maestro-detalle.
+   Va fuera de @layer para ganarle a las utilidades de Tailwind. */
+@media (max-width: 1023px), (max-height: 800px) {
+  .app-contenido {
+    height: auto;
+    min-height: 100%;
+  }
+  .app-contenido :is(.h-full.flex-col, .h-full.grid, .md\:h-full, .lg\:h-full):not(.panel-alto, .panel-alto *) {
+    height: auto;
+  }
+  .app-contenido :is(.flex-1.overflow-auto, .flex-1.overflow-y-auto):not(.panel-alto *) {
+    max-height: 85dvh;
+  }
+  .app-contenido .panel-alto {
+    height: max(28rem, calc(100dvh - 6rem));
+    flex: none;
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

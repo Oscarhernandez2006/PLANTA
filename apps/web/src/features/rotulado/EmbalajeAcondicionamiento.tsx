@@ -81,37 +81,23 @@ export function datosEtiquetaAcond(
   };
 }
 
-// La tara se recuerda en el equipo: no cambia al pasar de producto ni después de etiquetar.
-const CLAVE_TARA = 'sigpro.acondicionamiento.tara';
-function leerTara() {
+type MemoriaEmbalaje = { alVacio?: boolean; tara?: string; ref?: string };
+const claveMemoria = (ordenId: string) => `rotulado-acondicionamiento:${ordenId}`;
+
+/** Lo último que digitó el operario en la OC (sesión de la app), igual que en desposte. */
+function leerMemoriaEmbalaje(ordenId: string): MemoriaEmbalaje {
   try {
-    return localStorage.getItem(CLAVE_TARA) ?? '0.00';
+    return JSON.parse(sessionStorage.getItem(claveMemoria(ordenId)) ?? '{}') as MemoriaEmbalaje;
   } catch {
-    return '0.00';
-  }
-}
-function guardarTara(valor: string) {
-  try {
-    localStorage.setItem(CLAVE_TARA, valor);
-  } catch {
-    // Sin almacenamiento: solo se pierde la comodidad de recordar la tara.
+    return {};
   }
 }
 
-// La ref se recuerda por orden, como en desposte: no se borra al cambiar de producto.
-const claveRef = (ordenId: string) => `sigpro.acondicionamiento.ref.${ordenId}`;
-function leerRef(ordenId: string) {
+function guardarMemoriaEmbalaje(ordenId: string, valor: MemoriaEmbalaje) {
   try {
-    return localStorage.getItem(claveRef(ordenId)) ?? '';
+    sessionStorage.setItem(claveMemoria(ordenId), JSON.stringify(valor));
   } catch {
-    return '';
-  }
-}
-function guardarRef(ordenId: string, valor: string) {
-  try {
-    localStorage.setItem(claveRef(ordenId), valor);
-  } catch {
-    // Sin almacenamiento: solo se pierde la comodidad de recordar la ref.
+    // Sin almacenamiento disponible: solo se pierde la comodidad de recordar los datos.
   }
 }
 
@@ -166,15 +152,15 @@ export function EmbalajeAcondicionamiento({
   const [conservacion, setConservacion] = useState<Conservacion>(
     producto.refrigeradoDias > 0 || producto.congeladoDias === 0 ? 'refrigerado' : 'congelado',
   );
-  const [alVacio, setAlVacio] = useState(/VAC[IÍ]O/i.test(producto.nombre));
-  const [tara, setTara] = useState(leerTara);
-  useEffect(() => guardarTara(tara), [tara]);
+  const [memoria] = useState(() => leerMemoriaEmbalaje(orden.id));
+  const [alVacio, setAlVacio] = useState(memoria.alVacio ?? /VAC[IÍ]O/i.test(producto.nombre));
+  const [tara, setTara] = useState(memoria.tara ?? '0.00');
   const [tecladoTara, setTecladoTara] = useState(false);
   const [tecladoBruto, setTecladoBruto] = useState(false);
-  const [tecladoNeto, setTecladoNeto] = useState(false);
-  const [netoManual, setNetoManual] = useState<string | null>(null);
-  const [ref, setRef] = useState(() => leerRef(orden.id));
-  useEffect(() => guardarRef(orden.id, ref), [orden.id, ref]);
+  const [ref, setRef] = useState(memoria.ref ?? '');
+  useEffect(() => {
+    guardarMemoriaEmbalaje(orden.id, { alVacio, tara, ref });
+  }, [orden.id, alVacio, tara, ref]);
   const keyboard = useKeyboard();
   const { peso: bruto, setPeso: setBruto, leyendo, error, leerBascula } = useBascula('0.00');
   const [alerta, setAlerta] = useState<{ id: number; texto: string } | null>(null);
@@ -188,10 +174,6 @@ export function EmbalajeAcondicionamiento({
     const t = setTimeout(() => setAlerta(null), 3000);
     return () => clearTimeout(t);
   }, [alerta]);
-
-  useEffect(() => {
-    setNetoManual(null);
-  }, [bruto, tara]);
 
   const [bodegaId, setBodegaId] = useState('');
   const bodegas = useBodegas(orden.cliente.id);
@@ -222,21 +204,30 @@ export function EmbalajeAcondicionamiento({
   const taraKg = Number(tara.replace(',', '.')) || 0;
   const brutoKg = Number(bruto.replace(',', '.')) || 0;
   // Al vacío el neto es el bruto completo (la tara de la canastilla sale aparte en la etiqueta).
-  const netoCalculado = alVacio ? brutoKg : Math.max(brutoKg - taraKg, 0);
-  const netoTexto = netoManual ?? netoCalculado.toFixed(2);
-  const netoKg = netoManual !== null ? Number(netoManual) || 0 : netoCalculado;
+  const netoKg = alVacio ? brutoKg : Math.max(brutoKg - taraKg, 0);
+  const netoTexto = netoKg.toFixed(2);
   const ultima = etiquetas[0] ?? null;
-  const totalNeto = etiquetas.reduce((s, e) => s + e.netoKg, 0);
   const prefijo = orden.cliente.nit ?? '';
 
   const estadoQuery = useEstadoRotuladoAcond(orden.id, producto.id);
   const estado = estadoQuery.data;
-  const canastilla = estado?.canastilla ?? null;
+  // La última etiqueta impresa puede ser la de una canastilla recién cerrada.
+  const ultimaCanastilla = estado?.ultimaCanastilla ?? null;
+  const ultimaEsCanastilla =
+    !!ultimaCanastilla?.cerradaAt && (!ultima || ultimaCanastilla.cerradaAt > ultima.createdAt);
+  const canastilla = estado?.canastilla?.unds ? estado.canastilla : null;
   const capacidad = estado?.undsPorCaja ?? 0;
-  const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
+  const llena = alVacio && !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
+  const bloqueo = !canastilla
+    ? null
+    : canastilla.tiendaId !== tienda.id
+      ? `La canastilla N.º ${canastilla.numero} es de la tienda ${canastilla.tiendaCodigo}. Ciérrala antes de seguir.`
+      : llena
+        ? `La canastilla N.º ${canastilla.numero} está llena (${canastilla.unds}/${capacidad}). Ciérrala para seguir.`
+        : null;
   const cerrarCanastilla = useCerrarCanastillaAcond(orden.id);
   const taraDistinta =
-    alVacio && canastilla?.taraPaquetes != null && Math.abs(Number(taraKg.toFixed(2)) - canastilla.taraPaquetes) > 0.001;
+    canastilla?.taraPaquetes != null && Math.abs(Number(taraKg.toFixed(2)) - canastilla.taraPaquetes) > 0.001;
   // Todos los paquetes de una canastilla llevan la tara de la canastilla.
   useEffect(() => {
     if (canastilla?.taraPaquetes != null) setTara(canastilla.taraPaquetes.toFixed(2));
@@ -328,9 +319,30 @@ export function EmbalajeAcondicionamiento({
       if (exigir('reimprimir')) await imprimirCanastilla(canastSel, true);
       return;
     }
+    if (!alVacio) return;
     if (netoKg <= 0) return;
+    await registrarEtiqueta(false);
+  }
+
+  /** A granel: pesa la caja, registra 1 pieza (sin etiqueta de pieza) y cierra enseguida (2 etiquetas de caja). */
+  async function etiquetarCaja() {
+    if (imprimiendo || cerrarCanastilla.isPending) return;
+    // Caja que quedó abierta (p. ej. falló el cierre): se cierra primero.
+    if (canastilla && canastilla.datos?.empaque === 'A GRANEL' && canastilla.tiendaId === tienda.id) {
+      await cerrar(canastilla.id);
+      return;
+    }
+    if (netoKg <= 0) return;
+    await registrarEtiqueta(true);
+  }
+
+  async function registrarEtiqueta(caja: boolean) {
     if (resumen.data && !resumen.data.activa) {
       setAlerta({ id: Date.now(), texto: 'La orden de acondicionamiento ya está cerrada.' });
+      return;
+    }
+    if (bloqueo) {
+      setAlerta({ id: Date.now(), texto: bloqueo });
       return;
     }
     if (imprimir && !impresora) {
@@ -341,26 +353,13 @@ export function EmbalajeAcondicionamiento({
       setAlerta({ id: Date.now(), texto: 'La orden de traslado no tiene productos trasladados.' });
       return;
     }
-    if (alVacio && canastilla) {
-      if (taraDistinta && canastilla.taraPaquetes != null) {
-        setTara(canastilla.taraPaquetes.toFixed(2));
-        setAlerta({
-          id: Date.now(),
-          texto: `La tara de la canastilla N.º ${canastilla.numero} es ${canastilla.taraPaquetes.toFixed(2)} kg; todos sus paquetes deben llevar la misma tara.`,
-        });
-        return;
-      }
-      if (canastilla.unds > 0 && canastilla.tiendaId !== tienda.id) {
-        setAlerta({
-          id: Date.now(),
-          texto: `La canastilla N.º ${canastilla.numero} es de la tienda ${canastilla.tiendaCodigo}. Ciérrala antes de seguir.`,
-        });
-        return;
-      }
-      if (llena) {
-        setAlerta({ id: Date.now(), texto: `La canastilla N.º ${canastilla.numero} está llena. Ciérrala antes de seguir.` });
-        return;
-      }
+    if (taraDistinta && canastilla?.taraPaquetes != null) {
+      setTara(canastilla.taraPaquetes.toFixed(2));
+      setAlerta({
+        id: Date.now(),
+        texto: `La tara de la canastilla N.º ${canastilla.numero} es ${canastilla.taraPaquetes.toFixed(2)} kg; todos sus paquetes deben llevar la misma tara.`,
+      });
+      return;
     }
     setImprimiendo(true);
     try {
@@ -380,10 +379,9 @@ export function EmbalajeAcondicionamiento({
         impresa: imprimir,
         estacion: equipo.hostname ?? undefined,
       });
-      if (imprimir) {
-        // Al vacío: una etiqueta por paquete (la canastilla lleva la suya al cerrarse).
-        // A granel: dos copias iguales, una para la bolsa y otra para la canastilla.
-        const r = await imprimirEtiqueta(e, alVacio ? 1 : 2).catch(() => ({ ok: false, error: '' }));
+      // La etiqueta de pieza solo se imprime al vacío; a granel sale la etiqueta de caja al cerrar.
+      if (imprimir && !caja) {
+        const r = await imprimirEtiqueta(e).catch(() => ({ ok: false, error: '' }));
         if (!r.ok) {
           setAlerta({
             id: Date.now(),
@@ -391,8 +389,9 @@ export function EmbalajeAcondicionamiento({
           });
         }
       }
-      // Al vacío la canastilla no se cierra sola: el operario la cierra con su botón.
-      if (alVacio) await estadoQuery.refetch();
+      const { data: nuevo } = await estadoQuery.refetch();
+      // A granel: cierra la caja (canastilla) enseguida e imprime sus 2 etiquetas.
+      if (caja && nuevo?.canastilla?.unds) await cerrar(nuevo.canastilla.id);
     } catch (err) {
       setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo registrar la etiqueta.') });
     } finally {
@@ -402,14 +401,21 @@ export function EmbalajeAcondicionamiento({
 
   const canastillaSel = (estado?.canastillas ?? []).find((c) => c.id === seleccionada) ?? null;
   // Al vacío la tabla muestra los paquetes de la canastilla abierta y se vacía al cerrarla
-  // (la canastilla queda con su etiqueta); a granel, cada etiqueta.
-  const filas = etiquetas
-    .filter((e) => e.canastillaNumero == null || !e.canastillaCerrada)
-    .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e }));
-  // Solo se borran desde aquí los paquetes de la canastilla abierta; a granel, desde el módulo Etiquetas.
-  const filaSel = filas.find((f) => f.id === seleccionada)?.e ?? null;
+  // (la canastilla queda con su etiqueta); a granel, cada caja registrada.
+  const filas = [
+    ...etiquetas
+      .filter((e) => e.canastillaNumero == null || (!e.canastillaCerrada && e.empaque !== 'A GRANEL'))
+      .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e })),
+    ...(estado?.canastillas ?? [])
+      .filter((c) => c.datos?.empaque === 'A GRANEL')
+      .map((c) => ({ tipo: 'canastilla' as const, id: c.id, fecha: c.cerradaAt ?? '', c })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  // Solo se borran desde aquí los paquetes de la canastilla abierta; lo demás, desde el módulo Etiquetas.
+  const filaSelFila = filas.find((f) => f.tipo === 'etiqueta' && f.id === seleccionada);
+  const filaSel = filaSelFila?.tipo === 'etiqueta' ? filaSelFila.e : null;
   const borrable = !!filaSel && filaSel.canastillaNumero != null && !filaSel.canastillaCerrada;
-  const totalTabla = filas.reduce((s, f) => s + f.e.netoKg, 0);
+  const etiquetaDeshabilitada =
+    (netoKg <= 0 && !seleccionada) || (!!bloqueo && !seleccionada) || imprimiendo;
 
   return (
     <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_13rem] lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -546,12 +552,18 @@ export function EmbalajeAcondicionamiento({
           </div>
         </div>
 
+        {bloqueo && (
+          <div className="flex shrink-0 items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+            <TriangleAlert className="size-5 shrink-0 text-amber-500" />
+            {bloqueo}
+          </div>
+        )}
+
         {/* Etiquetas hechas */}
         <div className="flex min-h-[18rem] flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
           <div className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Etiquetas <span className="tabular-nums text-foreground">({filas.length})</span> ·{' '}
-              <span className="tabular-nums text-foreground">{kg(totalTabla)}</span> kg
+              Etiquetas <span className="tabular-nums text-foreground">({filas.length})</span>
             </h3>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" checked={imprimir} onChange={(e) => setImprimir(e.target.checked)} className="size-4 accent-[var(--primary)]" />
@@ -592,31 +604,52 @@ export function EmbalajeAcondicionamiento({
                     key={f.id}
                     onClick={() => setSeleccionada((s) => (s === f.id ? null : f.id))}
                     title={
-                      f.e.canastillaNumero != null
-                        ? 'Tocá para reimprimirla o borrarla'
-                        : 'Tocá para reimprimirla (se borra desde el módulo Etiquetas)'
+                      f.tipo === 'canastilla'
+                        ? 'Tocá para reimprimir la etiqueta de la caja'
+                        : f.e.canastillaNumero != null
+                          ? 'Tocá para reimprimirla o borrarla'
+                          : 'Tocá para reimprimirla (se borra desde el módulo Etiquetas)'
                     }
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
                       seleccionada === f.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
                     )}
                   >
-                    <td className="font-semibold">#{f.e.pieza}</td>
-                    <td className="font-mono font-semibold">{f.e.codigo}</td>
-                    <td>{horaDe(f.e.createdAt)}</td>
-                    <td>{f.e.tiendaCodigo}</td>
-                    <td>1</td>
-                    <td className="text-right">{kg(f.e.brutoKg)}</td>
-                    <td className="text-right">{kg(f.e.taraKg)}</td>
-                    <td className="text-right font-bold">{kg(f.e.netoKg)}</td>
+                    {f.tipo === 'canastilla' ? (
+                      <>
+                        <td className="font-semibold">
+                          <span className="inline-flex items-center gap-1">
+                            <Package className="size-4" /> Canast. {f.c.numero}
+                          </span>
+                        </td>
+                        <td className="font-mono font-semibold">{f.c.codigo}</td>
+                        <td>{f.c.cerradaAt ? horaDe(f.c.cerradaAt) : '—'}</td>
+                        <td>{f.c.tiendaCodigo}</td>
+                        <td>{f.c.unds}</td>
+                        <td className="text-right">{kg(f.c.brutoKg ?? 0)}</td>
+                        <td className="text-right">{kg(f.c.taraKg ?? 0)}</td>
+                        <td className="text-right font-bold">{kg(f.c.netoKg)}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="font-semibold">#{f.e.pieza}</td>
+                        <td className="font-mono font-semibold">{f.e.codigo}</td>
+                        <td>{horaDe(f.e.createdAt)}</td>
+                        <td>{f.e.tiendaCodigo}</td>
+                        <td>1</td>
+                        <td className="text-right">{kg(f.e.brutoKg)}</td>
+                        <td className="text-right">{kg(f.e.taraKg)}</td>
+                        <td className="text-right font-bold">{kg(f.e.netoKg)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
             {!filas.length && (
               <p className="p-6 text-center text-sm text-muted-foreground">
-                {alVacio && estado?.ultimaCanastilla
-                  ? `Canastilla N.º ${estado.ultimaCanastilla.numero} cerrada (${estado.ultimaCanastilla.unds} paquetes · ${kg(estado.ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
+                {alVacio && ultimaCanastilla?.cerradaAt
+                  ? `Canastilla N.º ${ultimaCanastilla.numero} cerrada (${ultimaCanastilla.unds} paquetes · ${kg(ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
                   : 'Aún no hay etiquetas de este producto.'}
               </p>
             )}
@@ -626,30 +659,29 @@ export function EmbalajeAcondicionamiento({
 
       {/* Panel de pesaje */}
       <div className="flex min-h-0 flex-col gap-3 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm">
-        {alVacio && (
-          <div
-            className={cn('rounded-lg px-3 py-2', llena ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-muted/50')}
-            title={capacidad ? `Cada canastilla lleva ${capacidad} paquetes (unds x caja del producto).` : undefined}
-          >
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {canastilla ? `Canastilla N.º ${canastilla.numero}` : 'Canastilla'}
-              </span>
-              <span className={cn('text-lg font-bold tabular-nums', llena ? 'text-amber-700' : 'text-foreground')}>
-                {canastilla?.unds ?? 0}/{capacidad || '—'} und
-              </span>
-            </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-background">
-              <div
-                className={cn('h-full rounded-full', llena ? 'bg-amber-500' : 'bg-primary')}
-                style={{ width: `${capacidad ? Math.min(100, ((canastilla?.unds ?? 0) / capacidad) * 100) : 0}%` }}
-              />
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              Neto <b className="tabular-nums text-foreground">{kg(canastilla?.netoKg ?? 0)}</b> kg
-            </div>
+        {/* Canastilla abierta */}
+        <div
+          className={cn('rounded-lg px-3 py-2', llena ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-muted/50')}
+          title={capacidad ? `Cada canastilla al vacío lleva ${capacidad} paquetes (unds x caja del producto).` : undefined}
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {canastilla ? `Canastilla N.º ${canastilla.numero}` : 'Canastilla'}
+            </span>
+            <span className={cn('text-lg font-bold tabular-nums', llena ? 'text-amber-700' : 'text-foreground')}>
+              {canastilla?.unds ?? 0}/{(alVacio ? capacidad : 1) || '—'} und
+            </span>
           </div>
-        )}
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-background">
+            <div
+              className={cn('h-full rounded-full', llena ? 'bg-amber-500' : 'bg-primary')}
+              style={{ width: `${capacidad ? Math.min(100, ((canastilla?.unds ?? 0) / (alVacio ? capacidad : 1)) * 100) : 0}%` }}
+            />
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Neto <b className="tabular-nums text-foreground">{kg(canastilla?.netoKg ?? 0)}</b> kg
+          </div>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <FieldBox label="Tara (kg)">
             <input
@@ -680,23 +712,19 @@ export function EmbalajeAcondicionamiento({
           <p className="-mt-1 text-xs font-medium text-red-600">La tara no coincide con la de la canastilla abierta.</p>
         )}
 
+        {/* Neto: calculado, no se puede digitar */}
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Neto</span>
-          <div className="relative mt-1 flex items-baseline justify-end gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3">
-            <input
-              value={netoTexto}
-              onChange={(e) => setNetoManual(soloDecimal(e.target.value))}
-              onClick={() => setTecladoNeto(true)}
-              inputMode="none"
-              title={
-                alVacio
-                  ? 'Al vacío: el neto es el bruto completo (la tara sale aparte en la etiqueta); también se puede digitar'
-                  : 'Se calcula como bruto − tara; también se puede digitar'
-              }
-              className="w-full min-w-0 bg-transparent text-right text-3xl font-bold tabular-nums lg:text-4xl outline-none xl:text-5xl"
-            />
+          <div
+            title={
+              alVacio
+                ? 'Al vacío: el neto es el bruto completo (la tara de la bolsa sale aparte en la etiqueta)'
+                : 'Se calcula como bruto − tara'
+            }
+            className="mt-1 flex items-baseline justify-end gap-2 rounded-xl border-2 border-primary/40 bg-muted/30 px-4 py-3"
+          >
+            <span className="text-3xl font-bold tabular-nums lg:text-4xl xl:text-5xl">{netoTexto}</span>
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
-            {tecladoNeto && <NumericKeypad value={netoTexto} onChange={setNetoManual} onClose={() => setTecladoNeto(false)} />}
           </div>
         </div>
         {error && <p className="-mt-1 text-xs font-medium text-red-600">{error}</p>}
@@ -705,74 +733,90 @@ export function EmbalajeAcondicionamiento({
           {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
           Leer báscula
         </Button>
-        <Button
-          className="h-14 text-base"
-          onClick={() => void etiquetar()}
-          disabled={(netoKg <= 0 && !seleccionada) || imprimiendo}
-          title={seleccionada ? 'Reimprimir la etiqueta seleccionada' : 'Etiquetar producto'}
-        >
-          {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Barcode className="size-5" />}
-          {seleccionada ? (canastillaSel ? 'Reimprimir canastilla' : 'Reimprimir etiqueta') : alVacio ? 'Etiquetar paquete' : 'Etiquetar pieza'}
-        </Button>
-        {alVacio && (
+        {alVacio ? (
+          <>
+            <Button
+              className="h-14 text-base"
+              onClick={() => void etiquetar()}
+              disabled={etiquetaDeshabilitada}
+              title={seleccionada ? 'Reimprimir la etiqueta seleccionada' : (bloqueo ?? 'Etiquetar producto')}
+            >
+              {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Barcode className="size-5" />}
+              {seleccionada ? (canastillaSel ? 'Reimprimir canastilla' : 'Reimprimir etiqueta') : 'Etiqueta pieza'}
+            </Button>
+            <Button
+              variant="outline"
+              className={cn('h-12 text-base', bloqueo && 'animate-pulse border-amber-500 bg-amber-50 text-amber-900')}
+              onClick={() => canastilla && void cerrar(canastilla.id)}
+              disabled={imprimiendo || cerrarCanastilla.isPending || !canastilla}
+              title={
+                canastilla
+                  ? `Cerrar ya la canastilla N.º ${canastilla.numero} (${canastilla.unds} und) e imprimir su etiqueta`
+                  : 'No hay canastilla abierta'
+              }
+            >
+              {cerrarCanastilla.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
+              Cerrar canastilla
+            </Button>
+          </>
+        ) : seleccionada ? (
+          <Button className="h-14 text-base" onClick={() => void etiquetar()} disabled={imprimiendo}>
+            {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Printer className="size-5" />}
+            {canastillaSel ? 'Reimprimir caja' : 'Reimprimir etiqueta'}
+          </Button>
+        ) : (
           <Button
-            variant="outline"
-            className={cn('h-12 text-base', llena && 'animate-pulse border-amber-500 bg-amber-50 text-amber-900')}
-            onClick={() => canastilla && void cerrar(canastilla.id)}
-            disabled={imprimiendo || cerrarCanastilla.isPending || !canastilla?.unds}
-            title={
-              canastilla?.unds
-                ? `Cerrar ya la canastilla N.º ${canastilla.numero} (${canastilla.unds} und) e imprimir su etiqueta`
-                : 'No hay canastilla abierta'
-            }
+            className="h-14 text-base"
+            onClick={() => void etiquetarCaja()}
+            disabled={imprimiendo || cerrarCanastilla.isPending || netoKg <= 0 || !!bloqueo}
+            title={bloqueo ?? 'Registrar la caja e imprimir sus 2 etiquetas'}
           >
-            {cerrarCanastilla.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
-            Cerrar canastilla
+            {cerrarCanastilla.isPending || imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
+            Registrar caja
           </Button>
         )}
 
         <div className="mt-auto space-y-2">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-muted/50 px-3 py-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Unds</div>
-              <div className="text-xl font-bold tabular-nums">{etiquetas.length}</div>
-            </div>
-            <div className="rounded-lg bg-muted/50 px-3 py-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total neto</div>
-              <div className="text-xl font-bold tabular-nums">{kg(totalNeto)} kg</div>
-            </div>
-          </div>
           <button
             type="button"
-            onClick={() => ultima && exigir('reimprimir') && void reimprimir(ultima)}
-            disabled={!ultima || imprimiendo}
-            title={ultima ? 'Tocá para reimprimir la última etiqueta' : undefined}
+            onClick={() => {
+              if (!exigir('reimprimir')) return;
+              if (ultimaEsCanastilla && ultimaCanastilla) void imprimirCanastilla(ultimaCanastilla, true);
+              else if (ultima) void reimprimir(ultima);
+            }}
+            disabled={(!ultima && !ultimaEsCanastilla) || imprimiendo}
+            title={ultima || ultimaEsCanastilla ? 'Tocá para reimprimir la última etiqueta' : undefined}
             className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
           >
             <span className="min-w-0">
               <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última etiqueta</span>
               <span className="block truncate text-sm tabular-nums">
-                {ultima ? `#${ultima.pieza} · T${ultima.tiendaCodigo} · ${kg(ultima.netoKg)} kg · ${horaDe(ultima.createdAt)}` : '—'}
+                {ultimaEsCanastilla && ultimaCanastilla
+                  ? `Canast. ${ultimaCanastilla.numero} · ${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg · ${horaDe(ultimaCanastilla.cerradaAt!)}`
+                  : ultima
+                    ? `#${ultima.pieza} · ${kg(ultima.netoKg)} kg · ${horaDe(ultima.createdAt)}`
+                    : '—'}
               </span>
             </span>
-            {ultima && <Printer className="size-4 shrink-0 text-muted-foreground" />}
+            {(ultima || ultimaEsCanastilla) && <Printer className="size-4 shrink-0 text-muted-foreground" />}
           </button>
-          {alVacio && estado?.ultimaCanastilla && (
-            <button
-              type="button"
-              onClick={() => estado.ultimaCanastilla && exigir('reimprimir') && void imprimirCanastilla(estado.ultimaCanastilla, true)}
-              title="Tocá para reimprimir la etiqueta de la última canastilla cerrada"
-              className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted"
-            >
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última canastilla</span>
-                <span className="block truncate text-sm tabular-nums">
-                  N.º {estado.ultimaCanastilla.numero} · {estado.ultimaCanastilla.unds} und · {kg(estado.ultimaCanastilla.netoKg)} kg
-                </span>
+          <button
+            type="button"
+            onClick={() => ultimaCanastilla && exigir('reimprimir') && void imprimirCanastilla(ultimaCanastilla, true)}
+            disabled={!ultimaCanastilla}
+            title={ultimaCanastilla ? 'Tocá para reimprimir la etiqueta de la canastilla' : undefined}
+            className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-muted/50"
+          >
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Último empaque</span>
+              <span className="block truncate text-sm tabular-nums">
+                {ultimaCanastilla
+                  ? `Canast. ${ultimaCanastilla.numero} · T${ultimaCanastilla.tiendaCodigo} · ${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg`
+                  : '—'}
               </span>
-              <Printer className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          )}
+            </span>
+            {ultimaCanastilla && <Printer className="size-4 shrink-0 text-muted-foreground" />}
+          </button>
         </div>
       </div>
 

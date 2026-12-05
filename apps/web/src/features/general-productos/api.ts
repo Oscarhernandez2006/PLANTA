@@ -50,3 +50,37 @@ export function useGeneralProductosCliente(clienteId: string | null) {
     refetchInterval: 30000,
   });
 }
+
+export interface ExistenciaOrden {
+  orden: string;
+  unidades: number;
+  kg: number;
+  fechaSacrificio: string | null;
+  fechaProduccion: string | null;
+  fechaVencimiento: string | null;
+}
+
+export interface GeneralProductosProducto {
+  generadoAt: string;
+  clienteId: string;
+  nit: string | null;
+  cliente: string;
+  codigo: string;
+  producto: string;
+  ordenes: ExistenciaOrden[];
+  totalUnidades: number;
+  totalKg: number;
+}
+
+export function useGeneralProductosProducto(clienteId: string, codigo: string) {
+  return useQuery({
+    queryKey: ['inventarios', 'general-productos', clienteId, codigo],
+    queryFn: async () =>
+      (
+        await api.get<GeneralProductosProducto>(
+          `/inventarios/general-productos/${clienteId}/productos/${encodeURIComponent(codigo)}`,
+        )
+      ).data,
+    refetchInterval: 30000,
+  });
+}

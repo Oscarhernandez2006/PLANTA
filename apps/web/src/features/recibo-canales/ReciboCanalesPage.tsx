@@ -398,7 +398,7 @@ export function ReciboCanalesPage() {
               </div>
             )}
 
-            <div className="flex h-[25rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-40 lg:flex-1">
+            <div className="panel-alto flex h-[25rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-40 lg:flex-1">
               <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3">
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   Recibidas <span className="tabular-nums text-foreground">({items.length})</span>

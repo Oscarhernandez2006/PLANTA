@@ -28,6 +28,17 @@ const etiquetaNoDespachada = {
     { OR: [{ canastillaId: null }, { canastilla: despachoActivoONulo }] },
   ],
 };
+// Producto libre: no está en ninguna orden (despacho DC ni traslado OT), ni él ni su canastilla.
+// Lo que ya está en una orden sale del inventario disponible para no confundir.
+const rotuladoLibre = {
+  despacho: { is: null },
+  traslado: { is: null },
+  OR: [{ canastillaId: null }, { canastilla: { despacho: { is: null }, traslado: { is: null } } }],
+};
+const acondLibre = {
+  despacho: { is: null },
+  OR: [{ canastillaId: null }, { canastilla: { despacho: { is: null } } }],
+};
 const despachoCerrado = { despacho: { canalDispatchOrder: { status: DispatchOrderStatus.facturado } } };
 const etiquetaDespachada = { OR: [despachoCerrado, { canastilla: despachoCerrado }] };
 const dcSelect = {
@@ -861,7 +872,7 @@ export class InventariosService {
 
   /** Bodegas (internas del software) de todos los clientes con lo que tiene cada una. */
   async bodegas(ctx: AuthContext) {
-    const [bodegas, canales, productos, acond, despRot, despAcond, despPosta] = await Promise.all([
+    const [bodegas, canales, productos, acond, despRot, despAcond, despPosta, ordRot, ordAcond, ordPosta] = await Promise.all([
       this.prisma.bodega.findMany({
         where: { active: true },
         select: {
@@ -884,13 +895,13 @@ export class InventariosService {
       }),
       this.prisma.rotuladoEtiqueta.groupBy({
         by: ['bodegaId'],
-        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...etiquetaNoDespachada },
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...rotuladoLibre },
         _count: { _all: true },
         _sum: { netoKg: true },
       }),
       this.prisma.acondicionamientoEtiqueta.groupBy({
         by: ['bodegaId'],
-        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...etiquetaNoDespachada },
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...acondLibre },
         _count: { _all: true },
         _sum: { netoKg: true },
       }),
@@ -909,34 +920,53 @@ export class InventariosService {
         where: { plantId: ctx.plantId, receiptOrder: reciboEnInventario, ...despachoCerrado },
         select: { receiptOrder: { select: { bodegaId: true } } },
       }),
+      // En una orden abierta (despacho o traslado): fuera del inventario, solo se ven con "Ver histórico".
+      this.prisma.rotuladoEtiqueta.groupBy({
+        by: ['bodegaId'],
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, NOT: rotuladoLibre, ...etiquetaNoDespachada },
+        _count: { _all: true },
+      }),
+      this.prisma.acondicionamientoEtiqueta.groupBy({
+        by: ['bodegaId'],
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, NOT: acondLibre, ...etiquetaNoDespachada },
+        _count: { _all: true },
+      }),
+      this.prisma.postaReceiptItem.findMany({
+        where: {
+          plantId: ctx.plantId,
+          receiptOrder: reciboEnInventario,
+          despacho: { canalDispatchOrder: { status: DispatchOrderStatus.activo } },
+        },
+        select: { receiptOrder: { select: { bodegaId: true } } },
+      }),
     ]);
     // La canal guarda el nombre de la bodega; se cruza con su cliente.
-    const canalesPor = new Map<string, { n: number; kg: number; despachadas: number; procesadas: number }>();
+    const canalesPor = new Map<string, { n: number; kg: number; despachadas: number; procesadas: number; enOrden: number }>();
     for (const c of canales) {
       const clave = `${c.evento.ordenBeneficio.cliente}|${c.bodega}`;
-      const acc = canalesPor.get(clave) ?? { n: 0, kg: 0, despachadas: 0, procesadas: 0 };
+      const acc = canalesPor.get(clave) ?? { n: 0, kg: 0, despachadas: 0, procesadas: 0, enOrden: 0 };
       if (c.despachoCanal?.canalDispatchOrder.status === DispatchOrderStatus.facturado) {
         acc.despachadas += 1;
       } else if (c.despacho?.dispatchOrder.status === DispatchOrderStatus.facturado) {
         acc.procesadas += 1;
-      } else {
+      } else if (!c.despachoCanal && !c.despacho) {
         acc.n += 1;
         acc.kg += Number(c.pesoKg);
-      }
+      } else acc.enOrden += 1;
       canalesPor.set(clave, acc);
     }
     const subproductosPor = await this.subproductosPorBodega(ctx);
     const [recibidas, posta] = await Promise.all([
       this.canalesRecibidas(ctx, {}, true),
-      this.productosPosta(ctx),
+      this.productosPosta(ctx, { despacho: { is: null } }),
     ]);
     const recibosPor = new Map<
       string,
-      { canales: number; canalesKg: number; despachadas: number; procesadas: number; productos: number; productosKg: number }
+      { canales: number; canalesKg: number; despachadas: number; procesadas: number; enOrden: number; productos: number; productosKg: number }
     >();
     const reciboDe = (bodegaId: string | null) => {
       if (!bodegaId) return null;
-      const acc = recibosPor.get(bodegaId) ?? { canales: 0, canalesKg: 0, despachadas: 0, procesadas: 0, productos: 0, productosKg: 0 };
+      const acc = recibosPor.get(bodegaId) ?? { canales: 0, canalesKg: 0, despachadas: 0, procesadas: 0, enOrden: 0, productos: 0, productosKg: 0 };
       recibosPor.set(bodegaId, acc);
       return acc;
     };
@@ -946,10 +976,10 @@ export class InventariosService {
       const f = this.reciboCanalFila(r);
       if (f.enDespacho?.cerrada) acc.despachadas += 1;
       else if (f.enOrden?.cerrada) acc.procesadas += 1;
-      else {
+      else if (!f.enOrden && !f.enDespacho) {
         acc.canales += 1;
         acc.canalesKg += f.pesoKg;
-      }
+      } else acc.enOrden += 1;
     }
     for (const p of posta) {
       const acc = reciboDe(p.receiptOrder.bodega?.id ?? null);
@@ -979,63 +1009,91 @@ export class InventariosService {
           (despRot.find((x) => x.bodegaId === b.id)?._count._all ?? 0) +
           (despAcond.find((x) => x.bodegaId === b.id)?._count._all ?? 0) +
           despPosta.filter((x) => x.receiptOrder.bodegaId === b.id).length,
+        // Canales y productos en una orden abierta: no suman al inventario disponible.
+        enOrden:
+          (canalesPor.get(clave)?.enOrden ?? 0) +
+          (rc?.enOrden ?? 0) +
+          (ordRot.find((x) => x.bodegaId === b.id)?._count._all ?? 0) +
+          (ordAcond.find((x) => x.bodegaId === b.id)?._count._all ?? 0) +
+          ordPosta.filter((x) => x.receiptOrder.bodegaId === b.id).length,
         subproductos: subproductosPor.get(clave) ?? 0,
       };
     });
   }
 
   /**
-   * Existencias de productos (desposte, acondicionamiento y recibo en posta) aún en planta.
-   * Lo rotulado que ya pasó a acondicionamiento (OC cerrada) no cuenta: se volvió otro producto.
+   * Existencias de productos (desposte, acondicionamiento y recibo en posta) libres en planta:
+   * lo que ya está en una orden (despacho o traslado a proceso) no cuenta.
    */
   private async existenciasProductos(ctx: AuthContext, clienteId?: string) {
     const enBodega = clienteId ? { bodega: { clienteId } } : { bodegaId: { not: null } };
-    const transformado = {
-      transferOrder: { conditioningOrders: { some: { deletedAt: null, status: DispatchOrderStatus.facturado } } },
-    };
     const sel = {
       netoKg: true,
+      fechaSacrificio: true,
+      fechaEmpaque: true,
+      fechaVencimiento: true,
       product: { select: { codigo: true, nombre: true } },
       bodega: { select: { nombre: true, cliente: { select: { id: true, nit: true, concepto: true } } } },
     } as const;
     const [etiquetas, acond, posta] = await Promise.all([
       this.prisma.rotuladoEtiqueta.findMany({
-        where: {
-          plantId: ctx.plantId,
-          deletedAt: null,
-          ...enBodega,
-          ...etiquetaNoDespachada,
-          NOT: { OR: [{ traslado: transformado }, { canastilla: { traslado: transformado } }] },
-        },
-        select: sel,
+        where: { plantId: ctx.plantId, deletedAt: null, ...enBodega, ...rotuladoLibre },
+        select: { ...sel, productionOrder: { select: { opNumber: true } } },
       }),
       this.prisma.acondicionamientoEtiqueta.findMany({
-        where: { plantId: ctx.plantId, deletedAt: null, ...enBodega, ...etiquetaNoDespachada },
-        select: sel,
+        where: { plantId: ctx.plantId, deletedAt: null, ...enBodega, ...acondLibre },
+        select: { ...sel, conditioningOrder: { select: { ocNumber: true } } },
       }),
       this.prisma.postaReceiptItem.findMany({
         where: {
           plantId: ctx.plantId,
           receiptOrder: { ...reciboEnInventario, ...(clienteId ? { bodega: { clienteId } } : {}) },
-          ...despachoActivoONulo,
+          despacho: { is: null },
         },
         select: {
           netoKg: true,
           piezas: true,
+          fechaSacrificio: true,
+          fechaVencimiento: true,
           product: { select: { codigo: true, nombre: true } },
           receiptOrder: {
-            select: { bodega: { select: { nombre: true, cliente: { select: { id: true, nit: true, concepto: true } } } } },
+            select: {
+              receiptNumber: true,
+              processDate: true,
+              bodega: { select: { nombre: true, cliente: { select: { id: true, nit: true, concepto: true } } } },
+            },
           },
         },
       }),
     ]);
     return [
-      ...etiquetas.map((e) => ({ ...e, unidades: 1 })),
-      ...acond.map((e) => ({ ...e, unidades: 1 })),
-      ...posta.map((p) => ({ netoKg: p.netoKg, product: p.product, bodega: p.receiptOrder.bodega, unidades: p.piezas })),
+      ...etiquetas.map((e) => ({ ...e, orden: `OP${e.productionOrder.opNumber}`, unidades: 1 })),
+      ...acond.map((e) => ({ ...e, orden: `OC${e.conditioningOrder.ocNumber}`, unidades: 1 })),
+      ...posta.map((p) => ({
+        netoKg: p.netoKg,
+        product: p.product,
+        bodega: p.receiptOrder.bodega,
+        orden: `RP${p.receiptOrder.receiptNumber}`,
+        fechaSacrificio: p.fechaSacrificio,
+        fechaEmpaque: p.receiptOrder.processDate,
+        fechaVencimiento: p.fechaVencimiento,
+        unidades: p.piezas,
+      })),
     ].flatMap((e) =>
       e.bodega
-        ? [{ cliente: e.bodega.cliente, bodega: e.bodega.nombre, producto: e.product, unidades: e.unidades, kg: Number(e.netoKg) }]
+        ? [
+            {
+              cliente: e.bodega.cliente,
+              bodega: e.bodega.nombre,
+              producto: e.product,
+              orden: e.orden,
+              fechaSacrificio: e.fechaSacrificio,
+              fechaProduccion: e.fechaEmpaque,
+              fechaVencimiento: e.fechaVencimiento,
+              unidades: e.unidades,
+              kg: Number(e.netoKg),
+            },
+          ]
         : [],
     );
   }
@@ -1094,6 +1152,62 @@ export class InventariosService {
       productos,
       totalUnidades: productos.reduce((s, p) => s + p.unidades, 0),
       totalKg: r2(productos.reduce((s, p) => s + p.kg, 0)),
+    };
+  }
+
+  /**
+   * Existencias de un producto de un cliente, agrupadas por orden (OP, OC o RP).
+   * Si una orden tiene piezas con fechas distintas se muestra la más antigua.
+   */
+  async generalProductosClienteProducto(ctx: AuthContext, clienteId: string, codigo: string) {
+    const cliente = await this.prisma.cliente.findUnique({
+      where: { id: clienteId },
+      select: { id: true, nit: true, concepto: true },
+    });
+    if (!cliente) throw new NotFoundException('Cliente no encontrado.');
+    const filas = (await this.existenciasProductos(ctx, clienteId)).filter((f) => f.producto.codigo === codigo);
+    const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    const masAntigua = (a: string | null, b: string | null) => (a && b ? (a < b ? a : b) : (a ?? b));
+    const porOrden = new Map<
+      string,
+      { orden: string; unidades: number; kg: number; fechaSacrificio: string | null; fechaProduccion: string | null; fechaVencimiento: string | null }
+    >();
+    for (const f of filas) {
+      const o = porOrden.get(f.orden);
+      if (!o) {
+        porOrden.set(f.orden, {
+          orden: f.orden,
+          unidades: f.unidades,
+          kg: f.kg,
+          fechaSacrificio: dia(f.fechaSacrificio),
+          fechaProduccion: dia(f.fechaProduccion),
+          fechaVencimiento: dia(f.fechaVencimiento),
+        });
+        continue;
+      }
+      o.unidades += f.unidades;
+      o.kg += f.kg;
+      o.fechaSacrificio = masAntigua(o.fechaSacrificio, dia(f.fechaSacrificio));
+      o.fechaProduccion = masAntigua(o.fechaProduccion, dia(f.fechaProduccion));
+      o.fechaVencimiento = masAntigua(o.fechaVencimiento, dia(f.fechaVencimiento));
+    }
+    const ordenes = [...porOrden.values()]
+      .map((o) => ({ ...o, kg: r2(o.kg) }))
+      .sort(
+        (a, b) =>
+          (a.fechaVencimiento ?? '9999').localeCompare(b.fechaVencimiento ?? '9999') ||
+          a.orden.localeCompare(b.orden, 'es', { numeric: true }),
+      );
+    return {
+      generadoAt: new Date().toISOString(),
+      clienteId: cliente.id,
+      nit: cliente.nit,
+      cliente: cliente.concepto,
+      codigo,
+      producto: filas[0]?.producto.nombre ?? '',
+      ordenes,
+      totalUnidades: ordenes.reduce((s, o) => s + o.unidades, 0),
+      totalKg: r2(ordenes.reduce((s, o) => s + o.kg, 0)),
     };
   }
 

@@ -231,7 +231,7 @@ export function CargarDespachoDialog({
 
             <div>
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cava</p>
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {CAVAS.map((c) => (
                   <button
                     key={c}

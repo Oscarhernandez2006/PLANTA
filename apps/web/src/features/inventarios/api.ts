@@ -166,6 +166,7 @@ export interface BodegaResumen {
   productosKg: number;
   /** Productos de órdenes DC ya cerradas: se ven en el histórico. */
   productosDespachados: number;
+  enOrden: number;
   subproductos: number;
 }
 

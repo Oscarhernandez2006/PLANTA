@@ -175,7 +175,7 @@ export function ClientesView({ destino = null }: { destino?: DestinoProducto | n
         b.canales +
         b.productos +
         (SUBPRODUCTOS_ACTIVO ? b.subproductos : 0) +
-        (verTodo ? b.canalesDespachadas + b.canalesProcesadas + b.productosDespachados : 0);
+        (verTodo ? b.canalesDespachadas + b.canalesProcesadas + b.productosDespachados + b.enOrden : 0);
       const c = m.get(b.clienteId) ?? {
         id: b.clienteId,
         nombre: b.cliente,
@@ -392,8 +392,9 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
     for (const q of queries) {
       const d = q.data;
       if (!d) continue;
-      canales.push(...(verTodo ? d.canales : d.canales.filter((c) => !canalDespachada(c) && !canalProcesada(c))));
-      productos.push(...(verTodo ? d.productos : d.productos.filter((p) => !productoFuera(p))));
+      // Lo que ya está en una orden (despacho, proceso o traslado) sale del inventario; con "Ver histórico" se ve todo.
+      canales.push(...(verTodo ? d.canales : d.canales.filter((c) => !canalDespachada(c) && !canalProcesada(c) && !canalEnOrden(c))));
+      productos.push(...(verTodo ? d.productos : d.productos.filter(productoLibre)));
       // Un subproducto puede quedar asociado a varias bodegas del mismo cliente: se cuenta una vez.
       for (const s of d.subproductos) subs.set(s.id, s);
     }
@@ -544,7 +545,7 @@ function DetalleCliente({ cliente, verTodo, buscar, destino }: { cliente: Client
       </div>
 
       {/* Detalle */}
-      <div className="flex h-[34rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
+      <div className="panel-alto flex h-[34rem] flex-col rounded-xl border border-border bg-card shadow-sm lg:h-auto lg:min-h-[25rem] lg:flex-1">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
           <div className="scrollbar-app flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1">
             {tabs.map((t) => (
