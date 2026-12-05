@@ -281,6 +281,7 @@ export class RemisionService {
       select: {
         codigo: true,
         canastillaId: true,
+        acondCanastillaId: true,
         unds: true,
         netoKg: true,
         product: { select: { nombre: true } },
@@ -292,21 +293,28 @@ export class RemisionService {
           },
         },
         acondEtiqueta: { select: { fechaSacrificio: true, conditioningOrder: { select: { ocNumber: true } } } },
+        acondCanastilla: {
+          select: {
+            conditioningOrder: { select: { ocNumber: true } },
+            etiquetas: { select: { fechaSacrificio: true }, orderBy: { fechaSacrificio: 'asc' }, take: 1 },
+          },
+        },
         postaItem: { select: { lote: true, fechaSacrificio: true, receiptOrder: { select: { receiptNumber: true } } } },
       },
     });
     return items.map((i) => {
       const op = i.etiqueta?.productionOrder.opNumber ?? i.canastilla?.productionOrder.opNumber;
+      const oc = i.acondEtiqueta?.conditioningOrder.ocNumber ?? i.acondCanastilla?.conditioningOrder.ocNumber;
       const lote = op
         ? `OP${op}`
-        : i.acondEtiqueta
-          ? `OC${i.acondEtiqueta.conditioningOrder.ocNumber}`
+        : oc
+          ? `OC${oc}`
           : i.postaItem
             ? i.postaItem.lote?.trim() || `RP${i.postaItem.receiptOrder.receiptNumber}`
             : '—';
       return {
         codigo: i.codigo,
-        tipoCodigo: i.canastillaId ? ('CANASTILLA' as const) : ('PIEZA' as const),
+        tipoCodigo: i.canastillaId || i.acondCanastillaId ? ('CANASTILLA' as const) : ('PIEZA' as const),
         producto: i.product.nombre.toUpperCase(),
         lote,
         unds: i.unds,
@@ -315,6 +323,7 @@ export class RemisionService {
           i.etiqueta?.fechaSacrificio ??
             i.canastilla?.etiquetas[0]?.fechaSacrificio ??
             i.acondEtiqueta?.fechaSacrificio ??
+            i.acondCanastilla?.etiquetas[0]?.fechaSacrificio ??
             i.postaItem?.fechaSacrificio,
         ),
       };

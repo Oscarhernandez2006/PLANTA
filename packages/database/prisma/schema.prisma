@@ -254,6 +254,7 @@ model ClienteTienda {
   canastillas                RotuladoCanastilla[]
   ordenesProduccion          ProductionOrderTienda[]
   etiquetasAcondicionamiento AcondicionamientoEtiqueta[]
+  canastillasAcond           AcondicionamientoCanastilla[]
 
   @@unique([clienteId, codigo])
   @@unique([clienteId, nombre])
@@ -514,6 +515,7 @@ model DispatchProductItem {
   etiquetaId           String?  @unique @map("etiqueta_id") @db.Uuid
   canastillaId         String?  @unique @map("canastilla_id") @db.Uuid
   acondEtiquetaId      String?  @unique @map("acond_etiqueta_id") @db.Uuid
+  acondCanastillaId    String?  @unique @map("acond_canastilla_id") @db.Uuid
   postaItemId          String?  @unique @map("posta_item_id") @db.Uuid
   codigo               String
   productId            String   @map("product_id") @db.Uuid
@@ -538,6 +540,7 @@ model DispatchProductItem {
   etiqueta           RotuladoEtiqueta?          @relation(fields: [etiquetaId], references: [id])
   canastilla         RotuladoCanastilla?        @relation(fields: [canastillaId], references: [id])
   acondEtiqueta      AcondicionamientoEtiqueta? @relation(fields: [acondEtiquetaId], references: [id])
+  acondCanastilla    AcondicionamientoCanastilla? @relation(fields: [acondCanastillaId], references: [id])
   postaItem          PostaReceiptItem?          @relation(fields: [postaItemId], references: [id])
   product            Product                    @relation(fields: [productId], references: [id])
   createdBy          AppUser                    @relation("dispatchProductItemCreatedBy", fields: [createdById], references: [id])
@@ -601,6 +604,7 @@ model ConditioningOrder {
   transferOrder TransferOrder               @relation(fields: [transferOrderId], references: [id])
   createdBy     AppUser                     @relation("conditioningCreatedBy", fields: [createdById], references: [id])
   etiquetas     AcondicionamientoEtiqueta[]
+  canastillas   AcondicionamientoCanastilla[]
 
   @@unique([plantId, ocNumber])
   @@index([plantId, status])
@@ -635,6 +639,8 @@ model AcondicionamientoEtiqueta {
   estacion            String?
   // Diseño con que se imprimió la etiqueta (1 = anterior, 2 = 6x6 de dic-2026).
   diseno              Int       @default(1)
+  // Canastilla (al vacío) en que va el paquete; a granel no lleva.
+  canastillaId        String?   @map("canastilla_id") @db.Uuid
   createdById         String    @map("created_by") @db.Uuid
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -642,6 +648,7 @@ model AcondicionamientoEtiqueta {
 
   plant             Plant                @relation(fields: [plantId], references: [id])
   conditioningOrder ConditioningOrder    @relation(fields: [conditioningOrderId], references: [id])
+  canastilla        AcondicionamientoCanastilla? @relation(fields: [canastillaId], references: [id])
   product           Product              @relation(fields: [productId], references: [id])
   tienda            ClienteTienda        @relation(fields: [tiendaId], references: [id])
   bodega            Bodega?              @relation(fields: [bodegaId], references: [id])
@@ -653,7 +660,39 @@ model AcondicionamientoEtiqueta {
   @@unique([conditioningOrderId, productId, pieza], map: "acond_etiqueta_oc_producto_pieza_key")
   @@index([conditioningOrderId, productId], map: "acond_etiqueta_oc_producto_idx")
   @@index([bodegaId])
+  @@index([canastillaId])
   @@map("acondicionamiento_etiqueta")
+}
+
+// Canastilla de Rotulado Acondicionamiento al vacío: agrupa los paquetes de un producto.
+// Mientras cerradaAt es null sigue abierta (máximo una abierta por orden y producto).
+// Al despacharla salen todos sus paquetes.
+model AcondicionamientoCanastilla {
+  id                  String    @id @default(uuid()) @db.Uuid
+  plantId             String    @map("plant_id") @db.Uuid
+  conditioningOrderId String    @map("conditioning_order_id") @db.Uuid
+  productId           String    @map("product_id") @db.Uuid
+  tiendaId            String    @map("tienda_id") @db.Uuid
+  numero              Int
+  codigo              String    @unique
+  taraKg              Decimal?  @map("tara_kg") @db.Decimal(12, 2)
+  brutoKg             Decimal?  @map("bruto_kg") @db.Decimal(12, 2)
+  netoKg              Decimal?  @map("neto_kg") @db.Decimal(12, 2)
+  unds                Int?
+  cerradaAt           DateTime? @map("cerrada_at") @db.Timestamptz(6)
+  cerradaById         String?   @map("cerrada_by") @db.Uuid
+  diseno              Int       @default(1)
+  createdById         String    @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conditioningOrder ConditioningOrder           @relation(fields: [conditioningOrderId], references: [id])
+  tienda            ClienteTienda               @relation(fields: [tiendaId], references: [id])
+  etiquetas         AcondicionamientoEtiqueta[]
+  despacho          DispatchProductItem?
+
+  @@unique([conditioningOrderId, productId, numero], map: "acond_canastilla_oc_producto_numero_key")
+  @@index([conditioningOrderId, productId, cerradaAt], map: "acond_canastilla_oc_producto_cerrada_idx")
+  @@map("acondicionamiento_canastilla")
 }
 
 // Producto (etiqueta de pieza o canastilla de Rotulado) trasladado a proceso en una O.T.:

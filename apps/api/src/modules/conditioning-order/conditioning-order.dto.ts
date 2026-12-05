@@ -113,6 +113,11 @@ export class QueryEtiquetasAcondDto {
   productId?: string;
 }
 
+export class EstadoRotuladoAcondDto {
+  @IsUUID()
+  productId!: string;
+}
+
 export class BuscarEtiquetaAcondDto {
   @IsString()
   @MaxLength(40)

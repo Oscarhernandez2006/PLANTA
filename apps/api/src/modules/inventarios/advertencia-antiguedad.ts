@@ -6,6 +6,7 @@ type Seleccion = {
   etiquetaId: string | null;
   canastillaId: string | null;
   acondEtiquetaId?: string | null;
+  acondCanastillaId?: string | null;
   postaItemId?: string | null;
   productId: string;
 };
@@ -24,9 +25,13 @@ export async function advertenciaAntiguedad(
           },
           select: { fechaVencimiento: true },
         })
-      : seleccion.acondEtiquetaId
+      : seleccion.acondEtiquetaId || seleccion.acondCanastillaId
         ? await prisma.acondicionamientoEtiqueta.findMany({
-            where: { id: seleccion.acondEtiquetaId, plantId }, select: { fechaVencimiento: true },
+            where: {
+              plantId, deletedAt: null,
+              ...(seleccion.acondEtiquetaId ? { id: seleccion.acondEtiquetaId } : { canastillaId: seleccion.acondCanastillaId }),
+            },
+            select: { fechaVencimiento: true },
           })
         : await prisma.postaReceiptItem.findMany({
             where: { id: seleccion.postaItemId ?? '', plantId }, select: { fechaVencimiento: true },
@@ -53,6 +58,10 @@ export async function advertenciaAntiguedad(
           plantId, productId: seleccion.productId, deletedAt: null, bodega: { clienteId },
           fechaVencimiento: { lt: fecha }, despacho: { is: null },
           ...(seleccion.acondEtiquetaId ? { id: { not: seleccion.acondEtiquetaId } } : {}),
+          AND: [
+            { OR: [{ canastillaId: null }, { canastilla: { despacho: { is: null } } }] },
+            ...(seleccion.acondCanastillaId ? [{ OR: [{ canastillaId: null }, { canastillaId: { not: seleccion.acondCanastillaId } }] }] : []),
+          ],
         },
         orderBy: { fechaVencimiento: 'asc' }, select: { fechaVencimiento: true },
       }),

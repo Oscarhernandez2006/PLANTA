@@ -17,6 +17,7 @@ import {
   BuscarEtiquetaAcondDto,
   CreateConditioningOrderDto,
   CrearEtiquetaAcondDto,
+  EstadoRotuladoAcondDto,
   QueryConditioningOrderDto,
   QueryEtiquetasAcondDto,
 } from './conditioning-order.dto';
@@ -53,8 +54,26 @@ export class ConditioningOrderController {
   borrarEtiqueta(
     @CurrentUser() user: AuthContext,
     @Param('etiquetaId', ParseUUIDPipe) etiquetaId: string,
+    @Query('reabrir') reabrir?: string,
   ) {
-    return this.service.borrarEtiqueta(user, etiquetaId);
+    return this.service.borrarEtiqueta(user, etiquetaId, reabrir === 'true');
+  }
+
+  @Post('canastillas/:canastillaId/cerrar')
+  cerrarCanastilla(
+    @CurrentUser() user: AuthContext,
+    @Param('canastillaId', ParseUUIDPipe) canastillaId: string,
+  ) {
+    return this.service.cerrarCanastilla(user, canastillaId);
+  }
+
+  @Get(':id/rotulado/estado')
+  estado(
+    @CurrentUser() user: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: EstadoRotuladoAcondDto,
+  ) {
+    return this.service.estado(user, id, query.productId);
   }
 
   @Get(':id/resumen')

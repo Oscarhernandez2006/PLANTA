@@ -56,6 +56,7 @@ const itemSelect = {
   codigo: true,
   etiquetaId: true,
   canastillaId: true,
+  acondCanastillaId: true,
   unds: true,
   pesoKg: true,
   taraKg: true,
@@ -70,7 +71,7 @@ const itemSelect = {
 const itemDto = (i: Prisma.DispatchProductItemGetPayload<{ select: typeof itemSelect }>) => ({
   id: i.id,
   codigo: i.codigo,
-  tipo: i.canastillaId ? ('canastilla' as const) : ('pieza' as const),
+  tipo: i.canastillaId || i.acondCanastillaId ? ('canastilla' as const) : ('pieza' as const),
   productoCodigo: i.product.codigo,
   productoNombre: i.product.nombre,
   unds: i.unds,
@@ -144,6 +145,7 @@ export class DespachoPostaService {
         etiquetaId: null,
         canastillaId: null,
         acondEtiquetaId: null,
+        acondCanastillaId: null,
         postaItemId: p.id,
         codigo: etiqueta,
         productId: p.productId,
@@ -173,6 +175,7 @@ export class DespachoPostaService {
           productId: true,
           conditioningOrder: { select: { clienteId: true, ocNumber: true } },
           despacho: dcSelect,
+          canastilla: { select: { numero: true, despacho: dcSelect } },
           product: { select: { codigo: true, nombre: true } },
         },
       });
@@ -181,22 +184,85 @@ export class DespachoPostaService {
         throw new BadRequestException('La etiqueta es de otro cliente.');
       }
       if (e.despacho) throw new ConflictException(`La pieza #${e.pieza} ${ya(e.despacho.canalDispatchOrder.dcNumber)}.`);
+      if (e.canastilla?.despacho) {
+        throw new ConflictException(
+          `El paquete #${e.pieza} va en la canastilla N.º ${e.canastilla.numero}, que ${ya(e.canastilla.despacho.canalDispatchOrder.dcNumber)}.`,
+        );
+      }
       return {
         tipo: 'pieza' as const,
         etiquetaId: null,
         canastillaId: null,
         acondEtiquetaId: e.id,
+        acondCanastillaId: null,
         postaItemId: null,
         codigo: valor,
         productId: e.productId,
         productoCodigo: e.product.codigo,
         productoNombre: e.product.nombre,
         pieza: e.pieza,
-        canastillaNumero: null,
+        canastillaNumero: e.canastilla?.numero ?? null,
         unds: 1,
         netoEtiquetaKg: Number(e.netoKg),
         taraEtiquetaKg: Number(e.taraKg),
         lote: `OC${e.conditioningOrder.ocNumber}`,
+      };
+    }
+
+    // Canastilla de Rotulado Acondicionamiento (al vacío): se despacha con todos sus paquetes.
+    if (tipo === 'acondCanastilla') {
+      const c = await db.acondicionamientoCanastilla.findFirst({
+        where: { codigo: valor, plantId: ctx.plantId },
+        select: {
+          id: true,
+          numero: true,
+          cerradaAt: true,
+          productId: true,
+          unds: true,
+          netoKg: true,
+          taraKg: true,
+          conditioningOrder: { select: { clienteId: true, ocNumber: true } },
+          despacho: dcSelect,
+          etiquetas: {
+            where: { deletedAt: null, despacho: { isNot: null } },
+            select: { pieza: true, despacho: dcSelect },
+            take: 1,
+          },
+        },
+      });
+      if (!c) throw new NotFoundException(`No se encontró la canastilla ${valor}.`);
+      if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} aún no está cerrada.`);
+      if (c.conditioningOrder.clienteId !== dc.clienteId) {
+        throw new BadRequestException('La canastilla es de otro cliente.');
+      }
+      if (c.despacho) throw new ConflictException(`La canastilla ${ya(c.despacho.canalDispatchOrder.dcNumber)}.`);
+      const paquete = c.etiquetas[0];
+      if (paquete?.despacho) {
+        throw new ConflictException(
+          `El paquete #${paquete.pieza} de esta canastilla ${ya(paquete.despacho.canalDispatchOrder.dcNumber)}.`,
+        );
+      }
+      const product = await db.product.findUniqueOrThrow({
+        where: { id: c.productId },
+        select: { codigo: true, nombre: true },
+      });
+      return {
+        tipo: 'canastilla' as const,
+        etiquetaId: null,
+        canastillaId: null,
+        acondEtiquetaId: null,
+        acondCanastillaId: c.id,
+        postaItemId: null,
+        codigo: valor,
+        productId: c.productId,
+        productoCodigo: product.codigo,
+        productoNombre: product.nombre,
+        pieza: null,
+        canastillaNumero: c.numero,
+        unds: c.unds ?? 0,
+        netoEtiquetaKg: Number(c.netoKg ?? 0),
+        taraEtiquetaKg: Number(c.taraKg ?? 0),
+        lote: `OC${c.conditioningOrder.ocNumber}`,
       };
     }
 
@@ -247,6 +313,7 @@ export class DespachoPostaService {
         etiquetaId: null,
         canastillaId: c.id,
         acondEtiquetaId: null,
+        acondCanastillaId: null,
         postaItemId: null,
         codigo: valor,
         productId: c.productId,
@@ -297,6 +364,7 @@ export class DespachoPostaService {
       etiquetaId: e.id,
       canastillaId: null,
       acondEtiquetaId: null,
+      acondCanastillaId: null,
       postaItemId: null,
       codigo: valor,
       productId: e.productId,
@@ -374,6 +442,7 @@ export class DespachoPostaService {
                   etiquetaId: info.etiquetaId,
                   canastillaId: info.canastillaId,
                   acondEtiquetaId: info.acondEtiquetaId,
+                  acondCanastillaId: info.acondCanastillaId,
                   postaItemId: info.postaItemId,
                   codigo: info.codigo,
                   productId: info.productId,

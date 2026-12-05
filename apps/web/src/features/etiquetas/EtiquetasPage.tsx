@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { formatOP } from '../registrar/orden-produccion-api';
+import { formatOC } from '../registrar/orden-acondicionamiento-api';
 import { kg } from '../inventarios/BodegasTab';
 import { TrazabilidadEtiquetaDialog } from '../inventarios/TrazabilidadEtiquetaDialog';
 import { useBuscarEtiqueta } from '../inventarios/api';
@@ -102,7 +103,8 @@ export function EtiquetasPage() {
         {esCanastilla ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              <span className="font-semibold">Canastilla {data.canastilla?.numero}</span> · {formatOP(data.canastilla?.opNumber ?? 0)} ·{' '}
+              <span className="font-semibold">Canastilla {data.canastilla?.numero}</span> ·{' '}
+              {data.canastilla?.ocNumber != null ? formatOC(data.canastilla.ocNumber) : formatOP(data.canastilla?.opNumber ?? 0)} ·{' '}
               {data.canastilla?.productoCodigo} - {data.canastilla?.productoNombre}
               <p className="text-xs text-muted-foreground">
                 Elige la pieza que quieres ver ({data.piezas.filter((p) => !p.eliminada).length} activas de {data.piezas.length}).

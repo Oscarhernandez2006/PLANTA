@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isAxiosError } from 'axios';
-import { Barcode, Check, Gauge, LoaderCircle, Printer, Trash2, TriangleAlert } from 'lucide-react';
+import { Barcode, Check, Gauge, LoaderCircle, Package, Printer, Trash2, TriangleAlert } from 'lucide-react';
 import { useBascula } from '@/components/bascula/Bascula';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { NumericKeypad } from '@/components/keyboard/NumericKeypad';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { printRaw } from '@/lib/device';
 import { usePermiso } from '@/lib/permisos';
 import { cn, plantToday as today, soloDecimal } from '@/lib/utils';
@@ -14,9 +15,12 @@ import { useDevice } from '../device/device-context';
 import {
   formatOC,
   useBorrarEtiquetaAcond,
+  useCerrarCanastillaAcond,
   useCrearEtiquetaAcond,
+  useEstadoRotuladoAcond,
   useEtiquetasAcond,
   useResumenAcondicionamiento,
+  type CanastillaAcond,
   type EtiquetaAcond,
   type OrdenAcondicionamiento,
 } from '../registrar/orden-acondicionamiento-api';
@@ -49,7 +53,10 @@ const mensajeApi = (err: unknown, porDefecto: string) => {
 };
 
 /** Datos de una etiqueta de acondicionamiento (mismo formato que la de desposte). */
-export function datosEtiquetaAcond(e: EtiquetaAcond, ocNumber: number): EtiquetaDesposteDatos {
+export function datosEtiquetaAcond(
+  e: EtiquetaAcond & { canastilla?: { numero: number; unds: number } | null },
+  ocNumber: number,
+): EtiquetaDesposteDatos {
   return {
     tienda: e.tiendaCodigo,
     tiendaNombre: e.tiendaNombre,
@@ -69,6 +76,8 @@ export function datosEtiquetaAcond(e: EtiquetaAcond, ocNumber: number): Etiqueta
     diseno: e.diseno,
     // Bruto = neto + tara: la etiqueta muestra tara, bruto y neto igual que la de desposte.
     taraKg: e.taraKg,
+    // Código de una canastilla cerrada (reimpresión): pieza = unds, con su tara y bruto.
+    ...(e.canastilla ? { canastilla: { numero: e.canastilla.numero, taraKg: e.taraKg, brutoKg: e.brutoKg } } : {}),
   };
 }
 
@@ -108,6 +117,40 @@ function guardarRef(ordenId: string, valor: string) {
 
 export function zplEtiquetaAcond(e: EtiquetaAcond, ocNumber: number, logo: string, copias = 1) {
   return generarEtiquetaDesposteZpl(datosEtiquetaAcond(e, ocNumber), logo, copias);
+}
+
+/** Etiqueta de la canastilla cerrada (al vacío): unds, neto total, tara y bruto. */
+export function zplCanastillaAcond(
+  c: CanastillaAcond,
+  producto: { codigo: string; nombre: string },
+  ocNumber: number,
+  logo: string,
+  copias = 1,
+) {
+  if (!c.datos) return null;
+  return generarEtiquetaDesposteZpl(
+    {
+      tienda: c.tiendaCodigo,
+      tiendaNombre: c.tiendaNombre,
+      lote: formatOC(ocNumber),
+      productoCodigo: producto.codigo,
+      productoNombre: producto.nombre,
+      empaque: c.datos.empaque,
+      pieza: c.unds,
+      netoKg: c.netoKg,
+      sacrificio: c.datos.fechaSacrificio,
+      produccion: c.datos.fechaEmpaque,
+      vencimiento: c.datos.fechaVencimiento ?? c.datos.fechaEmpaque,
+      conservacion: c.datos.conservacion,
+      temperatura: c.datos.temperatura,
+      ref: c.datos.ref ?? '',
+      codigo: c.codigo,
+      canastilla: { numero: c.numero, taraKg: c.taraKg ?? 0, brutoKg: c.brutoKg ?? c.netoKg },
+      diseno: c.diseno,
+    },
+    logo,
+    copias,
+  );
 }
 
 export function EmbalajeAcondicionamiento({
@@ -178,12 +221,74 @@ export function EmbalajeAcondicionamiento({
 
   const taraKg = Number(tara.replace(',', '.')) || 0;
   const brutoKg = Number(bruto.replace(',', '.')) || 0;
-  const netoCalculado = Math.max(brutoKg - taraKg, 0);
+  // Al vacío el neto es el bruto completo (la tara de la canastilla sale aparte en la etiqueta).
+  const netoCalculado = alVacio ? brutoKg : Math.max(brutoKg - taraKg, 0);
   const netoTexto = netoManual ?? netoCalculado.toFixed(2);
   const netoKg = netoManual !== null ? Number(netoManual) || 0 : netoCalculado;
   const ultima = etiquetas[0] ?? null;
   const totalNeto = etiquetas.reduce((s, e) => s + e.netoKg, 0);
   const prefijo = orden.cliente.nit ?? '';
+
+  const estadoQuery = useEstadoRotuladoAcond(orden.id, producto.id);
+  const estado = estadoQuery.data;
+  const canastilla = estado?.canastilla ?? null;
+  const capacidad = estado?.undsPorCaja ?? 0;
+  const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
+  const cerrarCanastilla = useCerrarCanastillaAcond(orden.id);
+  const taraDistinta =
+    alVacio && canastilla?.taraPaquetes != null && Math.abs(Number(taraKg.toFixed(2)) - canastilla.taraPaquetes) > 0.001;
+  // Todos los paquetes de una canastilla llevan la tara de la canastilla.
+  useEffect(() => {
+    if (canastilla?.taraPaquetes != null) setTara(canastilla.taraPaquetes.toFixed(2));
+  }, [canastilla?.id, canastilla?.taraPaquetes]);
+  const [confirmarBorrado, setConfirmarBorrado] = useState<EtiquetaAcond | null>(null);
+
+  function borrar(etiquetaId: string, reabrir: boolean) {
+    borrarEtiqueta.mutate(
+      { etiquetaId, reabrir },
+      {
+        onSuccess: () => {
+          setSeleccionada(null);
+          setConfirmarBorrado(null);
+        },
+        onError: (err) => {
+          setConfirmarBorrado(null);
+          setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo borrar la etiqueta.') });
+        },
+      },
+    );
+  }
+
+  async function imprimirCanastilla(c: CanastillaAcond, reimpresion = false) {
+    if (!impresora) {
+      setAlerta({ id: Date.now(), texto: SIN_IMPRESORA });
+      return;
+    }
+    try {
+      const logo = await obtenerLogoEtiquetaZpl();
+      // Dos etiquetas al cerrar (una a cada lado de la canastilla); una al reimprimir.
+      const zpl = zplCanastillaAcond(c, producto, orden.ocNumber, logo, reimpresion ? 1 : 2);
+      if (!zpl) return;
+      const r = await printRaw(impresora, zpl);
+      setAlerta({
+        id: Date.now(),
+        texto: r.ok
+          ? `Canastilla N.º ${c.numero} ${reimpresion ? 'reimpresa' : 'cerrada: 2 etiquetas impresas'}.`
+          : r.error || 'No se pudo imprimir la etiqueta de la canastilla.',
+      });
+    } catch {
+      setAlerta({ id: Date.now(), texto: 'No se pudo enviar la etiqueta de la canastilla a la impresora.' });
+    }
+  }
+
+  async function cerrar(canastillaId: string) {
+    try {
+      const c = await cerrarCanastilla.mutateAsync(canastillaId);
+      await imprimirCanastilla(c);
+    } catch (err) {
+      setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo cerrar la canastilla.') });
+    }
+  }
 
   async function imprimirEtiqueta(e: EtiquetaAcond, copias = 1) {
     const logo = await obtenerLogoEtiquetaZpl();
@@ -230,6 +335,27 @@ export function EmbalajeAcondicionamiento({
       setAlerta({ id: Date.now(), texto: 'La orden de traslado no tiene productos trasladados.' });
       return;
     }
+    if (alVacio && canastilla) {
+      if (taraDistinta && canastilla.taraPaquetes != null) {
+        setTara(canastilla.taraPaquetes.toFixed(2));
+        setAlerta({
+          id: Date.now(),
+          texto: `La tara de la canastilla N.º ${canastilla.numero} es ${canastilla.taraPaquetes.toFixed(2)} kg; todos sus paquetes deben llevar la misma tara.`,
+        });
+        return;
+      }
+      if (canastilla.unds > 0 && canastilla.tiendaId !== tienda.id) {
+        setAlerta({
+          id: Date.now(),
+          texto: `La canastilla N.º ${canastilla.numero} es de la tienda ${canastilla.tiendaCodigo}. Ciérrala antes de seguir.`,
+        });
+        return;
+      }
+      if (llena) {
+        setAlerta({ id: Date.now(), texto: `La canastilla N.º ${canastilla.numero} está llena. Ciérrala antes de seguir.` });
+        return;
+      }
+    }
     setImprimiendo(true);
     try {
       const e = await crearEtiqueta.mutateAsync({
@@ -245,18 +371,25 @@ export function EmbalajeAcondicionamiento({
         fechaEmpaque: empaque,
         fechaVencimiento: dias > 0 ? vencimiento : undefined,
         ref: ref || undefined,
-                impresa: imprimir,
+        impresa: imprimir,
         estacion: equipo.hostname ?? undefined,
       });
       if (imprimir) {
-        // Dos copias iguales: una para la bolsa del producto y otra para la canastilla.
-        const r = await imprimirEtiqueta(e, 2).catch(() => ({ ok: false, error: '' }));
+        // Al vacío: una etiqueta por paquete (la canastilla lleva la suya al cerrarse).
+        // A granel: dos copias iguales, una para la bolsa y otra para la canastilla.
+        const r = await imprimirEtiqueta(e, alVacio ? 1 : 2).catch(() => ({ ok: false, error: '' }));
         if (!r.ok) {
           setAlerta({
             id: Date.now(),
             texto: `La pieza #${e.pieza} quedó registrada pero no se imprimió${r.error ? `: ${r.error}` : ''}. Selecciónala en la tabla y presiona etiquetar para reimprimir.`,
           });
         }
+      }
+      if (alVacio) {
+        // Al completar las unds x caja la canastilla se cierra sola e imprime su etiqueta.
+        const nuevo = (await estadoQuery.refetch()).data;
+        const c = nuevo?.canastilla;
+        if (c && nuevo && c.unds >= nuevo.undsPorCaja) await cerrar(c.id);
       }
     } catch (err) {
       setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo registrar la etiqueta.') });
@@ -418,13 +551,14 @@ export function EmbalajeAcondicionamiento({
                 variant="outline"
                 className="ml-auto h-9 border-red-200 text-red-700 hover:bg-red-50"
                 disabled={borrarEtiqueta.isPending}
-                onClick={() =>
-                  exigir('eliminar') &&
-                  borrarEtiqueta.mutate(filaSel.id, {
-                    onSuccess: () => setSeleccionada(null),
-                    onError: (err) => setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo borrar la etiqueta.') }),
-                  })
-                }
+                onClick={() => {
+                  if (!exigir('eliminar')) return;
+                  if (filaSel.canastillaCerrada) {
+                    setConfirmarBorrado(filaSel);
+                    return;
+                  }
+                  borrar(filaSel.id, false);
+                }}
               >
                 <Trash2 className="size-4" />
                 Borrar #{filaSel.pieza}
@@ -439,6 +573,7 @@ export function EmbalajeAcondicionamiento({
                   <th>Código de barras</th>
                   <th>Hora</th>
                   <th>Tienda</th>
+                  <th>Canast.</th>
                   <th className="text-right">Bruto</th>
                   <th className="text-right">Tara</th>
                   <th className="text-right">Neto</th>
@@ -459,6 +594,7 @@ export function EmbalajeAcondicionamiento({
                     <td className="font-mono font-semibold">{e.codigo}</td>
                     <td>{horaDe(e.createdAt)}</td>
                     <td>{e.tiendaCodigo}</td>
+                    <td>{e.canastillaNumero ?? '—'}</td>
                     <td className="text-right">{kg(e.brutoKg)}</td>
                     <td className="text-right">{kg(e.taraKg)}</td>
                     <td className="text-right font-bold">{kg(e.netoKg)}</td>
@@ -473,6 +609,30 @@ export function EmbalajeAcondicionamiento({
 
       {/* Panel de pesaje */}
       <div className="flex min-h-0 flex-col gap-3 overflow-auto rounded-xl border border-border bg-card p-4 shadow-sm">
+        {alVacio && (
+          <div
+            className={cn('rounded-lg px-3 py-2', llena ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-muted/50')}
+            title={capacidad ? `Cada canastilla lleva ${capacidad} paquetes (unds x caja del producto).` : undefined}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {canastilla ? `Canastilla N.º ${canastilla.numero}` : 'Canastilla'}
+              </span>
+              <span className={cn('text-lg font-bold tabular-nums', llena ? 'text-amber-700' : 'text-foreground')}>
+                {canastilla?.unds ?? 0}/{capacidad || '—'} und
+              </span>
+            </div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-background">
+              <div
+                className={cn('h-full rounded-full', llena ? 'bg-amber-500' : 'bg-primary')}
+                style={{ width: `${capacidad ? Math.min(100, ((canastilla?.unds ?? 0) / capacidad) * 100) : 0}%` }}
+              />
+            </div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              Neto <b className="tabular-nums text-foreground">{kg(canastilla?.netoKg ?? 0)}</b> kg
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <FieldBox label="Tara (kg)">
             <input
@@ -480,7 +640,10 @@ export function EmbalajeAcondicionamiento({
               onChange={(e) => setTara(soloDecimal(e.target.value))}
               onClick={() => setTecladoTara(true)}
               inputMode="none"
-              className="h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none"
+              className={cn(
+                'h-10 w-full bg-transparent text-center text-xl font-bold tabular-nums lg:text-2xl outline-none',
+                taraDistinta && 'text-red-600',
+              )}
             />
             {tecladoTara && <NumericKeypad value={tara} onChange={setTara} onClose={() => setTecladoTara(false)} />}
           </FieldBox>
@@ -496,6 +659,9 @@ export function EmbalajeAcondicionamiento({
             {tecladoBruto && <NumericKeypad value={bruto} onChange={setBruto} onClose={() => setTecladoBruto(false)} />}
           </FieldBox>
         </div>
+        {taraDistinta && (
+          <p className="-mt-1 text-xs font-medium text-red-600">La tara no coincide con la de la canastilla abierta.</p>
+        )}
 
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Neto</span>
@@ -505,7 +671,11 @@ export function EmbalajeAcondicionamiento({
               onChange={(e) => setNetoManual(soloDecimal(e.target.value))}
               onClick={() => setTecladoNeto(true)}
               inputMode="none"
-              title="Se calcula como bruto − tara; también se puede digitar"
+              title={
+                alVacio
+                  ? 'Al vacío: el neto es el bruto completo (la tara sale aparte en la etiqueta); también se puede digitar'
+                  : 'Se calcula como bruto − tara; también se puede digitar'
+              }
               className="w-full min-w-0 bg-transparent text-right text-3xl font-bold tabular-nums lg:text-4xl outline-none xl:text-5xl"
             />
             <span className="text-xl font-semibold text-muted-foreground">kg</span>
@@ -525,8 +695,24 @@ export function EmbalajeAcondicionamiento({
           title={seleccionada ? 'Reimprimir la etiqueta seleccionada' : 'Etiquetar producto'}
         >
           {imprimiendo ? <LoaderCircle className="size-5 animate-spin" /> : <Barcode className="size-5" />}
-          {seleccionada ? 'Reimprimir etiqueta' : 'Etiquetar pieza'}
+          {seleccionada ? 'Reimprimir etiqueta' : alVacio ? 'Etiquetar paquete' : 'Etiquetar pieza'}
         </Button>
+        {alVacio && (
+          <Button
+            variant="outline"
+            className={cn('h-12 text-base', llena && 'animate-pulse border-amber-500 bg-amber-50 text-amber-900')}
+            onClick={() => canastilla && void cerrar(canastilla.id)}
+            disabled={imprimiendo || cerrarCanastilla.isPending || !canastilla?.unds}
+            title={
+              canastilla?.unds
+                ? `Cerrar ya la canastilla N.º ${canastilla.numero} (${canastilla.unds} und) e imprimir su etiqueta`
+                : 'No hay canastilla abierta'
+            }
+          >
+            {cerrarCanastilla.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <Package className="size-5" />}
+            Cerrar canastilla
+          </Button>
+        )}
 
         <div className="mt-auto space-y-2">
           <div className="grid grid-cols-2 gap-2">
@@ -554,8 +740,48 @@ export function EmbalajeAcondicionamiento({
             </span>
             {ultima && <Printer className="size-4 shrink-0 text-muted-foreground" />}
           </button>
+          {alVacio && estado?.ultimaCanastilla && (
+            <button
+              type="button"
+              onClick={() => estado.ultimaCanastilla && exigir('reimprimir') && void imprimirCanastilla(estado.ultimaCanastilla, true)}
+              title="Tocá para reimprimir la etiqueta de la última canastilla cerrada"
+              className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted"
+            >
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última canastilla</span>
+                <span className="block truncate text-sm tabular-nums">
+                  N.º {estado.ultimaCanastilla.numero} · {estado.ultimaCanastilla.unds} und · {kg(estado.ultimaCanastilla.netoKg)} kg
+                </span>
+              </span>
+              <Printer className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </div>
       </div>
+
+      {confirmarBorrado && (
+        <Dialog open onClose={() => setConfirmarBorrado(null)} title="¿Borrar esta etiqueta?" className="max-w-lg">
+          <div className="space-y-4">
+            <p className="text-base">
+              El paquete <b>#{confirmarBorrado.pieza}</b> ({kg(confirmarBorrado.netoKg)} kg) está en la{' '}
+              <b>canastilla N.º {confirmarBorrado.canastillaNumero}</b>, que ya estaba cerrada.
+            </p>
+            <p className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+              Si lo borras, la canastilla N.º {confirmarBorrado.canastillaNumero} se reabre: habrá que cerrarla de nuevo y
+              reimprimir su etiqueta.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirmarBorrado(null)}>
+                No
+              </Button>
+              <Button variant="destructive" disabled={borrarEtiqueta.isPending} onClick={() => borrar(confirmarBorrado.id, true)}>
+                <Trash2 className="size-4" />
+                {borrarEtiqueta.isPending ? 'Borrando…' : 'Sí, borrar'}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

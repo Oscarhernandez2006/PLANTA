@@ -820,7 +820,7 @@ export function useEliminarEtiqueta() {
 export interface EtiquetaPorCodigo {
   tipo: 'pieza' | 'acondicionamiento' | 'canastilla';
   codigo: string;
-  canastilla?: { numero: number; opNumber: number; productoCodigo: string; productoNombre: string };
+  canastilla?: { numero: number; opNumber: number | null; ocNumber: number | null; productoCodigo: string; productoNombre: string };
   piezas: {
     id: string;
     codigo: string | null;

@@ -129,6 +129,66 @@ export interface EtiquetaAcond {
   bodega: string | null;
   usuario: string;
   createdAt: string;
+  /** Canastilla (al vacío) donde va el paquete. */
+  canastillaNumero: number | null;
+  canastillaCerrada: boolean;
+}
+
+export interface CanastillaAcond {
+  id: string;
+  numero: number;
+  codigo: string;
+  tiendaId: string;
+  tiendaCodigo: string;
+  tiendaNombre: string;
+  unds: number;
+  netoKg: number;
+  /** Tara con que se pesaron sus paquetes. */
+  taraPaquetes: number | null;
+  taraKg: number | null;
+  brutoKg: number | null;
+  cerrada: boolean;
+  cerradaAt: string | null;
+  diseno: number;
+  datos: {
+    empaque: string;
+    conservacion: string;
+    temperatura: string;
+    fechaSacrificio: string;
+    fechaEmpaque: string;
+    fechaVencimiento: string | null;
+    ref: string | null;
+  } | null;
+}
+
+export interface EstadoRotuladoAcond {
+  activa: boolean;
+  /** Paquetes por canastilla (Unds x caja del producto). */
+  undsPorCaja: number;
+  canastilla: CanastillaAcond | null;
+  ultimaCanastilla: CanastillaAcond | null;
+}
+
+export function useEstadoRotuladoAcond(ocId: string, productId?: string) {
+  return useQuery({
+    queryKey: ['conditioning-orders', ocId, 'estado', productId],
+    queryFn: async () =>
+      (
+        await api.get<EstadoRotuladoAcond>(`/conditioning-orders/${ocId}/rotulado/estado`, {
+          params: { productId },
+        })
+      ).data,
+    enabled: !!productId,
+  });
+}
+
+export function useCerrarCanastillaAcond(ocId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (canastillaId: string) =>
+      (await api.post<CanastillaAcond>(`/conditioning-orders/canastillas/${canastillaId}/cerrar`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['conditioning-orders', ocId] }),
+  });
 }
 
 export interface CrearEtiquetaAcondInput {
@@ -173,8 +233,8 @@ export function useCrearEtiquetaAcond(ocId: string) {
 export function useBorrarEtiquetaAcond(ocId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (etiquetaId: string) =>
-      (await api.delete(`/conditioning-orders/etiquetas/${etiquetaId}`)).data,
+    mutationFn: async ({ etiquetaId, reabrir }: { etiquetaId: string; reabrir?: boolean }) =>
+      (await api.delete(`/conditioning-orders/etiquetas/${etiquetaId}`, { params: reabrir ? { reabrir: 'true' } : {} })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['conditioning-orders', ocId] }),
   });
 }
@@ -199,6 +259,8 @@ export interface OrigenAcond {
 }
 
 export interface EtiquetaAcondEncontrada extends EtiquetaAcond {
+  /** Si el código es de una canastilla (al vacío): su número y paquetes. */
+  canastilla: { numero: number; unds: number } | null;
   ocNumber: number;
   otNumber: number;
   cliente: string;

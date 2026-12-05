@@ -283,7 +283,7 @@ export class TransferOrderService {
     const ordenSelect = { select: { clienteId: true } } as const;
     const ya = (otNumber: number) => `ya est\u00e1 en la orden de traslado ${formatOT(otNumber)}`;
     const tipo = await tipoCodigoBarras(db, ctx.plantId, valor);
-    if (tipo === 'acondicionamiento') {
+    if (tipo === 'acondicionamiento' || tipo === 'acondCanastilla') {
       throw new BadRequestException('Ese código es de una etiqueta de Acondicionamiento; no se traslada.');
     }
 

@@ -22,7 +22,6 @@ const despachoActivoONulo = {
     { despacho: { canalDispatchOrder: { status: DispatchOrderStatus.activo } } },
   ],
 };
-const noDespachado = despachoActivoONulo;
 const etiquetaNoDespachada = {
   AND: [
     despachoActivoONulo,
@@ -118,7 +117,7 @@ export class InventariosService {
         },
       }),
       this.prisma.acondicionamientoEtiqueta.findMany({
-        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...noDespachado },
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...etiquetaNoDespachada },
         select: {
           netoKg: true,
           conservacion: true,
@@ -891,7 +890,7 @@ export class InventariosService {
       }),
       this.prisma.acondicionamientoEtiqueta.groupBy({
         by: ['bodegaId'],
-        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...noDespachado },
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...etiquetaNoDespachada },
         _count: { _all: true },
         _sum: { netoKg: true },
       }),
@@ -903,7 +902,7 @@ export class InventariosService {
       }),
       this.prisma.acondicionamientoEtiqueta.groupBy({
         by: ['bodegaId'],
-        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...despachoCerrado },
+        where: { plantId: ctx.plantId, deletedAt: null, bodegaId: { not: null }, ...etiquetaDespachada },
         _count: { _all: true },
       }),
       this.prisma.postaReceiptItem.findMany({
@@ -1139,6 +1138,7 @@ export class InventariosService {
             select: { ocNumber: true, transferOrder: { select: { otNumber: true } } },
           },
           despacho: dcSelect,
+          canastilla: { select: { numero: true, despacho: dcSelect } },
         },
       }),
       this.prisma.subproductoItem.findMany({
@@ -1326,7 +1326,7 @@ export class InventariosService {
           productoNombre: e.product.nombre,
           tiendaCodigo: e.tienda.codigo,
           tienda: e.tienda.nombre,
-          canastilla: null,
+          canastilla: e.canastilla?.numero ?? null,
           netoKg: Number(e.netoKg),
           conservacion: e.conservacion,
           sobrante: false,
@@ -1339,7 +1339,7 @@ export class InventariosService {
           trasladoOt: null,
           transformadoOc: null,
           origenOt: e.conditioningOrder.transferOrder.otNumber,
-          ...dcDe(e.despacho),
+          ...dcDe(e.despacho ?? e.canastilla?.despacho),
           rpNumber: null,
           lote: `OC${e.conditioningOrder.ocNumber}`,
           etiquetadoPor: e.createdBy.fullName,
@@ -1865,7 +1865,12 @@ export class InventariosService {
         OR: [
           { etiqueta: { productionOrderId: { in: opIds } } },
           { canastilla: { productionOrderId: { in: opIds } } },
-          ...(ocIds.length ? [{ acondEtiqueta: { conditioningOrderId: { in: ocIds } } }] : []),
+          ...(ocIds.length
+            ? [
+                { acondEtiqueta: { conditioningOrderId: { in: ocIds } } },
+                { acondCanastilla: { conditioningOrderId: { in: ocIds } } },
+              ]
+            : []),
         ],
         canalDispatchOrder: { deletedAt: null },
       },
@@ -1880,6 +1885,7 @@ export class InventariosService {
         etiquetaId: true,
         canastillaId: true,
         acondEtiqueta: { select: { conditioningOrderId: true } },
+        acondCanastilla: { select: { conditioningOrderId: true } },
         product: { select: { codigo: true, nombre: true } },
         canalDispatchOrder: {
           select: {
@@ -2002,9 +2008,9 @@ export class InventariosService {
             productoNombre: d.product.nombre,
             unds: d.unds,
             netoKg: Number(d.netoKg),
-            origen: d.acondEtiquetaId ? ('acondicionamiento' as const) : ('desposte' as const),
-            deEstaCanal: d.acondEtiqueta
-              ? ocsDeCanal.has(d.acondEtiqueta.conditioningOrderId)
+            origen: d.acondEtiqueta || d.acondCanastilla ? ('acondicionamiento' as const) : ('desposte' as const),
+            deEstaCanal: d.acondEtiqueta || d.acondCanastilla
+              ? ocsDeCanal.has((d.acondEtiqueta ?? d.acondCanastilla)!.conditioningOrderId)
               : itemDeCanal(d),
             at: d.createdAt.toISOString(),
             operario: operarios.find((u) => u.id === d.createdById)?.fullName ?? '—',
@@ -2120,14 +2126,20 @@ export class InventariosService {
       }),
       this.prisma.acondicionamientoEtiqueta.findFirst({
         where: { id, plantId: ctx.plantId },
-        select: { id: true, codigo: true, deletedAt: true, despacho: dcSel },
+        select: {
+          id: true,
+          codigo: true,
+          deletedAt: true,
+          despacho: dcSel,
+          canastilla: { select: { id: true, codigo: true, cerradaAt: true, taraKg: true, despacho: dcSel } },
+        },
       }),
     ]);
     const e = des ?? acond;
     if (!e) throw new NotFoundException('Etiqueta no encontrada.');
     if (e.deletedAt) throw new BadRequestException('La etiqueta ya fue eliminada.');
 
-    const despacho = des ? (des.despacho ?? des.canastilla?.despacho) : acond!.despacho;
+    const despacho = des ? (des.despacho ?? des.canastilla?.despacho) : (acond!.despacho ?? acond!.canastilla?.despacho);
     if (despacho) {
       throw new BadRequestException(
         `La etiqueta está en el despacho DC${despacho.canalDispatchOrder.dcNumber}. Quítala del despacho antes de eliminarla.`,
@@ -2139,7 +2151,7 @@ export class InventariosService {
         `La etiqueta ya se trasladó a proceso (OT${traslado.transferOrder.otNumber}): no se puede eliminar.`,
       );
     }
-    const codigos = [e.codigo, des?.canastilla?.codigo].filter((c): c is string => !!c);
+    const codigos = [e.codigo, (des ?? acond)?.canastilla?.codigo].filter((c): c is string => !!c);
     const enPicking = codigos.length
       ? await this.prisma.pickingItem.findFirst({
           where: { codigo: { in: codigos }, picking: { plantId: ctx.plantId, status: PickingStatus.en_curso } },
@@ -2156,7 +2168,23 @@ export class InventariosService {
     await verificarPinSupervisor(this.prisma, ctx.plantId, pin);
     const anulacion = { deletedAt: new Date(), deletedById: ctx.userId };
     if (acond) {
-      await this.prisma.acondicionamientoEtiqueta.update({ where: { id: acond.id }, data: anulacion });
+      const cerradaAcond = acond.canastilla?.cerradaAt ? acond.canastilla : null;
+      await this.prisma.$transaction(async (tx) => {
+        await tx.acondicionamientoEtiqueta.update({ where: { id: acond.id }, data: anulacion });
+        if (!cerradaAcond) return;
+        // La canastilla cerrada queda con los paquetes y el peso que le quedan.
+        const resto = await tx.acondicionamientoEtiqueta.aggregate({
+          where: { canastillaId: cerradaAcond.id, deletedAt: null },
+          _count: { _all: true },
+          _sum: { netoKg: true },
+        });
+        const neto = Number(resto._sum.netoKg ?? 0);
+        const tara = Number(cerradaAcond.taraKg ?? 0);
+        await tx.acondicionamientoCanastilla.update({
+          where: { id: cerradaAcond.id },
+          data: { unds: resto._count._all, netoKg: r2(neto), brutoKg: r2(neto + tara) },
+        });
+      });
       return { ok: true };
     }
     const canastilla = des!.canastilla?.cerradaAt ? des!.canastilla : null;
@@ -2214,7 +2242,7 @@ export class InventariosService {
       eliminada: !!e.deletedAt,
       eliminadaPor: e.deletedBy?.fullName ?? null,
     });
-    const [des, acond, canastilla] = await Promise.all([
+    const [des, acond, canastilla, canastillaAcond] = await Promise.all([
       this.prisma.rotuladoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId }, select: piezaSelect }),
       this.prisma.acondicionamientoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId }, select: piezaSelect }),
       this.prisma.rotuladoCanastilla.findFirst({
@@ -2226,9 +2254,36 @@ export class InventariosService {
           etiquetas: { select: piezaSelect, orderBy: { pieza: 'asc' } },
         },
       }),
+      this.prisma.acondicionamientoCanastilla.findFirst({
+        where: { codigo, plantId: ctx.plantId },
+        select: {
+          numero: true,
+          productId: true,
+          conditioningOrder: { select: { ocNumber: true } },
+          etiquetas: { select: piezaSelect, orderBy: { pieza: 'asc' } },
+        },
+      }),
     ]);
     if (des) return { tipo: 'pieza' as const, codigo, piezas: [fila(des)] };
     if (acond) return { tipo: 'acondicionamiento' as const, codigo, piezas: [fila(acond)] };
+    if (canastillaAcond) {
+      const producto = await this.prisma.product.findUnique({
+        where: { id: canastillaAcond.productId },
+        select: { codigo: true, nombre: true },
+      });
+      return {
+        tipo: 'canastilla' as const,
+        codigo,
+        canastilla: {
+          numero: canastillaAcond.numero,
+          opNumber: null as number | null,
+          ocNumber: canastillaAcond.conditioningOrder.ocNumber as number | null,
+          productoCodigo: producto?.codigo ?? '',
+          productoNombre: producto?.nombre ?? '',
+        },
+        piezas: canastillaAcond.etiquetas.map(fila),
+      };
+    }
     if (canastilla) {
       const producto = await this.prisma.product.findUnique({
         where: { id: canastilla.productId },
@@ -2239,7 +2294,8 @@ export class InventariosService {
         codigo,
         canastilla: {
           numero: canastilla.numero,
-          opNumber: canastilla.productionOrder.opNumber,
+          opNumber: canastilla.productionOrder.opNumber as number | null,
+          ocNumber: null as number | null,
           productoCodigo: producto?.codigo ?? '',
           productoNombre: producto?.nombre ?? '',
         },
@@ -2368,6 +2424,9 @@ export class InventariosService {
           product: { select: { codigo: true, nombre: true } },
           tienda: { select: { codigo: true, nombre: true } },
           despacho: dcInclude,
+          canastilla: {
+            select: { numero: true, codigo: true, netoKg: true, cerradaAt: true, cerradaById: true, despacho: dcInclude },
+          },
           conditioningOrder: {
             include: {
               transferOrder: {
@@ -2457,7 +2516,7 @@ export class InventariosService {
     const camionDe = (o: (typeof obs)[number]) =>
       camiones.find((c) => dia(c.date) === dia(o.date) && o.guias.some((g) => g.trim() === c.guia));
 
-    const despacho = des ? (des.despacho ?? des.canastilla?.despacho ?? null) : acond!.despacho;
+    const despacho = des ? (des.despacho ?? des.canastilla?.despacho ?? null) : (acond!.despacho ?? acond!.canastilla?.despacho ?? null);
     // Pre-orden (picking) en que se alistó: por el código pistoleado en despacho o el de la etiqueta.
     const pickingItem = despacho
       ? await this.prisma.pickingItem.findFirst({
@@ -2521,7 +2580,7 @@ export class InventariosService {
     const historial: { id: string; accion: string; at: Date; usuarioId: string | null }[] = [
       { id: 'rotulado', accion: des ? 'Etiquetado en desposte' : 'Etiquetado en acondicionamiento', at: e.createdAt, usuarioId: e.createdById },
     ];
-    const canastilla = des?.canastilla;
+    const canastilla = des?.canastilla ?? acond?.canastilla;
     if (canastilla?.cerradaAt) historial.push({
       id: 'canastilla', accion: `Cierre de canastilla ${canastilla.numero}`, at: canastilla.cerradaAt, usuarioId: canastilla.cerradaById,
     });
@@ -2619,8 +2678,8 @@ export class InventariosService {
         anulada: !!e.deletedAt,
         anuladaAt: e.deletedAt?.toISOString() ?? null,
         anuladaPor: e.deletedById ? nombre.get(e.deletedById) ?? null : null,
-        canastilla: des?.canastilla
-          ? { numero: des.canastilla.numero, codigo: des.canastilla.codigo, netoKg: num(des.canastilla.netoKg) }
+        canastilla: canastilla
+          ? { numero: canastilla.numero, codigo: canastilla.codigo, netoKg: num(canastilla.netoKg) }
           : null,
         operario: quien(e.createdById),
         createdAt: e.createdAt.toISOString(),

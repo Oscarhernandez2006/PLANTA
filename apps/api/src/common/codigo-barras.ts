@@ -22,7 +22,7 @@ const MULT = 61_803_401n;
 const MULT_INV = inversoModular(MULT, RANGO);
 const MAX_SECUENCIA = Number(RANGO) - 1;
 
-export type TipoCodigoBarras = 'pieza' | 'canastilla' | 'acondicionamiento';
+export type TipoCodigoBarras = 'pieza' | 'canastilla' | 'acondicionamiento' | 'acondCanastilla';
 
 function inversoModular(a: bigint, m: bigint): bigint {
   let [g, r] = [m, a % m];
@@ -72,7 +72,7 @@ export function normalizarCodigoBarras(codigo: string): string {
 
 /**
  * Dice a qué tabla pertenece un código. Como todos salen del mismo contador,
- * a lo sumo una de las tres lo tiene. Las piezas borradas (soft-delete) se
+ * a lo sumo una de las cuatro lo tiene. Las piezas borradas (soft-delete) se
  * siguen reconociendo como tales para dar el mensaje correcto.
  */
 export async function tipoCodigoBarras(
@@ -80,13 +80,15 @@ export async function tipoCodigoBarras(
   plantId: string,
   codigo: string,
 ): Promise<TipoCodigoBarras | null> {
-  const [pieza, canastilla, acond] = await Promise.all([
+  const [pieza, canastilla, acond, acondCanastilla] = await Promise.all([
     db.rotuladoEtiqueta.findFirst({ where: { codigo, plantId }, select: { id: true } }),
     db.rotuladoCanastilla.findFirst({ where: { codigo, plantId }, select: { id: true } }),
     db.acondicionamientoEtiqueta.findFirst({ where: { codigo, plantId }, select: { id: true } }),
+    db.acondicionamientoCanastilla.findFirst({ where: { codigo, plantId }, select: { id: true } }),
   ]);
   if (pieza) return 'pieza';
   if (canastilla) return 'canastilla';
   if (acond) return 'acondicionamiento';
+  if (acondCanastilla) return 'acondCanastilla';
   return null;
 }

@@ -32,7 +32,8 @@ function Trazabilidad({ e }: { e: EtiquetaAcondEncontrada }) {
           {e.productoCodigo} · {e.productoNombre}
         </p>
         <p className="tabular-nums">
-          Pieza #{e.pieza} · {kg(e.netoKg)} kg · {formatOC(e.ocNumber)}
+          {e.canastilla ? `Canastilla N.º ${e.canastilla.numero} · ${e.canastilla.unds} und` : `Pieza #${e.pieza}`} ·{' '}
+          {kg(e.netoKg)} kg · {formatOC(e.ocNumber)}
         </p>
       </div>
       <ArrowDown className="mx-auto size-4 rotate-180 text-muted-foreground" />

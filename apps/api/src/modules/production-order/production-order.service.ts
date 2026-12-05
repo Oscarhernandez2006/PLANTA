@@ -647,7 +647,7 @@ export class ProductionOrderService {
   async buscarEtiqueta(ctx: AuthContext, codigoBarras: string) {
     const valor = normalizarCodigoBarras(codigoBarras);
     const tipo = await tipoCodigoBarras(this.prisma, ctx.plantId, valor);
-    if (tipo === 'acondicionamiento') {
+    if (tipo === 'acondicionamiento' || tipo === 'acondCanastilla') {
       throw new BadRequestException('Ese código es de una etiqueta de Acondicionamiento.');
     }
     const wherePieza: Prisma.RotuladoEtiquetaWhereInput | null =

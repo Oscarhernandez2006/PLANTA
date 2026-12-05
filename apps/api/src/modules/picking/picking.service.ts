@@ -513,7 +513,16 @@ export class PickingService {
    * Códigos que chocan con la etiqueta: ella misma, la canastilla de una pieza o las piezas
    * de una canastilla (no pueden alistarse por separado).
    */
-  private async relacionados(db: Db, info: { codigo: string; etiquetaId: string | null; canastillaId: string | null }) {
+  private async relacionados(
+    db: Db,
+    info: {
+      codigo: string;
+      etiquetaId: string | null;
+      canastillaId: string | null;
+      acondEtiquetaId?: string | null;
+      acondCanastillaId?: string | null;
+    },
+  ) {
     const codigos = [info.codigo];
     if (info.etiquetaId) {
       const e = await db.rotuladoEtiqueta.findUnique({
@@ -528,6 +537,20 @@ export class PickingService {
         select: { codigo: true },
       });
       for (const p of piezas) if (p.codigo) codigos.push(p.codigo);
+    }
+    if (info.acondEtiquetaId) {
+      const e = await db.acondicionamientoEtiqueta.findUnique({
+        where: { id: info.acondEtiquetaId },
+        select: { canastilla: { select: { codigo: true } } },
+      });
+      if (e?.canastilla?.codigo) codigos.push(e.canastilla.codigo);
+    }
+    if (info.acondCanastillaId) {
+      const paquetes = await db.acondicionamientoEtiqueta.findMany({
+        where: { canastillaId: info.acondCanastillaId, deletedAt: null },
+        select: { codigo: true },
+      });
+      for (const p of paquetes) if (p.codigo) codigos.push(p.codigo);
     }
     return codigos;
   }
