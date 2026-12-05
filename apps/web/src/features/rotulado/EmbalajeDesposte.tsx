@@ -317,6 +317,7 @@ export function EmbalajeDesposte({
         canastillaId,
         taraKg: taraCanastilla,
       });
+      setSeleccionada(null);
       await imprimirCanastilla(c);
     } catch (err) {
       setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo cerrar la canastilla.') });
@@ -542,15 +543,21 @@ export function EmbalajeDesposte({
     (netoKg <= 0 && !registroPendiente && !seleccionada) ||
     (!!bloqueo && !registroPendiente && !seleccionada) ||
     imprimiendo;
-  const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
   const canastillaSel = (estado?.canastillas ?? []).find((c) => c.id === seleccionada) ?? null;
-  // Al vacío la tabla muestra la canastilla madre (cerrada) y no sus piezas; sin canastilla, cada etiqueta.
+  // Al vacío la tabla muestra los paquetes de la canastilla abierta y se vacía al cerrarla
+  // (la canastilla queda con su etiqueta); a granel, cada caja registrada.
   const filas = [
     ...etiquetas
-      .filter((e) => e.canastillaNumero == null)
+      .filter((e) => e.canastillaNumero == null || (!e.canastillaCerrada && e.empaque !== 'A GRANEL'))
       .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e })),
-    ...(estado?.canastillas ?? []).map((c) => ({ tipo: 'canastilla' as const, id: c.id, fecha: c.cerradaAt ?? '', c })),
+    ...(estado?.canastillas ?? [])
+      .filter((c) => c.datos?.empaque === 'A GRANEL')
+      .map((c) => ({ tipo: 'canastilla' as const, id: c.id, fecha: c.cerradaAt ?? '', c })),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  // Solo se borran desde aquí los paquetes de la canastilla abierta; lo demás, desde el módulo Etiquetas.
+  const filaSelFila = filas.find((f) => f.tipo === 'etiqueta' && f.id === seleccionada);
+  const filaSel = filaSelFila?.tipo === 'etiqueta' ? filaSelFila.e : null;
+  const borrable = !!filaSel && filaSel.canastillaNumero != null && !filaSel.canastillaCerrada;
   const capacidad = estado?.capacidadCanastilla ?? 0;
   const llena = !!canastilla && capacidad > 0 && canastilla.unds >= capacidad;
 
@@ -756,17 +763,13 @@ export function EmbalajeDesposte({
               />
               Imprimir etiqueta de producto
             </label>
-            {filaSel && (
+            {borrable && filaSel && (
               <Button
                 variant="outline"
                 className="ml-auto h-9 border-red-200 text-red-700 hover:bg-red-50"
                 disabled={borrarEtiqueta.isPending}
                 onClick={() => {
                   if (!exigir('eliminar')) return;
-                  if (filaSel.canastillaCerrada) {
-                    setConfirmarBorrado(filaSel);
-                    return;
-                  }
                   borrar(filaSel.id, false);
                 }}
               >
@@ -794,7 +797,13 @@ export function EmbalajeDesposte({
                   <tr
                     key={f.id}
                     onClick={() => setSeleccionada((s) => (s === f.id ? null : f.id))}
-                    title={f.tipo === 'canastilla' ? 'Tocá para reimprimir la etiqueta de la canastilla' : 'Tocá para reimprimirla o borrarla'}
+                    title={
+                      f.tipo === 'canastilla'
+                        ? 'Tocá para reimprimir la etiqueta de la caja'
+                        : f.e.canastillaNumero != null
+                          ? 'Tocá para reimprimirla o borrarla'
+                          : 'Tocá para reimprimirla (se borra desde el módulo Etiquetas)'
+                    }
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
                       seleccionada === f.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
@@ -847,8 +856,8 @@ export function EmbalajeDesposte({
             </table>
             {!filas.length && (
               <p className="p-6 text-center text-sm text-muted-foreground">
-                {canastilla?.unds
-                  ? `La canastilla N.º ${canastilla.numero} está abierta (${canastilla.unds} piezas); sale en la tabla al cerrarla.`
+                {alVacio && ultimaCanastilla?.cerradaAt
+                  ? `Canastilla N.º ${ultimaCanastilla.numero} cerrada (${ultimaCanastilla.unds} und · ${kg(ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
                   : 'Aún no hay etiquetas de este producto.'}
               </p>
             )}

@@ -79,6 +79,16 @@ export class InventariosController {
   }
 
   @RequiereAccion(MODULO_ETIQUETAS, 'eliminar')
+  @Delete('etiquetas/canastilla/:codigo')
+  eliminarCanastilla(
+    @CurrentUser() user: AuthContext,
+    @Param('codigo') codigo: string,
+    @Body() dto: PinSupervisorDto,
+  ) {
+    return this.service.eliminarCanastilla(user, codigo, dto.pin);
+  }
+
+  @RequiereAccion(MODULO_ETIQUETAS, 'eliminar')
   @Delete('etiquetas/:id')
   eliminarEtiqueta(
     @CurrentUser() user: AuthContext,

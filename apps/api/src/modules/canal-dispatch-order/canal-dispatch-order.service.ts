@@ -306,8 +306,9 @@ export class CanalDispatchOrderService {
     }
     const remisionTiendas = dto.puntoEnvioId ? null : await this.tiendasRemision(ctx, id);
     const porTienda = !!remisionTiendas?.porTienda;
-    if (!porTienda && !!dto.guiaTransporteId === !!dto.nuevaGuia) {
-      throw new BadRequestException('Elige la guía de transporte de la orden o crea una nueva.');
+    // La guía de movilización es opcional al cerrar: se puede crear después y asociarla a la remisión.
+    if (!porTienda && dto.guiaTransporteId && dto.nuevaGuia) {
+      throw new BadRequestException('Elige la guía de transporte de la orden o crea una nueva, no ambas.');
     }
     const [canales, productos, recibidas] = await Promise.all([
       this.prisma.canalDispatchOrderItem.count({ where: { canalDispatchOrderId: dc.id } }),
@@ -332,8 +333,25 @@ export class CanalDispatchOrderService {
       if (!guia) throw new BadRequestException('La guía de transporte no existe.');
       if (guia._count.despachos || guia._count.remisiones) throw new BadRequestException(guiaUsada(guia.numero));
     }
-    const camiones = porTienda ? await this.validarCamiones(ctx, remisionTiendas!, dto) : null;
+    if (porTienda && remisionTiendas!.sinTienda) {
+      throw new BadRequestException(
+        `${remisionTiendas!.sinTienda} producto(s) de la orden no tienen tienda: quítalos y pistoléalos de nuevo eligiendo la tienda.`,
+      );
+    }
+    const camiones = porTienda && dto.guias?.length ? await this.validarCamiones(ctx, remisionTiendas!, dto) : null;
     return this.prisma.$transaction(async (tx) => {
+      if (porTienda && !camiones) {
+        // Remisiones por tienda sin guía: la guía de cada camión se asocia después.
+        const { count } = await tx.canalDispatchOrder.updateMany({
+          where: { id: dc.id, status: DispatchOrderStatus.activo },
+          data: { status: DispatchOrderStatus.facturado, puntoEnvioId: null, guiaTransporteId: null, cerradaAt: new Date() },
+        });
+        if (!count) throw new BadRequestException('La orden de despacho ya fue cerrada.');
+        for (const [k, t] of remisionTiendas!.tiendas.entries()) {
+          await tx.picking.update({ where: { id: t.pickingId }, data: { remisionNumero: k + 1 } });
+        }
+        return { ok: true, guiaTransporteId: null, guiaTransporteIds: [], remisiones: remisionTiendas!.tiendas.length };
+      }
       if (camiones) {
         const guiaIds: string[] = [];
         for (const g of camiones.guias) guiaIds.push(g.nuevaGuia ? (await crearGuia(tx, ctx, g.nuevaGuia)).id : g.guiaTransporteId!);
@@ -350,7 +368,7 @@ export class CanalDispatchOrderService {
         }
         return { ok: true, guiaTransporteId: guiaIds[0], guiaTransporteIds: guiaIds, remisiones: remisionTiendas!.tiendas.length };
       }
-      const guiaId = dto.nuevaGuia ? (await crearGuia(tx, ctx, dto.nuevaGuia)).id : dto.guiaTransporteId!;
+      const guiaId = dto.nuevaGuia ? (await crearGuia(tx, ctx, dto.nuevaGuia)).id : (dto.guiaTransporteId ?? null);
       // Solo cierra si sigue activa (evita doble cierre simultáneo).
       const { count } = await tx.canalDispatchOrder.updateMany({
         where: { id: dc.id, status: DispatchOrderStatus.activo },
@@ -362,7 +380,7 @@ export class CanalDispatchOrderService {
         },
       });
       if (!count) throw new BadRequestException('La orden de despacho ya fue cerrada.');
-      return { ok: true, guiaTransporteId: guiaId, guiaTransporteIds: [guiaId], remisiones: 1 };
+      return { ok: true, guiaTransporteId: guiaId, guiaTransporteIds: guiaId ? [guiaId] : [], remisiones: 1 };
     });
   }
 

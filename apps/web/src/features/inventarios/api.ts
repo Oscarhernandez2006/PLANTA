@@ -817,6 +817,16 @@ export function useEliminarEtiqueta() {
   });
 }
 
+/** Elimina una canastilla con todos sus paquetes/piezas (PIN de supervisor); su trazabilidad se conserva. */
+export function useEliminarCanastilla() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ codigo, pin }: { codigo: string; pin: string }) =>
+      (await api.delete<{ ok: true; eliminadas: number }>(`/inventarios/etiquetas/canastilla/${encodeURIComponent(codigo)}`, { data: { pin } })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['inventarios'] }),
+  });
+}
+
 export interface EtiquetaPorCodigo {
   tipo: 'pieza' | 'acondicionamiento' | 'canastilla';
   codigo: string;

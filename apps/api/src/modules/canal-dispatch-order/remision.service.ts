@@ -60,7 +60,7 @@ export class RemisionService {
     });
     if (!dc) throw new NotFoundException('Orden de despacho de canales no encontrada.');
     const tiendas = await this.prisma.picking.findMany({
-      where: { canalDispatchOrderId: dc.id, guiaTransporteId: { not: null } },
+      where: { canalDispatchOrderId: dc.id, remisionNumero: { not: null } },
       orderBy: [{ remisionNumero: 'asc' }, { createdAt: 'asc' }],
       select: {
         id: true,
@@ -123,14 +123,14 @@ export class RemisionService {
     if (!dc) throw new NotFoundException('Orden de despacho de canales no encontrada.');
 
     const porTienda = await this.prisma.picking.count({
-      where: { canalDispatchOrderId: dc.id, guiaTransporteId: { not: null } },
+      where: { canalDispatchOrderId: dc.id, remisionNumero: { not: null } },
     });
     if (porTienda && !pickingId) {
       throw new BadRequestException('La orden tiene una remisión por tienda: elige cuál.');
     }
     const tienda = pickingId
       ? await this.prisma.picking.findFirst({
-          where: { id: pickingId, canalDispatchOrderId: dc.id, guiaTransporteId: { not: null } },
+          where: { id: pickingId, canalDispatchOrderId: dc.id, remisionNumero: { not: null } },
           select: {
             id: true,
             ocNumero: true,

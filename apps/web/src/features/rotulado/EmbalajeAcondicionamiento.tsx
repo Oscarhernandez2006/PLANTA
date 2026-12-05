@@ -284,6 +284,7 @@ export function EmbalajeAcondicionamiento({
   async function cerrar(canastillaId: string) {
     try {
       const c = await cerrarCanastilla.mutateAsync(canastillaId);
+      setSeleccionada(null);
       await imprimirCanastilla(c);
     } catch (err) {
       setAlerta({ id: Date.now(), texto: mensajeApi(err, 'No se pudo cerrar la canastilla.') });
@@ -399,16 +400,16 @@ export function EmbalajeAcondicionamiento({
     }
   }
 
-  const filaSel = etiquetas.find((e) => e.id === seleccionada) ?? null;
   const canastillaSel = (estado?.canastillas ?? []).find((c) => c.id === seleccionada) ?? null;
-  // Al vacío la tabla muestra la canastilla madre (cerrada) y no sus paquetes; a granel, cada etiqueta.
-  const filas = [
-    ...etiquetas
-      .filter((e) => e.canastillaNumero == null)
-      .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e })),
-    ...(estado?.canastillas ?? []).map((c) => ({ tipo: 'canastilla' as const, id: c.id, fecha: c.cerradaAt ?? '', c })),
-  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const totalTabla = filas.reduce((s, f) => s + (f.tipo === 'etiqueta' ? f.e.netoKg : f.c.netoKg), 0);
+  // Al vacío la tabla muestra los paquetes de la canastilla abierta y se vacía al cerrarla
+  // (la canastilla queda con su etiqueta); a granel, cada etiqueta.
+  const filas = etiquetas
+    .filter((e) => e.canastillaNumero == null || !e.canastillaCerrada)
+    .map((e) => ({ tipo: 'etiqueta' as const, id: e.id, fecha: e.createdAt, e }));
+  // Solo se borran desde aquí los paquetes de la canastilla abierta; a granel, desde el módulo Etiquetas.
+  const filaSel = filas.find((f) => f.id === seleccionada)?.e ?? null;
+  const borrable = !!filaSel && filaSel.canastillaNumero != null && !filaSel.canastillaCerrada;
+  const totalTabla = filas.reduce((s, f) => s + f.e.netoKg, 0);
 
   return (
     <div className="grid gap-3 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_13rem] lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -556,17 +557,13 @@ export function EmbalajeAcondicionamiento({
               <input type="checkbox" checked={imprimir} onChange={(e) => setImprimir(e.target.checked)} className="size-4 accent-[var(--primary)]" />
               Imprimir etiqueta de producto
             </label>
-            {filaSel && (
+            {borrable && filaSel && (
               <Button
                 variant="outline"
                 className="ml-auto h-9 border-red-200 text-red-700 hover:bg-red-50"
                 disabled={borrarEtiqueta.isPending}
                 onClick={() => {
                   if (!exigir('eliminar')) return;
-                  if (filaSel.canastillaCerrada) {
-                    setConfirmarBorrado(filaSel);
-                    return;
-                  }
                   borrar(filaSel.id, false);
                 }}
               >
@@ -594,47 +591,32 @@ export function EmbalajeAcondicionamiento({
                   <tr
                     key={f.id}
                     onClick={() => setSeleccionada((s) => (s === f.id ? null : f.id))}
-                    title={f.tipo === 'canastilla' ? 'Tocá para reimprimir la etiqueta de la canastilla' : 'Tocá para reimprimirla o borrarla'}
+                    title={
+                      f.e.canastillaNumero != null
+                        ? 'Tocá para reimprimirla o borrarla'
+                        : 'Tocá para reimprimirla (se borra desde el módulo Etiquetas)'
+                    }
                     className={cn(
                       'h-10 cursor-pointer transition-colors [&>td]:px-3',
                       seleccionada === f.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/40',
                     )}
                   >
-                    {f.tipo === 'canastilla' ? (
-                      <>
-                        <td className="font-semibold">
-                          <span className="inline-flex items-center gap-1">
-                            <Package className="size-4" /> Canast. {f.c.numero}
-                          </span>
-                        </td>
-                        <td className="font-mono font-semibold">{f.c.codigo}</td>
-                        <td>{f.c.cerradaAt ? horaDe(f.c.cerradaAt) : '—'}</td>
-                        <td>{f.c.tiendaCodigo}</td>
-                        <td>{f.c.unds}</td>
-                        <td className="text-right">{kg(f.c.brutoKg ?? 0)}</td>
-                        <td className="text-right">{kg(f.c.taraKg ?? 0)}</td>
-                        <td className="text-right font-bold">{kg(f.c.netoKg)}</td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="font-semibold">#{f.e.pieza}</td>
-                        <td className="font-mono font-semibold">{f.e.codigo}</td>
-                        <td>{horaDe(f.e.createdAt)}</td>
-                        <td>{f.e.tiendaCodigo}</td>
-                        <td>1</td>
-                        <td className="text-right">{kg(f.e.brutoKg)}</td>
-                        <td className="text-right">{kg(f.e.taraKg)}</td>
-                        <td className="text-right font-bold">{kg(f.e.netoKg)}</td>
-                      </>
-                    )}
+                    <td className="font-semibold">#{f.e.pieza}</td>
+                    <td className="font-mono font-semibold">{f.e.codigo}</td>
+                    <td>{horaDe(f.e.createdAt)}</td>
+                    <td>{f.e.tiendaCodigo}</td>
+                    <td>1</td>
+                    <td className="text-right">{kg(f.e.brutoKg)}</td>
+                    <td className="text-right">{kg(f.e.taraKg)}</td>
+                    <td className="text-right font-bold">{kg(f.e.netoKg)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!filas.length && (
               <p className="p-6 text-center text-sm text-muted-foreground">
-                {canastilla?.unds
-                  ? `La canastilla N.º ${canastilla.numero} está abierta (${canastilla.unds} paquetes); sale en la tabla al cerrarla.`
+                {alVacio && estado?.ultimaCanastilla
+                  ? `Canastilla N.º ${estado.ultimaCanastilla.numero} cerrada (${estado.ultimaCanastilla.unds} paquetes · ${kg(estado.ultimaCanastilla.netoKg)} kg). Pesa el siguiente paquete.`
                   : 'Aún no hay etiquetas de este producto.'}
               </p>
             )}

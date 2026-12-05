@@ -120,7 +120,7 @@ export function useCerrarDespachoCanales() {
   return useMutation({
     mutationFn: async ({ dcId, ...body }: CerrarDespachoInput) =>
       (
-        await api.patch<{ ok: boolean; guiaTransporteId: string; guiaTransporteIds: string[]; remisiones: number }>(
+        await api.patch<{ ok: boolean; guiaTransporteId: string | null; guiaTransporteIds: string[]; remisiones: number }>(
           `/canal-dispatch-orders/${dcId}/cerrar`,
           body,
         )

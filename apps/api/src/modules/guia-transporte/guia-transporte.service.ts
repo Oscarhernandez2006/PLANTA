@@ -1,10 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DispatchOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { plantDateOnly } from '../../common/plant-date';
 import {
+  AsociarGuiaDto,
   CreateGuiaTransporteDto,
+  DesasociarGuiaDto,
   QueryGuiasTransporteDto,
   UpdateGuiaTransporteDto,
 } from './guia-transporte.dto';
@@ -219,7 +221,7 @@ export class GuiaTransporteService {
         puntoEnvio: { select: { razonSocial: true, municipio: true } },
         guiaTransporte: { select: { numero: true, placa: true, conductor: true } },
         pickings: {
-          where: { guiaTransporteId: { not: null } },
+          where: { remisionNumero: { not: null } },
           orderBy: { remisionNumero: 'asc' },
           select: { guiaTransporte: { select: { id: true, numero: true, placa: true, conductor: true } } },
         },
@@ -228,7 +230,7 @@ export class GuiaTransporteService {
     return rows.map((r) => {
       // Remisiones por tienda: guías distintas de sus pre-órdenes (en orden de remisión).
       const guiasTiendas = [
-        ...new Map(r.pickings.map((p) => [p.guiaTransporte!.id, p.guiaTransporte!])).values(),
+        ...new Map(r.pickings.flatMap((p) => (p.guiaTransporte ? [[p.guiaTransporte.id, p.guiaTransporte] as const] : []))).values(),
       ].map(({ id: _id, ...g }) => g);
       return {
         id: r.id,
@@ -243,7 +245,130 @@ export class GuiaTransporteService {
         guia: r.guiaTransporte ?? guiasTiendas[0] ?? null,
         guias: r.pickings.length ? guiasTiendas : r.guiaTransporte ? [r.guiaTransporte] : [],
         remisiones: r.pickings.length || 1,
+        /** Remisiones que aún no tienen guía de movilización asociada. */
+        sinGuia: r.pickings.length ? r.pickings.filter((p) => !p.guiaTransporte).length : r.guiaTransporte ? 0 : 1,
       };
     });
+  }
+
+  /** Órdenes de despacho cerradas con remisiones que aún no tienen guía de movilización. */
+  async remisionesSinGuia(ctx: AuthContext) {
+    const rows = await this.prisma.canalDispatchOrder.findMany({
+      where: {
+        plantId: ctx.plantId,
+        deletedAt: null,
+        status: DispatchOrderStatus.facturado,
+        OR: [
+          { pickings: { some: { remisionNumero: { not: null }, guiaTransporteId: null } } },
+          { guiaTransporteId: null, pickings: { none: { remisionNumero: { not: null } } } },
+        ],
+      },
+      orderBy: { dcNumber: 'desc' },
+      take: 200,
+      select: {
+        id: true,
+        dcNumber: true,
+        tipo: true,
+        cerradaAt: true,
+        updatedAt: true,
+        cliente: { select: { concepto: true } },
+        puntoEnvio: { select: { razonSocial: true } },
+        pickings: {
+          where: { remisionNumero: { not: null }, guiaTransporteId: null },
+          orderBy: { remisionNumero: 'asc' },
+          select: { id: true, tiendaCodigo: true, tiendaNombre: true, remisionNumero: true },
+        },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      dcNumber: r.dcNumber,
+      tipo: r.tipo,
+      cerradaAt: (r.cerradaAt ?? r.updatedAt).toISOString(),
+      cliente: r.cliente.concepto,
+      puntoEnvio: r.puntoEnvio?.razonSocial ?? null,
+      tiendas: r.pickings.map((p) => ({
+        pickingId: p.id,
+        remisionNumero: p.remisionNumero,
+        nombre: [p.tiendaCodigo, p.tiendaNombre].filter(Boolean).join(' - ') || 'Pre-orden',
+      })),
+    }));
+  }
+
+  /**
+   * Asocia la guía a una orden de despacho cerrada. Con remisiones por tienda, a las tiendas
+   * elegidas (o a todas las que no tienen guía). Una guía sale con una sola orden de despacho.
+   */
+  async asociar(ctx: AuthContext, id: string, dto: AsociarGuiaDto) {
+    const guia = await this.prisma.guiaTransporte.findFirst({
+      where: { id, plantId: ctx.plantId, deletedAt: null },
+      select: {
+        numero: true,
+        despachos: { where: { deletedAt: null }, select: { id: true } },
+        remisiones: { where: { canalDispatchOrder: { deletedAt: null } }, select: { canalDispatchOrderId: true } },
+      },
+    });
+    if (!guia) throw new NotFoundException('Guía de transporte no encontrada.');
+    const otras = new Set([
+      ...guia.despachos.map((d) => d.id),
+      ...guia.remisiones.map((r) => r.canalDispatchOrderId),
+    ]);
+    otras.delete(dto.canalDispatchOrderId);
+    if (otras.size) {
+      throw new BadRequestException(`La guía GM${guia.numero} ya está asociada a otra orden de despacho. Crea una guía nueva.`);
+    }
+    const dc = await this.prisma.canalDispatchOrder.findFirst({
+      where: { id: dto.canalDispatchOrderId, plantId: ctx.plantId, deletedAt: null },
+      select: {
+        id: true,
+        status: true,
+        guiaTransporteId: true,
+        pickings: { where: { remisionNumero: { not: null } }, select: { id: true, guiaTransporteId: true } },
+      },
+    });
+    if (!dc) throw new NotFoundException('Orden de despacho no encontrada.');
+    if (dc.status !== DispatchOrderStatus.facturado) {
+      throw new BadRequestException('Solo se asocia la guía a órdenes de despacho cerradas.');
+    }
+    if (dc.pickings.length) {
+      const libres = dc.pickings.filter((p) => !p.guiaTransporteId);
+      const ids = dto.pickingIds?.length ? dto.pickingIds : libres.map((p) => p.id);
+      if (!ids.length) throw new BadRequestException('Todas las remisiones de esta orden ya tienen guía.');
+      for (const pid of ids) {
+        const p = dc.pickings.find((x) => x.id === pid);
+        if (!p) throw new BadRequestException('Una de las remisiones no es de esta orden.');
+        if (p.guiaTransporteId && p.guiaTransporteId !== id) {
+          throw new BadRequestException('Una de las remisiones ya tiene otra guía: desasóciala primero.');
+        }
+      }
+      await this.prisma.picking.updateMany({ where: { id: { in: ids } }, data: { guiaTransporteId: id } });
+    } else {
+      if (dc.guiaTransporteId && dc.guiaTransporteId !== id) {
+        throw new BadRequestException('La orden ya tiene otra guía: desasóciala primero.');
+      }
+      await this.prisma.canalDispatchOrder.update({ where: { id: dc.id }, data: { guiaTransporteId: id } });
+    }
+    return this.uno(ctx, id);
+  }
+
+  /** Quita la guía de una orden (o de la remisión de una tienda) para asociar otra. */
+  async desasociar(ctx: AuthContext, id: string, dto: DesasociarGuiaDto) {
+    await this.uno(ctx, id);
+    if (dto.pickingId) {
+      await this.prisma.picking.updateMany({
+        where: { id: dto.pickingId, canalDispatchOrderId: dto.canalDispatchOrderId, guiaTransporteId: id },
+        data: { guiaTransporteId: null },
+      });
+    } else {
+      await this.prisma.canalDispatchOrder.updateMany({
+        where: { id: dto.canalDispatchOrderId, plantId: ctx.plantId, guiaTransporteId: id },
+        data: { guiaTransporteId: null },
+      });
+      await this.prisma.picking.updateMany({
+        where: { canalDispatchOrderId: dto.canalDispatchOrderId, guiaTransporteId: id },
+        data: { guiaTransporteId: null },
+      });
+    }
+    return this.uno(ctx, id);
   }
 }

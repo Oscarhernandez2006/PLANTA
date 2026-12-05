@@ -3,7 +3,9 @@ import { CurrentUser } from '../../common/auth/current-user.decorator';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
+  AsociarGuiaDto,
   CreateGuiaTransporteDto,
+  DesasociarGuiaDto,
   QueryGuiasTransporteDto,
   UpdateGuiaTransporteDto,
 } from './guia-transporte.dto';
@@ -24,6 +26,30 @@ export class GuiaTransporteController {
   @Get('despachos')
   despachos(@CurrentUser() user: AuthContext, @Query() query: QueryGuiasTransporteDto) {
     return this.service.despachosCerrados(user, query);
+  }
+
+  /** Órdenes cerradas con remisiones que aún no tienen guía de movilización. */
+  @Get('sin-guia')
+  sinGuia(@CurrentUser() user: AuthContext) {
+    return this.service.remisionesSinGuia(user);
+  }
+
+  @Post(':id/asociar')
+  asociar(
+    @CurrentUser() user: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AsociarGuiaDto,
+  ) {
+    return this.service.asociar(user, id, dto);
+  }
+
+  @Post(':id/desasociar')
+  desasociar(
+    @CurrentUser() user: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DesasociarGuiaDto,
+  ) {
+    return this.service.desasociar(user, id, dto);
   }
 
   @Get()

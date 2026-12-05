@@ -1,8 +1,11 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -102,4 +105,25 @@ export class QueryGuiasTransporteDto {
   @IsOptional()
   @Matches(FECHA)
   hasta?: string;
+}
+
+/** Asocia la guía a una orden de despacho cerrada (o a remisiones de tienda de esa orden). */
+export class AsociarGuiaDto {
+  @IsUUID()
+  canalDispatchOrderId!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  pickingIds?: string[];
+}
+
+export class DesasociarGuiaDto {
+  @IsUUID()
+  canalDispatchOrderId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  pickingId?: string;
 }

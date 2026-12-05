@@ -510,10 +510,11 @@ async function generar(r: Remision, operario: string, documento: DocumentoDespac
   return documento === 'guia' ? generarGuiaMovilizacionPdf(r, operario) : generarRemisionPdf(r, operario, vista);
 }
 
-/** Descarga dos archivos separados: primero la remisión de despacho y luego la guía de movilización. */
+/** Descarga la remisión de despacho y, si la orden ya tiene guía, la guía de movilización aparte. */
 export async function descargarDocumentosPdf(r: Remision, operario: string, vista: VistaRemision = 'cliente') {
   const remision = await generarRemisionPdf(r, operario, vista);
   remision.doc.save(remision.archivo);
+  if (!r.guia) return;
   const guia = await generarGuiaMovilizacionPdf(r, operario);
   // Pausa corta para que el navegador no descarte la segunda descarga.
   await new Promise((res) => setTimeout(res, 400));

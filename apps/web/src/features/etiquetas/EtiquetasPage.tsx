@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, ScanBarcode, Search } from 'lucide-react';
+import { LoaderCircle, ScanBarcode, Search, Trash2 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SupervisorPinDialog } from '@/components/ui/SupervisorPinDialog';
+import { usePermiso } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
 import { formatOP } from '../registrar/orden-produccion-api';
 import { formatOC } from '../registrar/orden-acondicionamiento-api';
 import { kg } from '../inventarios/BodegasTab';
 import { TrazabilidadEtiquetaDialog } from '../inventarios/TrazabilidadEtiquetaDialog';
-import { useBuscarEtiqueta } from '../inventarios/api';
+import { useBuscarEtiqueta, useEliminarCanastilla } from '../inventarios/api';
 
 /**
  * Desposte → Etiquetas: se escribe o pistolea el código de barras/QR de una etiqueta y, con Enter,
@@ -22,6 +24,10 @@ export function EtiquetasPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { data, isFetching, error } = useBuscarEtiqueta(codigo);
   const esCanastilla = data?.tipo === 'canastilla' && data.codigo === codigo;
+  const eliminarCanastilla = useEliminarCanastilla();
+  const [pidiendoPin, setPidiendoPin] = useState(false);
+  const { exigir } = usePermiso('/etiquetas');
+  const activas = data?.piezas.filter((p) => !p.eliminada) ?? [];
 
   useEffect(() => {
     if (data && data.tipo !== 'canastilla' && data.piezas.length === 1 && data.codigo === codigo) setTrazaId(data.piezas[0].id);
@@ -102,13 +108,26 @@ export function EtiquetasPage() {
 
         {esCanastilla ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2">
-            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              <span className="font-semibold">Canastilla {data.canastilla?.numero}</span> ·{' '}
-              {data.canastilla?.ocNumber != null ? formatOC(data.canastilla.ocNumber) : formatOP(data.canastilla?.opNumber ?? 0)} ·{' '}
-              {data.canastilla?.productoCodigo} - {data.canastilla?.productoNombre}
-              <p className="text-xs text-muted-foreground">
-                Elige la pieza que quieres ver ({data.piezas.filter((p) => !p.eliminada).length} activas de {data.piezas.length}).
-              </p>
+            <div className="flex flex-wrap items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <span className="font-semibold">Canastilla {data.canastilla?.numero}</span> ·{' '}
+                {data.canastilla?.ocNumber != null ? formatOC(data.canastilla.ocNumber) : formatOP(data.canastilla?.opNumber ?? 0)} ·{' '}
+                {data.canastilla?.productoCodigo} - {data.canastilla?.productoNombre}
+                <p className="text-xs text-muted-foreground">
+                  Elige la pieza que quieres ver ({activas.length} activas de {data.piezas.length}).
+                </p>
+              </div>
+              {activas.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-red-300 text-red-700 hover:bg-red-50 hover:text-red-800"
+                  onClick={() => exigir('eliminar') && setPidiendoPin(true)}
+                >
+                  <Trash2 className="size-4" />
+                  Eliminar canastilla
+                </Button>
+              )}
             </div>
             {!data.piezas.length ? (
               <p className="py-6 text-center text-sm text-muted-foreground">La canastilla no tiene piezas.</p>
@@ -159,6 +178,33 @@ export function EtiquetasPage() {
           )
         )}
       </div>
+
+      {esCanastilla && (
+        <SupervisorPinDialog
+          open={pidiendoPin}
+          title="Eliminar canastilla"
+          accion="Eliminar"
+          description={
+            <>
+              Se eliminará del inventario la canastilla <b className="text-foreground">{data.codigo}</b> con sus{' '}
+              <b className="text-foreground">{activas.length}</b> paquetes (
+              {kg(activas.reduce((s, p) => s + p.netoKg, 0))} kg). Su trazabilidad se conserva y queda registrado quién
+              la eliminó. Ingresa el PIN de un supervisor.
+            </>
+          }
+          onClose={() => setPidiendoPin(false)}
+          onConfirm={async (pin) => {
+            try {
+              await eliminarCanastilla.mutateAsync({ codigo: data.codigo, pin });
+              setPidiendoPin(false);
+              return null;
+            } catch (err) {
+              const m = isAxiosError(err) ? err.response?.data?.message : null;
+              return Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : 'No se pudo eliminar la canastilla.';
+            }
+          }}
+        />
+      )}
 
       {trazaId && (
         <TrazabilidadEtiquetaDialog

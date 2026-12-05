@@ -310,6 +310,7 @@ export class TransferOrderService {
       });
       if (!c) throw new NotFoundException(`No se encontr\u00f3 la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} a\u00fan no est\u00e1 cerrada.`);
+      if (!c.unds) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} no tiene piezas (fue eliminada).`);
       if (c.productionOrder.clienteId !== ot.clienteId) {
         throw new BadRequestException('La canastilla es de otro cliente.');
       }

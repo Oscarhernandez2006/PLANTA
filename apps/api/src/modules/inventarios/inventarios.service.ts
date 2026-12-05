@@ -2321,6 +2321,95 @@ export class InventariosService {
   }
 
   /**
+   * Elimina una canastilla (desposte o acondicionamiento) con todos sus paquetes/piezas, con el PIN
+   * de un supervisor. Las etiquetas quedan anuladas (trazabilidad conservada) y la canastilla vacía.
+   */
+  async eliminarCanastilla(ctx: AuthContext, codigoRaw: string, pin: string) {
+    await asegurarModulo(this.prisma, ctx, MODULO_ETIQUETAS);
+    const codigo = codigoRaw.replace(/\s/g, '');
+    const dcSel = { select: { canalDispatchOrder: { select: { dcNumber: true } } } } as const;
+    const otSel = { select: { transferOrder: { select: { otNumber: true } } } } as const;
+    const [des, acond] = await Promise.all([
+      this.prisma.rotuladoCanastilla.findFirst({
+        where: { codigo, plantId: ctx.plantId },
+        select: {
+          id: true,
+          numero: true,
+          taraKg: true,
+          cerradaAt: true,
+          traslado: otSel,
+          despacho: dcSel,
+          etiquetas: {
+            where: { deletedAt: null },
+            select: { id: true, pieza: true, codigo: true, traslado: otSel, despacho: dcSel },
+          },
+        },
+      }),
+      this.prisma.acondicionamientoCanastilla.findFirst({
+        where: { codigo, plantId: ctx.plantId },
+        select: {
+          id: true,
+          numero: true,
+          taraKg: true,
+          cerradaAt: true,
+          despacho: dcSel,
+          etiquetas: {
+            where: { deletedAt: null },
+            select: { id: true, pieza: true, codigo: true, despacho: dcSel },
+          },
+        },
+      }),
+    ]);
+    const c = des ?? acond;
+    if (!c) throw new NotFoundException(`No existe ninguna canastilla con el código ${codigo}.`);
+    if (!c.etiquetas.length) throw new BadRequestException(`La canastilla N.º ${c.numero} ya no tiene paquetes activos.`);
+    if (c.despacho) {
+      throw new BadRequestException(
+        `La canastilla está en el despacho DC${c.despacho.canalDispatchOrder.dcNumber}. Quítala del despacho antes de eliminarla.`,
+      );
+    }
+    if (des?.traslado) {
+      throw new BadRequestException(`La canastilla ya se trasladó a proceso (OT${des.traslado.transferOrder.otNumber}): no se puede eliminar.`);
+    }
+    for (const e of c.etiquetas) {
+      if (e.despacho) {
+        throw new BadRequestException(
+          `El paquete #${e.pieza} está en el despacho DC${e.despacho.canalDispatchOrder.dcNumber}. Quítalo del despacho antes de eliminar la canastilla.`,
+        );
+      }
+      if ('traslado' in e && e.traslado) {
+        throw new BadRequestException(`La pieza #${e.pieza} ya se trasladó a proceso (OT${e.traslado.transferOrder.otNumber}).`);
+      }
+    }
+    const codigos = [codigo, ...c.etiquetas.map((e) => e.codigo)].filter((x): x is string => !!x);
+    const enPicking = await this.prisma.pickingItem.findFirst({
+      where: { codigo: { in: codigos }, picking: { plantId: ctx.plantId, status: PickingStatus.en_curso } },
+      select: { picking: { select: { ocNumero: true, tiendaNombre: true } } },
+    });
+    if (enPicking) {
+      const p = enPicking.picking;
+      throw new BadRequestException(
+        `La canastilla está alistada en una pre-orden en curso${p.ocNumero ? ` (OC ${p.ocNumero})` : p.tiendaNombre ? ` (${p.tiendaNombre})` : ''}. Quítala de la pre-orden antes de eliminarla.`,
+      );
+    }
+
+    await verificarPinSupervisor(this.prisma, ctx.plantId, pin);
+    const anulacion = { deletedAt: new Date(), deletedById: ctx.userId };
+    const ids = c.etiquetas.map((e) => e.id);
+    const vacia = { unds: 0, netoKg: 0, brutoKg: r2(Number(c.taraKg ?? 0)) };
+    await this.prisma.$transaction(async (tx) => {
+      if (acond) {
+        await tx.acondicionamientoEtiqueta.updateMany({ where: { id: { in: ids } }, data: anulacion });
+        if (acond.cerradaAt) await tx.acondicionamientoCanastilla.update({ where: { id: acond.id }, data: vacia });
+      } else {
+        await tx.rotuladoEtiqueta.updateMany({ where: { id: { in: ids } }, data: anulacion });
+        if (des!.cerradaAt) await tx.rotuladoCanastilla.update({ where: { id: des!.id }, data: vacia });
+      }
+    });
+    return { ok: true, eliminadas: ids.length };
+  }
+
+  /**
    * Busca por el código de barras/QR (8 dígitos) una etiqueta de desposte, de acondicionamiento
    * o una canastilla; de la canastilla devuelve sus piezas para elegir cuál abrir o eliminar.
    */

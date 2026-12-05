@@ -82,6 +82,49 @@ export function useActualizarGuia() {
   });
 }
 
+/** Orden de despacho cerrada con remisiones que aún no tienen guía de movilización. */
+export interface DespachoSinGuia {
+  id: string;
+  dcNumber: number;
+  tipo: TipoDespacho;
+  cerradaAt: string;
+  cliente: string;
+  puntoEnvio: string | null;
+  /** Remisiones por tienda sin guía; vacío = remisión única de la orden. */
+  tiendas: { pickingId: string; remisionNumero: number | null; nombre: string }[];
+}
+
+export function useDespachosSinGuia(enabled = true) {
+  return useQuery({
+    queryKey: ['guias-transporte', 'sin-guia'],
+    queryFn: async () => (await api.get<DespachoSinGuia[]>('/guias-transporte/sin-guia')).data,
+    enabled,
+  });
+}
+
+function invalidarGuias(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['guias-transporte'] });
+  qc.invalidateQueries({ queryKey: ['informes', 'despachos'] });
+}
+
+export function useAsociarGuia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...body }: { id: string; canalDispatchOrderId: string; pickingIds?: string[] }) =>
+      (await api.post<GuiaTransporte>(`/guias-transporte/${id}/asociar`, body)).data,
+    onSuccess: () => invalidarGuias(qc),
+  });
+}
+
+export function useDesasociarGuia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...body }: { id: string; canalDispatchOrderId: string; pickingId?: string }) =>
+      (await api.post<GuiaTransporte>(`/guias-transporte/${id}/desasociar`, body)).data,
+    onSuccess: () => invalidarGuias(qc),
+  });
+}
+
 // ---- Informes de despacho ----
 
 export interface DespachoCerrado {
@@ -98,6 +141,8 @@ export interface DespachoCerrado {
   /** Guías (camiones) de la orden: varias si sus remisiones por tienda van en camiones distintos. */
   guias: { numero: number; placa: string; conductor: string }[];
   remisiones: number;
+  /** Remisiones de la orden que aún no tienen guía de movilización. */
+  sinGuia: number;
 }
 
 export function useDespachosCerrados(filtro: FiltroGuias) {

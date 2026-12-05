@@ -232,6 +232,7 @@ export class DespachoPostaService {
       });
       if (!c) throw new NotFoundException(`No se encontró la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} aún no está cerrada.`);
+      if (!c.unds) throw new BadRequestException(`La canastilla N.º ${c.numero} no tiene paquetes (fue eliminada).`);
       if (c.conditioningOrder.clienteId !== dc.clienteId) {
         throw new BadRequestException('La canastilla es de otro cliente.');
       }
@@ -292,6 +293,7 @@ export class DespachoPostaService {
       });
       if (!c) throw new NotFoundException(`No se encontró la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.º ${c.numero} aún no está cerrada.`);
+      if (!c.unds) throw new BadRequestException(`La canastilla N.º ${c.numero} no tiene piezas (fue eliminada).`);
       if (c.productionOrder.clienteId !== dc.clienteId) {
         throw new BadRequestException('La canastilla es de otro cliente.');
       }

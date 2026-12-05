@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileDown, LoaderCircle, Pencil, Plus, RefreshCw, Save, ScrollText, Search, X } from 'lucide-react';
+import { FileDown, Link2, LoaderCircle, Pencil, Plus, RefreshCw, Save, ScrollText, Search, Unlink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -12,7 +12,10 @@ import {
   descargarGuiaDespacho,
   formatGM,
   useActualizarGuia,
+  useAsociarGuia,
   useCrearGuia,
+  useDesasociarGuia,
+  useDespachosSinGuia,
   useGuiasTransporte,
   useNextGuiaNumber,
   type GuiaTransporte,
@@ -43,6 +46,8 @@ export function GuiasTransportePage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [descargando, setDescargando] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  const [asociando, setAsociando] = useState<GuiaTransporte | null>(null);
+  const desasociar = useDesasociarGuia();
   const next = useNextGuiaNumber(form === 'nueva');
   const editando = form && form !== 'nueva' ? form : null;
   const guardando = crear.isPending || actualizar.isPending;
@@ -77,8 +82,20 @@ export function GuiasTransportePage() {
       setForm(null);
       setSeleccion(g.id);
       setAviso(`Guía ${formatGM(g.numero)} ${editando ? 'actualizada' : 'creada'}.`);
+      // Guía nueva: enseguida se asocia a la remisión (orden de despacho) que lleva.
+      if (!editando) setAsociando(g);
     } catch (err) {
       setError(mensajeApi(err, 'No se pudo guardar la guía de transporte.'));
+    }
+  }
+
+  async function quitar(g: GuiaTransporte, dcId: string, pickingId?: string) {
+    setAviso(null);
+    try {
+      await desasociar.mutateAsync({ id: g.id, canalDispatchOrderId: dcId, pickingId });
+      setAviso(`Se quitó la remisión de la guía ${formatGM(g.numero)}.`);
+    } catch (err) {
+      setAviso(mensajeApi(err, 'No se pudo quitar la remisión de la guía.'));
     }
   }
 
@@ -101,7 +118,7 @@ export function GuiasTransportePage() {
         <div className="mr-auto">
           <h2 className="text-lg font-bold">Guías de transporte</h2>
           <p className="text-sm text-muted-foreground">
-            Vehículo y conductor de cada despacho. Las órdenes DC se amarran a la guía al cerrarlas.
+            Vehículo y conductor de cada despacho. Crea la guía y asóciala a la remisión de una orden cerrada.
           </p>
         </div>
         <div className="w-full space-y-1 sm:w-auto">
@@ -227,13 +244,19 @@ export function GuiasTransportePage() {
                 </p>
                 {elegida.observacion && <p className="text-xs text-muted-foreground">{elegida.observacion}</p>}
               </div>
-              <h3 className="mt-3 shrink-0 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Órdenes de despacho ({elegida.despachos.length})
-              </h3>
+              <div className="mt-3 flex shrink-0 items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  Órdenes de despacho ({elegida.despachos.length})
+                </h3>
+                <Button size="sm" onClick={() => setAsociando(elegida)}>
+                  <Link2 className="size-4" />
+                  Asociar remisión
+                </Button>
+              </div>
               <div className="scrollbar-app mt-2 min-h-0 flex-1 space-y-2 overflow-auto">
                 {elegida.despachos.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Aún no tiene órdenes. Se amarran al cerrar una orden de despacho caliente, frío o posta.
+                    Aún no tiene órdenes. Usa "Asociar remisión" para amarrarla a una orden de despacho cerrada.
                   </p>
                 ) : (
                   elegida.despachos.flatMap((d) =>
@@ -268,6 +291,15 @@ export function GuiasTransportePage() {
                           <FileDown className="size-4" />
                         )}
                         PDF
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={desasociar.isPending}
+                        onClick={() => void quitar(elegida, d.id, t?.pickingId)}
+                        title="Quitar esta remisión de la guía"
+                      >
+                        <Unlink className="size-4" />
                       </Button>
                     </div>
                       );
@@ -315,6 +347,161 @@ export function GuiasTransportePage() {
           </form>
         </Dialog>
       )}
+
+      {asociando && (
+        <AsociarGuiaDialog
+          guia={asociando}
+          onClose={() => setAsociando(null)}
+          onAsociada={(m) => {
+            setAsociando(null);
+            setSeleccion(asociando.id);
+            setAviso(m);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Elige la orden de despacho cerrada (y sus remisiones de tienda) que lleva esta guía. */
+function AsociarGuiaDialog({
+  guia,
+  onClose,
+  onAsociada,
+}: {
+  guia: GuiaTransporte;
+  onClose: () => void;
+  onAsociada: (mensaje: string) => void;
+}) {
+  const pendientes = useDespachosSinGuia();
+  const asociar = useAsociarGuia();
+  const [dcId, setDcId] = useState<string | null>(null);
+  const [tiendas, setTiendas] = useState<string[]>([]);
+  const [buscar, setBuscar] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  // Una guía va con una sola orden: si ya tiene una, solo se le agregan tiendas de esa orden.
+  const ordenActual = guia.despachos[0]?.id ?? null;
+  const q = buscar.trim().toLowerCase();
+  const rows = (pendientes.data ?? [])
+    .filter((d) => !ordenActual || d.id === ordenActual)
+    .filter(
+      (d) =>
+        !q ||
+        formatDC(d.dcNumber).toLowerCase().includes(q) ||
+        d.cliente.toLowerCase().includes(q) ||
+        (d.puntoEnvio ?? '').toLowerCase().includes(q) ||
+        d.tiendas.some((t) => t.nombre.toLowerCase().includes(q)),
+    );
+  const elegida = rows.find((d) => d.id === dcId) ?? null;
+  const listo = !!elegida && (elegida.tiendas.length === 0 || tiendas.length > 0);
+
+  function elegir(id: string) {
+    setDcId(id);
+    setError(null);
+    setTiendas((pendientes.data ?? []).find((d) => d.id === id)?.tiendas.map((t) => t.pickingId) ?? []);
+  }
+
+  async function guardar() {
+    if (!elegida) return;
+    setError(null);
+    try {
+      await asociar.mutateAsync({
+        id: guia.id,
+        canalDispatchOrderId: elegida.id,
+        ...(elegida.tiendas.length ? { pickingIds: tiendas } : {}),
+      });
+      onAsociada(`Guía ${formatGM(guia.numero)} asociada a ${formatDC(elegida.dcNumber)}.`);
+    } catch (err) {
+      setError(mensajeApi(err, 'No se pudo asociar la guía.'));
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={asociar.isPending ? () => undefined : onClose}
+      title={`Asociar guía ${formatGM(guia.numero)} · ${guia.placa}`}
+      description="Elige la orden de despacho cerrada (remisión) que lleva este vehículo."
+      className="max-w-3xl"
+    >
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="h-10 pl-8"
+            placeholder="Buscar DC, cliente, punto de envío o tienda"
+            value={buscar}
+            onChange={(e) => setBuscar(e.target.value)}
+          />
+        </div>
+        <div className="scrollbar-app max-h-[45vh] space-y-2 overflow-auto">
+          {pendientes.isLoading ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <LoaderCircle className="size-4 animate-spin" /> Cargando remisiones sin guía…
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="rounded-md bg-muted px-3 py-6 text-center text-sm text-muted-foreground">
+              No hay órdenes de despacho cerradas con remisiones sin guía.
+            </p>
+          ) : (
+            rows.map((d) => {
+              const sel = d.id === dcId;
+              return (
+                <div
+                  key={d.id}
+                  className={cn(
+                    'rounded-lg border-2 px-3 py-2 transition-colors',
+                    sel ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40',
+                  )}
+                >
+                  <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => elegir(d.id)}>
+                    <span className="font-bold text-primary">{formatDC(d.dcNumber)}</span>
+                    <span className="text-xs text-muted-foreground">{TIPO_TEXTO[d.tipo]}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm uppercase">
+                      {d.puntoEnvio ? `${d.puntoEnvio} (cliente de ${d.cliente})` : d.cliente}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {new Date(d.cerradaAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}
+                    </span>
+                  </button>
+                  {sel && d.tiendas.length > 0 && (
+                    <div className="mt-2 grid gap-1 border-t border-border pt-2 sm:grid-cols-2">
+                      {d.tiendas.map((t) => (
+                        <label key={t.pickingId} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="size-4"
+                            checked={tiendas.includes(t.pickingId)}
+                            onChange={(e) =>
+                              setTiendas((prev) =>
+                                e.target.checked ? [...prev, t.pickingId] : prev.filter((x) => x !== t.pickingId),
+                              )
+                            }
+                          />
+                          <span className="truncate">
+                            {t.remisionNumero != null && <b>T{String(t.remisionNumero).padStart(2, '0')} · </b>}
+                            {t.nombre}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+        {error && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-border pt-3">
+          <Button variant="outline" className="h-10" onClick={onClose} disabled={asociar.isPending}>
+            {ordenActual || guia.despachos.length ? 'Cerrar' : 'Después'}
+          </Button>
+          <Button className="h-10 px-6" disabled={!listo || asociar.isPending} onClick={() => void guardar()}>
+            {asociar.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Link2 className="size-4" />}
+            Asociar
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
