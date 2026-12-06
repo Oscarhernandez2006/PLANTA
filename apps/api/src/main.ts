@@ -6,10 +6,16 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { DecimalComaPipe } from './common/decimal-coma.pipe';
 import { MayusculasPipe } from './common/mayusculas.pipe';
+import { servirWeb } from './common/web-assets';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
+  const webDirectory = config.get<string>('WEB_DIST_PATH');
+  if (webDirectory) {
+    servirWeb(app, webDirectory);
+    app.enableShutdownHooks();
+  }
   // Los despachos externos de Recibo de Canales suben su Excel y su PDF en base64.
   app.useBodyParser('json', { limit: '20mb' });
 

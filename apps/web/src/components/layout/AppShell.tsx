@@ -75,6 +75,11 @@ export function AppShell() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      {import.meta.env.VITE_APP_ENV === 'staging' && (
+        <div role="status" className="shrink-0 bg-amber-100 px-3 py-1 text-center text-xs font-semibold text-amber-950">
+          STAGING · Entorno de pruebas · No es producción
+        </div>
+      )}
       <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 text-foreground shadow-sm sm:h-14 sm:gap-2 sm:px-3">
         <div className="mr-1 flex shrink-0 items-center gap-2.5 sm:mr-3">
           <div className="brillo-diamante shrink-0 rounded-full">
