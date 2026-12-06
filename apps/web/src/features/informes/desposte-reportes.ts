@@ -11,6 +11,8 @@ type Pieza = {
   canastilla: number | null;
   canastillaCodigo?: string | null;
   canastillaNetoKg?: number | null;
+  canastillaTaraKg?: number | null;
+  canastillaBrutoKg?: number | null;
   canastillaUnds?: number | null;
   canastillaCerrada?: boolean;
   etiquetadoPor: string;
@@ -52,7 +54,8 @@ export type ReporteDesposte = 'consolidado' | 'detalle' | 'cliente-tienda';
 function canastillasPorTienda(piezas: Pieza[]) {
   const filas = new Map<string, {
     tienda: string; codigoProducto: string; nombre: string; codigoBarras: string; unds: number;
-    gramos: number; netoCierreKg: number | null; lote: string; vence: string | null; estado: string;
+    gramos: number; netoCierreKg: number | null; taraKg: number | null; brutoKg: number | null;
+    lote: string; vence: string | null; estado: string;
   }>();
   for (const p of piezas) {
     const clave = p.canastillaId ?? `etiqueta:${p.codigoBarras}`;
@@ -64,6 +67,8 @@ function canastillasPorTienda(piezas: Pieza[]) {
       unds: 0,
       gramos: 0,
       netoCierreKg: p.canastillaCerrada ? (p.canastillaNetoKg ?? null) : null,
+      taraKg: p.canastillaTaraKg ?? null,
+      brutoKg: p.canastillaBrutoKg ?? null,
       lote: p.lote,
       vence: p.vence,
       estado: !p.canastillaId ? 'Sin canastilla' : p.canastillaCerrada ? 'Cerrada' : 'Abierta',
@@ -74,7 +79,11 @@ function canastillasPorTienda(piezas: Pieza[]) {
     filas.set(clave, f);
   }
   return [...filas.values()]
-    .map((f) => ({ ...f, pesoKg: f.netoCierreKg ?? f.gramos / 1000 }))
+    .map((f) => {
+      const pesoKg = f.netoCierreKg ?? f.gramos / 1000;
+      const brutoKg = f.brutoKg ?? (f.taraKg != null ? Math.round((pesoKg + f.taraKg) * 100) / 100 : null);
+      return { ...f, pesoKg, brutoKg };
+    })
     .sort((a, b) =>
       a.tienda.localeCompare(b.tienda, 'es', { numeric: true }) ||
       a.codigoProducto.localeCompare(b.codigoProducto, 'es', { numeric: true }) ||
@@ -100,7 +109,7 @@ export async function descargarReporteDesposte(opNumber: number, tipo: ReporteDe
   const columnas = tipo === 'consolidado'
     ? ['Código de producto', 'Producto', 'Canastillas', 'Piezas', 'Peso neto (kg)', 'Participación por peso']
     : tipo === 'cliente-tienda'
-      ? ['Cliente', 'Tienda de destino', 'Código de producto', 'Código de barras canastilla', 'Producto', 'Unds', 'Peso neto (kg)', 'Lote', 'Vencimiento', 'Estado']
+      ? ['Cliente', 'Tienda de destino', 'Código de producto', 'Código de barras canastilla', 'Producto', 'N.º de piezas (paquetes)', 'Tara canastilla (kg)', 'Peso bruto (kg)', 'Peso neto (kg)', 'Lote', 'Vencimiento', 'Estado']
       : detalle;
   const logoId = libro.addImage({ buffer: await logo.arrayBuffer(), extension: 'png' });
   hoja.addImage(logoId, { tl: { col: 0, row: 0 }, ext: { width: 140, height: 55 } });
@@ -134,12 +143,19 @@ export async function descargarReporteDesposte(opNumber: number, tipo: ReporteDe
     hoja.getColumn(5).width = 38;
     const filas = canastillasPorTienda(data.piezas);
     for (const f of filas) {
-      hoja.addRow([data.cliente, f.tienda, f.codigoProducto, f.codigoBarras, f.nombre, f.unds, f.pesoKg, f.lote, f.vence, f.estado]);
+      hoja.addRow([
+        data.cliente, f.tienda, f.codigoProducto, f.codigoBarras, f.nombre, f.unds,
+        f.taraKg, f.brutoKg, f.pesoKg, f.lote, f.vence, f.estado,
+      ]);
     }
+    const suma = (v: (f: (typeof filas)[number]) => number | null) =>
+      Math.round(filas.reduce((s, f) => s + (v(f) ?? 0) * 1000, 0)) / 1000;
     const total = hoja.addRow([
       'TOTAL', `${filas.length} canastilla${filas.length === 1 ? '' : 's'}`, '', '', '',
       filas.reduce((s, f) => s + f.unds, 0),
-      Math.round(filas.reduce((s, f) => s + f.pesoKg * 1000, 0)) / 1000,
+      suma((f) => f.taraKg),
+      suma((f) => f.brutoKg),
+      suma((f) => f.pesoKg),
     ]);
     total.font = { bold: true, color: { argb: 'FF0E6B5C' } };
     hoja.autoFilter = { from: { row: cabecera.number, column: 1 }, to: { row: cabecera.number, column: columnas.length } };
