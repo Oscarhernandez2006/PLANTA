@@ -2,7 +2,7 @@
 
 Una aplicación contiene la web compilada y la API bajo el mismo dominio. La API sigue en `/api`; las rutas React funcionan al entrar directamente o recargar. El escritorio y el agente local no se incluyen en la imagen. La web autenticada muestra una franja **STAGING**.
 
-La rama `staging` parte de `main`. Los cambios locales del informe no forman parte de esta rama. El Dockerfile original de producción no se modifica.
+La rama `staging` parte de `main`. Los cambios locales del informe no forman parte de esta rama. En esta rama, el `Dockerfile` predeterminado contiene web y API. Los archivos de la rama `main` y su despliegue de producción no se modifican.
 
 ## 1. Base de datos aislada
 
@@ -25,12 +25,14 @@ Crear una **Application** nueva (no reutilizar la aplicación de producción):
 | Branch | `staging` |
 | Build path | `/` (raíz del repositorio) |
 | Build Type | `Dockerfile` |
-| Dockerfile Path | `Dockerfile.staging` |
+| Dockerfile Path | `Dockerfile` |
 | Docker Context Path | `.` |
 | Docker Build Stage | `runtime` (o vacío, usa la última etapa) |
 | Container / Domain port | `3000` |
 | Domain path | `/` |
 | HTTPS | Activado |
+
+Dejar vacíos los overrides de **Start Command / Entrypoint / Command** para respetar el arranque protegido de la imagen. Después de cambiar el tipo de build, Dockerfile o rama, hacer un **rebuild/redeploy**, no solo reiniciar el contenedor anterior.
 
 Elegir un dominio exclusivo, por ejemplo `staging.tu-dominio.com`, y apuntar su DNS al servidor Dokploy. La web llama a `/api` en ese mismo dominio; no necesita otro dominio ni puerto público para la API.
 
@@ -79,7 +81,7 @@ Comprobar login, franja STAGING, permisos, recarga directa de rutas y descargas.
 Para construir la imagen desde una máquina con Docker:
 
 ```sh
-docker build -f Dockerfile.staging --target runtime -t sigpro-staging .
+docker build -f Dockerfile --target runtime -t sigpro-staging .
 docker run --rm --env-file staging-runtime.env -p 3100:3000 sigpro-staging
 ```
 
@@ -93,5 +95,13 @@ pnpm --filter @frigorifico/api exec jest --runInBand web-assets.spec.ts
 ```
 
 El build web usa el comando Vite existente. El chequeo global TypeScript conserva errores anteriores en Canal Caliente y Peso en Pie; no se cambian esos módulos en esta preparación.
+
+## Si falta index.html al arrancar
+
+El error `WEB_DIST_PATH no contiene el build web (index.html)` indica que se usó una imagen sin la web o se cambió la ruta del build. Un log con **Node 20** corresponde al Dockerfile anterior de solo API; la imagen staging usa **Node 24**.
+
+Confirmar rama `staging`, Dockerfile `Dockerfile`, contexto `.`, etapa `runtime`, puerto `3000` y ningún comando de arranque personalizado. Volver a construir la imagen. Las etapas de build y runtime comprueban que existen tanto `dist/main.js` como `dist/index.html`, para detectar una imagen incompleta durante la construcción.
+
+Mantener `WEB_DIST_PATH=/app/apps/web/dist`. La URL de PostgreSQL debe usar **usuario y base `planta_staging`**, no `postgres`. Si el servicio staging se creó con los valores predeterminados de PostgreSQL, crear la base/usuario de pruebas y ajustar la URL antes de redesplegar. Cambiar las variables de un PostgreSQL con volumen ya inicializado no crea otra base/usuario automáticamente.
 
 Referencia: [Build Type de Dokploy](https://docs.dokploy.com/docs/core/applications/build-type).
