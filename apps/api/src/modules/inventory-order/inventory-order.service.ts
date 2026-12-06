@@ -297,33 +297,28 @@ export class InventoryOrderService {
     if (oi.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException(`La orden ${formatOI(oi.oiNumber)} no está activa.`);
     }
-    const selectCanastilla = {
-      id: true,
-      codigo: true,
-      cerradaAt: true,
-      productionOrder: { select: { id: true, opNumber: true } },
-      despacho: { select: { id: true } },
-      traslado: { select: { id: true } },
-    } as const;
-    let canastilla = await this.prisma.rotuladoCanastilla.findFirst({
+    const canastilla = await this.prisma.rotuladoCanastilla.findFirst({
       where: { codigo, plantId: ctx.plantId },
-      select: selectCanastilla,
+      select: {
+        id: true,
+        cerradaAt: true,
+        productionOrder: { select: { id: true, opNumber: true } },
+        despacho: { select: { id: true } },
+        traslado: { select: { id: true } },
+      },
     });
-    let desdePaquete = false;
     if (!canastilla) {
-      // Paquete al vacío: se puntea su canastilla madre (la etiqueta de cierre).
+      // Solo se puntea la canastilla madre (cierre); con ella quedan punteados sus paquetes.
       const paquete = await this.prisma.rotuladoEtiqueta.findFirst({
         where: { codigo, plantId: ctx.plantId, deletedAt: null },
-        select: { canastilla: { select: selectCanastilla } },
+        select: { canastilla: { select: { codigo: true } } },
       });
-      if (paquete?.canastilla) {
-        canastilla = paquete.canastilla;
-        desdePaquete = true;
-      } else if (paquete) {
-        throw new BadRequestException('El paquete no está en ninguna canastilla: pistolea la etiqueta de la canastilla.');
+      if (paquete) {
+        const madre = paquete.canastilla?.codigo;
+        throw new BadRequestException(
+          `Estás punteando un paquete: debes puntear la canastilla${madre ? ` madre ${madre}` : ''}.`,
+        );
       }
-    }
-    if (!canastilla) {
       const tipo = await tipoCodigoBarras(this.prisma, ctx.plantId, codigo);
       throw new BadRequestException(
         tipo === 'pieza'
@@ -333,11 +328,6 @@ export class InventoryOrderService {
             : 'Código de barras no encontrado.',
       );
     }
-    if (desdePaquete && !canastilla.cerradaAt) {
-      throw new BadRequestException('La canastilla madre de este paquete aún no está cerrada.');
-    }
-    // Mensajes y punteo con el código de la canastilla (no el del paquete).
-    codigo = canastilla.codigo ?? codigo;
     if (canastilla.productionOrder.id !== oi.productionOrderId) {
       throw new BadRequestException(
         `La canastilla es de la ${formatOP(canastilla.productionOrder.opNumber)}, no de la orden que se está punteando.`,
