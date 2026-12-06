@@ -293,20 +293,22 @@ export class InventoryOrderService {
 
   /** Puntea (pistolea) una canastilla de la O.P. de la orden. */
   async puntear(ctx: AuthContext, id: string, codigo: string) {
-    const oi = await this.orden(ctx, id);
+    const [oi, canastilla] = await Promise.all([
+      this.orden(ctx, id),
+      this.prisma.rotuladoCanastilla.findFirst({
+        where: { codigo, plantId: ctx.plantId },
+        select: {
+          id: true,
+          cerradaAt: true,
+          productionOrder: { select: { id: true, opNumber: true } },
+          despacho: { select: { id: true } },
+          traslado: { select: { id: true } },
+        },
+      }),
+    ]);
     if (oi.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException(`La orden ${formatOI(oi.oiNumber)} no está activa.`);
     }
-    const canastilla = await this.prisma.rotuladoCanastilla.findFirst({
-      where: { codigo, plantId: ctx.plantId },
-      select: {
-        id: true,
-        cerradaAt: true,
-        productionOrder: { select: { id: true, opNumber: true } },
-        despacho: { select: { id: true } },
-        traslado: { select: { id: true } },
-      },
-    });
     if (!canastilla) {
       // Solo se puntea la canastilla madre (cierre); con ella quedan punteados sus paquetes.
       const paquete = await this.prisma.rotuladoEtiqueta.findFirst({
@@ -360,12 +362,12 @@ export class InventoryOrderService {
       });
       itemId = nuevo.id;
     }
-    const item = await this.prisma.inventoryOrderItem.findUniqueOrThrow({ where: { id: itemId }, select: itemSelect });
-    const [total, punteadas, productos] = await Promise.all([
+    const [item, total, punteadas] = await Promise.all([
+      this.prisma.inventoryOrderItem.findUniqueOrThrow({ where: { id: itemId }, select: itemSelect }),
       this.prisma.inventoryOrderItem.count({ where: { inventoryOrderId: oi.id } }),
       this.prisma.inventoryOrderItem.count({ where: { inventoryOrderId: oi.id, punteadaAt: { not: null } } }),
-      this.productos([item]),
     ]);
+    const productos = await this.productos([item]);
     return { item: this.itemDto(item, productos), total, punteadas };
   }
 
