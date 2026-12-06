@@ -280,7 +280,6 @@ export class TransferOrderService {
    */
   private async resolverEtiqueta(db: Db, ctx: AuthContext, ot: OrdenTraslado, codigo: string) {
     const valor = normalizarCodigoBarras(codigo);
-    const ordenSelect = { select: { clienteId: true } } as const;
     const ya = (otNumber: number) => `ya est\u00e1 en la orden de traslado ${formatOT(otNumber)}`;
     const tipo = await tipoCodigoBarras(db, ctx.plantId, valor);
     if (tipo === 'acondicionamiento' || tipo === 'acondCanastilla') {
@@ -297,7 +296,6 @@ export class TransferOrderService {
           productId: true,
           unds: true,
           netoKg: true,
-          productionOrder: ordenSelect,
           traslado: trasladoSelect,
           despacho: despachoSelect,
           etiquetas: {
@@ -311,14 +309,7 @@ export class TransferOrderService {
       if (!c) throw new NotFoundException(`No se encontr\u00f3 la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} a\u00fan no est\u00e1 cerrada.`);
       if (!c.unds) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} no tiene piezas (fue eliminada).`);
-      // Dueño: cliente de la bodega donde está (un traslado entre bodegas puede pasarla a otro cliente).
-      const enBodega = await db.rotuladoEtiqueta.findFirst({
-        where: { canastillaId: c.id, deletedAt: null, bodegaId: { not: null } },
-        select: { bodega: { select: { clienteId: true } } },
-      });
-      if ((enBodega?.bodega?.clienteId ?? c.productionOrder.clienteId) !== ot.clienteId) {
-        throw new BadRequestException('La canastilla es de otro cliente.');
-      }
+      // Se permite producto de cualquier cliente: la planta toma producto de un cliente para el proceso de otro.
       if (c.despacho) throw new ConflictException(`La canastilla ${despachada(c.despacho.canalDispatchOrder.dcNumber)}.`);
       if (c._count.etiquetas > 0) throw new ConflictException('Una pieza de esta canastilla ya fue despachada.');
       if (c.traslado) throw new ConflictException(`La canastilla ${ya(c.traslado.transferOrder.otNumber)}.`);
@@ -354,8 +345,6 @@ export class TransferOrderService {
         pieza: true,
         netoKg: true,
         productId: true,
-        productionOrder: ordenSelect,
-        bodega: { select: { clienteId: true } },
         traslado: trasladoSelect,
         despacho: despachoSelect,
         canastilla: { select: { numero: true, traslado: trasladoSelect, despacho: despachoSelect } },
@@ -363,9 +352,6 @@ export class TransferOrderService {
       },
     });
     if (!e) throw new NotFoundException(`No se encontr\u00f3 la etiqueta ${valor} (o fue borrada).`);
-    if ((e.bodega?.clienteId ?? e.productionOrder.clienteId) !== ot.clienteId) {
-      throw new BadRequestException('La etiqueta es de otro cliente.');
-    }
     if (e.despacho) throw new ConflictException(`La pieza #${e.pieza} ${despachada(e.despacho.canalDispatchOrder.dcNumber)}.`);
     if (e.canastilla?.despacho) {
       throw new ConflictException(
