@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
+import type { Worksheet } from 'exceljs';
 import { ArrowLeft, Check, FileSpreadsheet, LoaderCircle, Pencil, Plus, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
@@ -37,7 +38,8 @@ const normalizar = (t: string) =>
 
 /**
  * Lee el Excel de órdenes de compra del cliente (columnas Dep, Dep Desc, Orden, Plu, PRODUCTO,
- * PEDIDO en kilos). Busca la fila de títulos en las primeras 20 filas.
+ * PEDIDO en kilos). El libro puede traer otras hojas (tiendas, códigos, desposte...): se usa
+ * la última hoja que tenga esas columnas de título en sus primeras 20 filas.
  */
 async function leerExcelOrdenes(file: File): Promise<FilaOrdenCompra[]> {
   const { default: ExcelJS } = await import('exceljs');
@@ -45,33 +47,34 @@ async function leerExcelOrdenes(file: File): Promise<FilaOrdenCompra[]> {
   try {
     await wb.xlsx.load(await file.arrayBuffer());
   } catch {
-    throw new Error('No se pudo leer el archivo. Guárdalo como Excel .xlsx e inténtalo de nuevo.');
+    throw new Error('No se pudo leer el archivo. Guárdalo como Excel .xlsx o .xlsm e inténtalo de nuevo.');
   }
-  const ws = wb.worksheets[0];
-  if (!ws) throw new Error('El archivo no tiene hojas.');
-  let fila = 0;
-  const col: Record<'dep' | 'depDesc' | 'orden' | 'plu' | 'producto' | 'pedido', number> = {
-    dep: 0,
-    depDesc: 0,
-    orden: 0,
-    plu: 0,
-    producto: 0,
-    pedido: 0,
+  if (!wb.worksheets.length) throw new Error('El archivo no tiene hojas.');
+  type Columnas = Record<'dep' | 'depDesc' | 'orden' | 'plu' | 'producto' | 'pedido', number>;
+  const buscarTitulos = (ws: Worksheet): { fila: number; col: Columnas } | null => {
+    for (let r = 1; r <= Math.min(ws.rowCount, 20); r++) {
+      const col: Columnas = { dep: 0, depDesc: 0, orden: 0, plu: 0, producto: 0, pedido: 0 };
+      ws.getRow(r).eachCell((c, i) => {
+        const t = normalizar(c.text);
+        if (t === 'DEP' || t === 'TIENDA' || t === 'COD TIENDA') col.dep = i;
+        else if (t === 'DEP DESC' || t === 'DESC DEP' || t === 'NOMBRE TIENDA') col.depDesc = i;
+        else if (t === 'ORDEN' || t === 'OC' || t === 'ORDEN DE COMPRA') col.orden = i;
+        else if (t === 'PLU' || t === 'SKU') col.plu = i;
+        else if (t === 'PRODUCTO' || t === 'DESCRIPCION') col.producto = i;
+        else if (t === 'PEDIDO' || t === 'KG' || t === 'CANTIDAD') col.pedido = i;
+      });
+      if (col.orden && col.plu && col.pedido) return { fila: r, col };
+    }
+    return null;
   };
-  for (let r = 1; r <= Math.min(ws.rowCount, 20) && !fila; r++) {
-    Object.keys(col).forEach((k) => (col[k as keyof typeof col] = 0));
-    ws.getRow(r).eachCell((c, i) => {
-      const t = normalizar(c.text);
-      if (t === 'DEP' || t === 'TIENDA' || t === 'COD TIENDA') col.dep = i;
-      else if (t === 'DEP DESC' || t === 'DESC DEP' || t === 'NOMBRE TIENDA') col.depDesc = i;
-      else if (t === 'ORDEN' || t === 'OC' || t === 'ORDEN DE COMPRA') col.orden = i;
-      else if (t === 'PLU' || t === 'SKU') col.plu = i;
-      else if (t === 'PRODUCTO' || t === 'DESCRIPCION') col.producto = i;
-      else if (t === 'PEDIDO' || t === 'KG' || t === 'CANTIDAD') col.pedido = i;
-    });
-    if (col.orden && col.plu && col.pedido) fila = r;
+  let ws: Worksheet | undefined;
+  let titulos: { fila: number; col: Columnas } | null = null;
+  for (let i = wb.worksheets.length - 1; i >= 0 && !titulos; i--) {
+    titulos = buscarTitulos(wb.worksheets[i]);
+    if (titulos) ws = wb.worksheets[i];
   }
-  if (!fila) throw new Error('El archivo debe tener las columnas Orden, Plu y PEDIDO.');
+  if (!ws || !titulos) throw new Error('Ninguna hoja del archivo tiene las columnas Orden, Plu y PEDIDO.');
+  const { fila, col } = titulos;
 
   const filas: FilaOrdenCompra[] = [];
   for (let r = fila + 1; r <= ws.rowCount; r++) {
@@ -207,7 +210,7 @@ function Lista({
         <input
           ref={archivo}
           type="file"
-          accept=".xlsx"
+          accept=".xlsx,.xlsm"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
