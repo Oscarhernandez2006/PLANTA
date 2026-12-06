@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import logoUrl from '@/assets/logo-santacruz.png';
-import { formatGM, type DocumentoDespacho, type Remision, type VistaRemision } from './api';
+import { type DocumentoDespacho, type Remision, type VistaRemision } from './api';
 
 const INK: [number, number, number] = [31, 41, 55];
 const GRAY: [number, number, number] = [243, 244, 246];
@@ -286,37 +286,14 @@ async function generarRemisionPdf(r: Remision, operario: string, vista: VistaRem
     });
   }
 
-  // 3. Transporte.
-  const g = r.guia;
-  autoTable(doc, {
-    ...base,
-    startY: finalY(doc) + 4,
-    columnStyles: cols4,
-    body: [
-      seccion('3. TRANSPORTE'),
-      [
-        { content: 'GUÍA DE MOVILIZACIÓN', styles: lbl },
-        { content: g ? formatGM(g) : 'SIN GUÍA', styles: { fontStyle: 'bold' } },
-        { content: 'PLACA', styles: lbl },
-        { content: v(g?.placa), styles: { fontStyle: 'bold' } },
-      ],
-      [
-        { content: 'CONDUCTOR', styles: lbl },
-        v(g?.conductor),
-        { content: 'CÉDULA', styles: lbl },
-        v(g?.cedula),
-      ],
-    ],
-  });
-
-  // 4. Firmas.
+  // 3. Firmas.
   autoTable(doc, {
     ...base,
     startY: finalY(doc) + 4,
     columnStyles: { 0: { cellWidth: contentW / 2 }, 1: { cellWidth: contentW / 2 } },
     body: [
       [
-        { content: '4. ENTREGA Y RECIBO', colSpan: 2, styles: { ...lbl, fontSize: 10, halign: 'left' as const } },
+        { content: '3. ENTREGA Y RECIBO', colSpan: 2, styles: { ...lbl, fontSize: 10, halign: 'left' as const } },
       ],
       [
         { content: '', styles: { minCellHeight: 20 } },
