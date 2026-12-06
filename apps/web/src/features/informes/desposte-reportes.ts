@@ -9,6 +9,10 @@ type Pieza = {
   tienda: string;
   canastillaId: string | null;
   canastilla: number | null;
+  canastillaCodigo?: string | null;
+  canastillaNetoKg?: number | null;
+  canastillaUnds?: number | null;
+  canastillaCerrada?: boolean;
   etiquetadoPor: string;
   pesoKg: number;
   lote: string;
@@ -40,6 +44,42 @@ export function consolidarDesposte(piezas: Pieza[]) {
 }
 
 export type ReporteDesposte = 'consolidado' | 'detalle' | 'cliente-tienda';
+
+/**
+ * Por cliente y tienda: una fila por canastilla (la etiqueta de cierre: a granel o la madre de los
+ * paquetes al vacío). Los paquetes no se listan; van totalizados en su canastilla.
+ */
+function canastillasPorTienda(piezas: Pieza[]) {
+  const filas = new Map<string, {
+    tienda: string; codigoProducto: string; nombre: string; codigoBarras: string; unds: number;
+    gramos: number; netoCierreKg: number | null; lote: string; vence: string | null; estado: string;
+  }>();
+  for (const p of piezas) {
+    const clave = p.canastillaId ?? `etiqueta:${p.codigoBarras}`;
+    const f = filas.get(clave) ?? {
+      tienda: p.tienda,
+      codigoProducto: p.codigoProducto,
+      nombre: p.nombrePieza,
+      codigoBarras: (p.canastillaId ? p.canastillaCodigo : p.codigoBarras) ?? '',
+      unds: 0,
+      gramos: 0,
+      netoCierreKg: p.canastillaCerrada ? (p.canastillaNetoKg ?? null) : null,
+      lote: p.lote,
+      vence: p.vence,
+      estado: !p.canastillaId ? 'Sin canastilla' : p.canastillaCerrada ? 'Cerrada' : 'Abierta',
+    };
+    f.unds++;
+    f.gramos += Math.round(p.pesoKg * 1000);
+    if (p.vence && (!f.vence || p.vence < f.vence)) f.vence = p.vence;
+    filas.set(clave, f);
+  }
+  return [...filas.values()]
+    .map((f) => ({ ...f, pesoKg: f.netoCierreKg ?? f.gramos / 1000 }))
+    .sort((a, b) =>
+      a.tienda.localeCompare(b.tienda, 'es', { numeric: true }) ||
+      a.codigoProducto.localeCompare(b.codigoProducto, 'es', { numeric: true }) ||
+      a.codigoBarras.localeCompare(b.codigoBarras, 'es', { numeric: true }));
+}
 export const NOMBRE_REPORTE: Record<ReporteDesposte, string> = {
   consolidado: 'Consolidado por producto',
   detalle: 'Detallado por pieza',
@@ -53,11 +93,15 @@ export async function descargarReporteDesposte(opNumber: number, tipo: ReporteDe
   if (!data.piezas.length) throw new Error('Esta orden no tiene piezas activas para exportar.');
   if (!logo.ok) throw new Error('No se pudo cargar el logo para el reporte.');
   const libro = new ExcelJS.Workbook();
-  const hoja = libro.addWorksheet(tipo === 'consolidado' ? 'Por producto' : 'Por pieza');
+  const hoja = libro.addWorksheet(
+    tipo === 'consolidado' ? 'Por producto' : tipo === 'cliente-tienda' ? 'Por canastilla' : 'Por pieza',
+  );
   const detalle = ['Código de producto', 'Código de barras', 'Nombre de la pieza', 'N.º de pieza', 'Canastilla', 'Etiquetado por', 'Peso neto (kg)', 'Lote', 'Vencimiento'];
   const columnas = tipo === 'consolidado'
     ? ['Código de producto', 'Producto', 'Canastillas', 'Piezas', 'Peso neto (kg)', 'Participación por peso']
-    : tipo === 'cliente-tienda' ? ['Cliente', 'Tienda de destino', ...detalle] : detalle;
+    : tipo === 'cliente-tienda'
+      ? ['Cliente', 'Tienda de destino', 'Código de producto', 'Código de barras canastilla', 'Producto', 'Unds', 'Peso neto (kg)', 'Lote', 'Vencimiento', 'Estado']
+      : detalle;
   const logoId = libro.addImage({ buffer: await logo.arrayBuffer(), extension: 'png' });
   hoja.addImage(logoId, { tl: { col: 0, row: 0 }, ext: { width: 140, height: 55 } });
   hoja.mergeCells(1, 3, 1, columnas.length);
@@ -86,15 +130,25 @@ export async function descargarReporteDesposte(opNumber: number, tipo: ReporteDe
     const total = hoja.addRow(['TOTAL', '', canastillas.size, data.piezas.length, totalPeso, totalPeso ? 1 : 0]);
     total.font = { bold: true, color: { argb: 'FF0E6B5C' } };
     total.getCell(6).numFmt = '0.00%';
+  } else if (tipo === 'cliente-tienda') {
+    hoja.getColumn(5).width = 38;
+    const filas = canastillasPorTienda(data.piezas);
+    for (const f of filas) {
+      hoja.addRow([data.cliente, f.tienda, f.codigoProducto, f.codigoBarras, f.nombre, f.unds, f.pesoKg, f.lote, f.vence, f.estado]);
+    }
+    const total = hoja.addRow([
+      'TOTAL', `${filas.length} canastilla${filas.length === 1 ? '' : 's'}`, '', '', '',
+      filas.reduce((s, f) => s + f.unds, 0),
+      Math.round(filas.reduce((s, f) => s + f.pesoKg * 1000, 0)) / 1000,
+    ]);
+    total.font = { bold: true, color: { argb: 'FF0E6B5C' } };
+    hoja.autoFilter = { from: { row: cabecera.number, column: 1 }, to: { row: cabecera.number, column: columnas.length } };
   } else {
-    const porTienda = tipo === 'cliente-tienda';
-    hoja.getColumn(porTienda ? 5 : 3).width = 38;
+    hoja.getColumn(3).width = 38;
     const ordenadas = [...data.piezas].sort((a, b) =>
-      (porTienda ? a.tienda.localeCompare(b.tienda, 'es', { numeric: true }) : 0) ||
       a.codigoProducto.localeCompare(b.codigoProducto, 'es', { numeric: true }) || a.pieza - b.pieza);
     for (const p of ordenadas) {
       hoja.addRow([
-        ...(porTienda ? [data.cliente, p.tienda] : []),
         p.codigoProducto, p.codigoBarras, p.nombrePieza, p.pieza, p.canastilla, p.etiquetadoPor, p.pesoKg, p.lote, p.vence,
       ]);
     }
