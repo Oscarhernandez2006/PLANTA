@@ -8,12 +8,13 @@ La rama `staging` parte de `main`. Los cambios locales del informe no forman par
 
 Crear en el proyecto staging de Dokploy un servicio **PostgreSQL 16**, con:
 
-- Base: `planta_staging`.
-- Usuario: `planta_staging`.
+- Base y usuario exclusivos del servicio staging; pueden ser `planta_staging` o los nombres configurados en Dokploy, incluso `postgres`.
 - Contraseña nueva y aleatoria, distinta de producción.
 - Volumen persistente y backups propios. No publicar el puerto PostgreSQL a Internet.
 
-Usar el hostname interno mostrado por Dokploy y asegurar que la aplicación y la base puedan comunicarse dentro del proyecto/red. El usuario staging no debe tener acceso a la base de producción. **No copiar la conexión `.env` local ni credenciales de producción.**
+Usar el hostname interno mostrado por Dokploy tanto en `DATABASE_URL` como en `STAGING_DATABASE_HOST` (solo hostname, sin protocolo ni puerto). Esto confirma explícitamente el servidor elegido para staging. Se comprueban la base y el usuario reales contra la URL. Si se omite `STAGING_DATABASE_HOST`, solo se admite la configuración anterior con base y usuario `planta_staging`.
+
+Asegurar que la aplicación y la base puedan comunicarse dentro del proyecto/red. El usuario staging no debe tener acceso a la base de producción. **No copiar la conexión `.env` local ni credenciales de producción.**
 
 ## 2. Aplicación web
 
@@ -38,27 +39,28 @@ Elegir un dominio exclusivo, por ejemplo `staging.tu-dominio.com`, y apuntar su 
 
 En **Environment**, completar los campos de [staging.env.example](./staging.env.example). `CORS_ORIGIN` debe coincidir con el origen HTTPS exacto, sin barra final. Generar `JWT_SECRET` fuera de Git, por ejemplo con `openssl rand -hex 32`. No configurar secretos como variables `VITE_*` ni argumentos de build.
 
-`VITE_API_URL=/api` y `VITE_APP_ENV=staging` se fijan en la compilación Docker. El arranque valida secreto, origen y base/usuario reales de PostgreSQL antes de iniciar la API. Solo hace una consulta de identidad; no ejecuta migraciones, reinicios de esquema ni seeds.
+`VITE_API_URL=/api` y `VITE_APP_ENV=staging` se fijan en la compilación Docker. El arranque valida secreto, origen, host y base/usuario reales de PostgreSQL antes de preparar staging e iniciar la API.
 
-Desplegar la aplicación. En una base vacía, la comprobación `/api/health` puede responder antes de crear el esquema: hacer el siguiente paso **antes de permitir pruebas funcionales**.
+## 3. Primer arranque automático
 
-## 3. Primer arranque, solo en una base staging vacía
+Configurar `STAGING_ADMIN_PIN` en Environment antes del primer deploy. Es obligatorio para crear el administrador y admite 4–12 dígitos. El identificador `STAGING_ADMIN_DOCUMENT` admite 5–15 dígitos; por defecto es `0000000000`. Usar un PIN exclusivo de pruebas, cambiarlo antes de exponer el entorno y no guardarlo en Git.
 
-Desde la terminal del contenedor de la aplicación:
-
-```sh
-node /app/deploy/staging.mjs init-db
-```
-
-Comprueba base y usuario reales de PostgreSQL y rechaza cualquier base que ya contenga tablas, vistas o secuencias. Crea el esquema declarativo actual mediante `prisma db push --skip-generate`, **sin** `--accept-data-loss`, `--force-reset` ni migraciones históricas. Es una inicialización vacía para pruebas, no una restauración de producción ni una reproducción de los triggers/SQL históricos fuera de Prisma.
-
-Agregar temporalmente `STAGING_ADMIN_DOCUMENT` (identificador numérico de pruebas de 5–15 dígitos) y `STAGING_ADMIN_PIN` (PIN nuevo de 4–12 dígitos) en Environment, guardar y volver a desplegar. Después:
+Al arrancar, la imagen ejecuta automáticamente:
 
 ```sh
-node /app/deploy/staging.mjs create-admin
+node /app/deploy/staging.mjs bootstrap
 ```
 
-Solo crea una planta y su administrador de pruebas si no hay plantas ni usuarios. No borra ni reemplaza registros, y guarda el PIN con bcrypt. Retirar las dos variables de administrador y volver a desplegar. Ingresar con esas credenciales y cargar catálogos/datos de prueba desde la interfaz; no se copian datos personales ni operativos de producción.
+- Si la base no tiene tablas, vistas ni secuencias de aplicación, crea el esquema declarativo actual mediante `prisma db push --skip-generate`, **sin** `--accept-data-loss`, `--force-reset` ni migraciones históricas.
+- Si no hay plantas ni usuarios, crea una planta `STAGING` y un administrador activo con acceso total y autorización de operaciones; guarda el PIN con bcrypt.
+- No crea clientes, tiendas, productos ni órdenes de ejemplo: los datos operativos empiezan en cero. Los catálogos se cargan desde la interfaz.
+- Si ya existe una planta `STAGING` y sus usuarios, conserva datos, usuarios y credenciales, aunque las variables de administrador cambien.
+- Rechaza una instalación existente con otra planta o una inicialización incompleta; no la resetea ni reemplaza información.
+- Serializa la preparación mediante un bloqueo de PostgreSQL para evitar duplicados si varios contenedores arrancan juntos.
+
+La API empieza a atender únicamente después de esta preparación. La imagen permite hasta 180 segundos de arranque inicial antes de aplicar el healthcheck. Una vez creado el administrador, retirar `STAGING_ADMIN_DOCUMENT` y `STAGING_ADMIN_PIN` y redesplegar: no se necesitan en posteriores arranques.
+
+Es una inicialización limpia para pruebas, no una restauración de producción ni una reproducción de los triggers/SQL históricos fuera de Prisma. No se copian datos personales ni operativos de producción. Los comandos manuales `check`, `init-db` y `create-admin` siguen disponibles para diagnóstico/preparación de una base vacía, pero no son necesarios para el primer deploy normal.
 
 **No ejecutar** `pnpm seed`, los scripts `seed-*`, `prisma migrate deploy`, `db push` directamente o comandos de restauración de producción. El seed histórico del repositorio elimina datos.
 
@@ -67,6 +69,7 @@ Solo crea una planta y su administrador de pruebas si no hay plantas ni usuarios
 - Activar despliegue automático solo para `staging` cuando el primer despliegue esté verificado.
 - Un push a `staging` no debe desplegar `main` ni la aplicación de producción.
 - No volver a ejecutar `init-db` en una base inicializada. Revisar y aplicar por separado cambios de esquema aditivos sobre la base staging, con backup y el guard de configuración.
+- El bootstrap no vuelve a ejecutar `db push` sobre una base inicializada, no actualiza el esquema automáticamente y nunca cambia el PIN de un usuario existente.
 - Para reiniciar pruebas, crear otra base/servicio staging aislado y vacío; estos scripts no borran la base anterior.
 
 ## 5. Verificación
@@ -102,6 +105,6 @@ El error `WEB_DIST_PATH no contiene el build web (index.html)` indica que se us�
 
 Confirmar rama `staging`, Dockerfile `Dockerfile`, contexto `.`, etapa `runtime`, puerto `3000` y ningún comando de arranque personalizado. Volver a construir la imagen. Las etapas de build y runtime comprueban que existen tanto `dist/main.js` como `dist/index.html`, para detectar una imagen incompleta durante la construcción.
 
-Mantener `WEB_DIST_PATH=/app/apps/web/dist`. La URL de PostgreSQL debe usar **usuario y base `planta_staging`**, no `postgres`. Si el servicio staging se creó con los valores predeterminados de PostgreSQL, crear la base/usuario de pruebas y ajustar la URL antes de redesplegar. Cambiar las variables de un PostgreSQL con volumen ya inicializado no crea otra base/usuario automáticamente.
+Mantener `WEB_DIST_PATH=/app/apps/web/dist`. Si el servicio staging usa `postgres` u otros nombres, mantener su URL y configurar `STAGING_DATABASE_HOST` con su hostname interno exacto. No usar nunca un host de producción. Cambiar las variables de un PostgreSQL con volumen ya inicializado no crea otra base/usuario automáticamente.
 
 Referencia: [Build Type de Dokploy](https://docs.dokploy.com/docs/core/applications/build-type).

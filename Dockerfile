@@ -46,7 +46,7 @@ ENV WEB_DIST_PATH=/app/apps/web/dist
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:'+process.env.API_PORT+'/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 
 CMD ["sh", "/app/deploy/start-staging.sh"]
