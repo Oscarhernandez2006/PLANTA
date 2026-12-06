@@ -176,7 +176,7 @@ function InventarioTraslado({ tipo, onCambiar }: { tipo: TipoInventarioBodega; o
               </Button>
             ))}
           </div>
-          {bodega && <Badge tone="neutral" className="min-w-0 gap-2 whitespace-normal py-1.5 font-semibold"><Warehouse className="size-3.5 shrink-0" />{bodega.code} · {bodega.nombre}</Badge>}
+          {bodega && <Badge tone="neutral" className="min-w-0 gap-2 whitespace-normal py-1.5 font-semibold"><Warehouse className="size-3.5 shrink-0" />{cliente ? `${cliente.nombre} - ` : ''}{bodega.nombre}</Badge>}
         </div>
       )}
       {movido && (
@@ -219,7 +219,7 @@ function ListaClientes({ modo, onElegir, tipo }: {
     for (const o of ops.data ?? []) {
       const id = modo === 'bodega' ? o.bodegaId : o.clienteId;
       const c = map.get(id) ?? {
-        id, nombre: modo === 'bodega' ? `${o.bodegaCode} · ${o.bodega}` : o.cliente, kg: 0,
+        id, nombre: modo === 'bodega' ? `${o.cliente} - ${o.bodega}` : o.cliente, kg: 0,
         cliente: { id: o.clienteId, nombre: o.cliente },
         bodega: modo === 'bodega' ? { id: o.bodegaId, code: o.bodegaCode, nombre: o.bodega } : undefined,
       };
@@ -265,7 +265,6 @@ function ListaClientes({ modo, onElegir, tipo }: {
                   >
                     <td className="col-span-2 min-w-0 break-words px-4 pb-1 pt-4 sm:py-4">
                       <button className="text-left font-bold uppercase hover:text-primary hover:underline" onClick={() => onElegir(c.cliente, c.bodega)}>{c.nombre}</button>
-                      {c.bodega && <div className="mt-1 text-xs text-muted-foreground">{c.cliente.nombre}</div>}
                     </td>
                     <td className="col-span-2 self-center px-4 py-3 tabular-nums sm:text-right">
                       <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:hidden">Disponible</span>

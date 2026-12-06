@@ -60,7 +60,7 @@ describe('alertas de vencimiento del inventario', () => {
     posta.mockImplementation(jest.fn().mockResolvedValue([]));
     jest.spyOn(db.canalReceiptItem, 'findMany').mockImplementation(jest.fn().mockResolvedValue([{
       id: 'recibida', codigo: 1, pesoKg: 50, despachoKg: null, cava: 1, createdAt: new Date(),
-      bodega: { id: 'destino', nombre: 'DESTINO' }, dispatchOrder: null, canalDispatchOrder: null,
+      bodega: { id: 'destino', nombre: 'DESTINO', cliente }, dispatchOrder: null, canalDispatchOrder: null,
       receiptOrder: {
         receiptNumber: 9, processDate: new Date('2026-12-01T00:00:00Z'),
         cliente, bodega: { id: 'origen', nombre: 'ORIGEN' },

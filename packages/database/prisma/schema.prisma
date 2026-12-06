@@ -1903,6 +1903,8 @@ model CanalPieza {
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
 
   bodega        String?
+  // Dueño tras un traslado a la bodega de otro cliente (null = el cliente de la orden de beneficio).
+  cliente       String?
   cava          String?
   destino       String?
   observaciones String?

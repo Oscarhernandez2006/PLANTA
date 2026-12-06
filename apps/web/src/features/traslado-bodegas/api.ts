@@ -95,7 +95,14 @@ export interface ProductoCliente {
 
 export interface ProductosCliente {
   bodegas: BodegaRef[];
+  /** Bodegas activas de todos los clientes, posibles destinos de un traslado. */
+  destinos: BodegaDestino[];
   productos: ProductoCliente[];
+}
+
+export interface BodegaDestino extends BodegaRef {
+  clienteId: string;
+  cliente: string;
 }
 
 export interface EtiquetaProducto extends EtiquetaMovible {

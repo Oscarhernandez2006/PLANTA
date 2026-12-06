@@ -42,7 +42,7 @@ describe('fechas de las etiquetas para traslado entre bodegas', () => {
     expect(consultar).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         plantId: 'planta', productId: 'producto', bodegaId: 'bodega',
-        productionOrder: { clienteId: 'cliente', deletedAt: null },
+        productionOrder: { deletedAt: null }, bodega: { clienteId: 'cliente' },
       }),
       select: expect.objectContaining({ fechaSacrificio: true, fechaEmpaque: true, fechaVencimiento: true }),
     }));
@@ -80,7 +80,7 @@ describe('movimientos de productos de varias bodegas', () => {
       async (work: (tx: Prisma.TransactionClient) => Promise<unknown>) => work(db),
     ));
     jest.spyOn(db.bodega, 'findUnique').mockImplementation(jest.fn().mockImplementation(async ({ where }: Prisma.BodegaFindUniqueArgs) => ({
-      id: where.id, clienteId: 'cliente', nombre: where.id, active: true,
+      id: where.id, clienteId: 'cliente', nombre: where.id, active: true, cliente: { concepto: 'CLIENTE' },
     })));
     const etiquetas = jest.spyOn(db.rotuladoEtiqueta, 'findMany').mockImplementation(jest.fn().mockImplementation(
       async () => [{
@@ -108,7 +108,7 @@ describe('movimientos de productos de varias bodegas', () => {
     expect(crear).toHaveBeenCalledTimes(2);
     expect(actualizar).toHaveBeenCalledTimes(2);
     expect(resultado.map((r) => [r.tbbNumber, r.origen, r.destino, r.etiquetas])).toEqual([
-      [1, 'b1', 'destino', 1], [2, 'b2', 'destino', 1],
+      [1, 'CLIENTE - b1', 'CLIENTE - destino', 1], [2, 'CLIENTE - b2', 'CLIENTE - destino', 1],
     ]);
   });
 
@@ -176,11 +176,12 @@ describe('movimientos de productos de varias bodegas', () => {
       expect(etiquetas).toEqual(expect.arrayContaining([expect.objectContaining({ fechaSacrificio: null, fechaVencimiento: null, canastillaId: null })]));
       expect(piezas).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
         despacho: { is: null }, despachoCanal: { is: null }, cava: { not: null },
-        evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null, cliente: { in: ['CLIENTE', 'CLIENTE'] } } },
+        evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null } },
+        AND: [{ OR: [{ cliente: { in: ['CLIENTE', 'CLIENTE'] } }, { cliente: null, evento: { ordenBeneficio: { cliente: { in: ['CLIENTE', 'CLIENTE'] } } } }] }],
       }) }));
       expect(recibos).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
         plantId: ctx.plantId, dispatchOrderId: null, canalDispatchOrderId: null,
-        receiptOrder: expect.objectContaining({ status: 'facturado', deletedAt: null, clienteId: 'cliente' }),
+        receiptOrder: expect.objectContaining({ status: 'facturado', deletedAt: null }),
       }) }));
       expect(posta).not.toHaveBeenCalled();
     });
@@ -188,13 +189,13 @@ describe('movimientos de productos de varias bodegas', () => {
     it('mueve una media canal sin exigir la otra mitad ni canastillas y conserva peso y cava', async () => {
       const { transaccion, bloquear, crear, actualizar, actualizarRecibo, posta } = preparar();
       const resultado = await service.moverLote(ctx, [{ origenBodegaId: 'b1', destinoBodegaId: 'b2', etiquetaIds: ['izq'] }], 'canales');
-      expect(resultado).toEqual([expect.objectContaining({ etiquetas: 1, netoKg: 100, origen: 'ORIGEN', destino: 'DESTINO' })]);
+      expect(resultado).toEqual([expect.objectContaining({ etiquetas: 1, netoKg: 100, origen: 'CLIENTE - ORIGEN', destino: 'CLIENTE - DESTINO' })]);
       expect(transaccion).toHaveBeenCalledTimes(1);
       expect(bloquear).toHaveBeenCalledTimes(2);
       expect(crear).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
         tipo: 'canales', items: { create: [expect.objectContaining({ canalPiezaId: 'izq', canalReceiptItemId: null, codigo: '27-12I' })] },
       }) }));
-      expect(actualizar).toHaveBeenCalledWith(expect.objectContaining({ data: { bodega: 'DESTINO' }, where: expect.objectContaining({ id: { in: ['izq'] } }) }));
+      expect(actualizar).toHaveBeenCalledWith(expect.objectContaining({ data: { bodega: 'DESTINO', cliente: 'CLIENTE' }, where: expect.objectContaining({ id: { in: ['izq'] } }) }));
       expect(actualizarRecibo).not.toHaveBeenCalled();
       expect(posta).not.toHaveBeenCalled();
     });
@@ -274,7 +275,7 @@ describe('movimientos de productos de varias bodegas', () => {
       const consultar = jest.spyOn(db.bodegaTransfer, 'findFirst').mockImplementation(jest.fn().mockResolvedValue({
         id: 'traslado', tbbNumber: 123, createdAt: new Date('2026-12-03T17:00:00Z'),
         observaciones: 'Entrega de turno', cliente: { concepto: 'Cliente' },
-        origenBodega: { nombre: 'Origen' }, destinoBodega: { nombre: 'Destino' },
+        origenBodega: { nombre: 'Origen', cliente: { concepto: 'Cliente' } }, destinoBodega: { nombre: 'Destino', cliente: { concepto: 'Otro' } },
         createdBy: { fullName: 'Operador' }, items,
       }));
 
@@ -283,7 +284,7 @@ describe('movimientos de productos de varias bodegas', () => {
       expect(consultar).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'traslado', plantId: 'planta', tipo: 'posta' } }));
       expect(resultado).toEqual({
         id: 'traslado', tbbNumber: 123, createdAt: new Date('2026-12-03T17:00:00Z'),
-        observaciones: 'Entrega de turno', cliente: 'Cliente', origen: 'Origen', destino: 'Destino',
+        observaciones: 'Entrega de turno', cliente: 'Cliente', origen: 'Cliente - Origen', destino: 'Otro - Destino',
         usuario: 'Operador', etiquetas: 2, netoKg: 30.3,
         items: [{ ...items[0], netoKg: 10.1 }, { ...items[1], netoKg: 20.2 }],
       });
@@ -299,7 +300,7 @@ describe('movimientos de productos de varias bodegas', () => {
   it('mantiene la respuesta individual y no duplica una etiqueta repetida en la selección', async () => {
     const { actualizar } = preparar();
     const resultado = await service.mover(ctx, { ...movimientos[0], etiquetaIds: ['e1', 'e1'] });
-    expect(resultado).toEqual(expect.objectContaining({ tbbNumber: 1, etiquetas: 1, origen: 'b1' }));
+    expect(resultado).toEqual(expect.objectContaining({ tbbNumber: 1, etiquetas: 1, origen: 'CLIENTE - b1' }));
     expect(actualizar).toHaveBeenCalledWith({
       where: { id: { in: ['e1'] }, bodegaId: 'b1' }, data: { bodegaId: 'destino' },
     });
@@ -315,16 +316,19 @@ describe('movimientos de productos de varias bodegas', () => {
     expect(transaccion).toHaveBeenCalledTimes(1);
   });
 
-  it('conserva la restricción de cliente y canastilla completa en los lotes', async () => {
+  it('permite mover a la bodega de otro cliente y valida la canastilla completa en los lotes', async () => {
     const { etiquetas, crear } = preparar();
     jest.spyOn(db.bodega, 'findUnique').mockImplementation(jest.fn().mockImplementation(async ({ where }: Prisma.BodegaFindUniqueArgs) => ({
       id: where.id, clienteId: where.id === 'destino' ? 'otro-cliente' : 'cliente', nombre: where.id, active: true,
+      cliente: { concepto: where.id === 'destino' ? 'OTRO' : 'CLIENTE' },
     })));
-    await expect(service.moverLote(ctx, movimientos)).rejects.toThrow('mismo cliente');
-    expect(crear).not.toHaveBeenCalled();
+    const [r] = await service.moverLote(ctx, [movimientos[0]]);
+    expect(r).toEqual(expect.objectContaining({ origen: 'CLIENTE - b1', destino: 'OTRO - destino' }));
+    expect(crear).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ clienteId: 'cliente', destinoBodegaId: 'destino' }) }));
+    crear.mockClear();
 
     jest.spyOn(db.bodega, 'findUnique').mockImplementation(jest.fn().mockImplementation(async ({ where }: Prisma.BodegaFindUniqueArgs) => ({
-      id: where.id, clienteId: 'cliente', nombre: where.id, active: true,
+      id: where.id, clienteId: 'cliente', nombre: where.id, active: true, cliente: { concepto: 'CLIENTE' },
     })));
     etiquetas.mockImplementation(jest.fn().mockResolvedValue([{
       id: 'e1', codigo: 'e1', pieza: 1, netoKg: new Prisma.Decimal(10), canastillaId: 'canastilla',

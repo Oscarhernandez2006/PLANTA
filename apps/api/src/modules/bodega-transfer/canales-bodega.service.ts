@@ -4,6 +4,7 @@ import type { AuthContext } from '../../common/auth/auth-context';
 import { barcodeCanal } from '../../common/canal-barcode';
 import { PrismaService } from '../../prisma/prisma.service';
 import { canalRecibidaEnBodega, etiquetaRecibida } from '../canal-receipt/recibo-despacho';
+import { canalDeCliente, clienteCanal } from '../../common/canal-dueno';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const productosCanal = {
@@ -23,16 +24,19 @@ export class CanalesBodegaService {
     });
     const bodegas = todasBodegas.filter((b) => (!clienteId || b.clienteId === clienteId) && (!bodegaId || b.id === bodegaId));
     if (!bodegas.length) return [];
+    const conceptos = bodegas.map((b) => b.cliente.concepto);
+    const idsBodegas = bodegas.map((b) => b.id);
     const [piezas, recibidas] = await Promise.all([
       db.canalPieza.findMany({
         where: {
           ...(ids ? { id: { in: ids } } : {}),
           bodega: { in: bodegas.map((b) => b.nombre) }, cava: { not: null },
           despacho: { is: null }, despachoCanal: { is: null },
-          evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null, cliente: { in: bodegas.map((b) => b.cliente.concepto) } } },
+          evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null } },
+          AND: [canalDeCliente({ in: conceptos })],
         },
         select: {
-          id: true, pieza: true, pesoKg: true, turno: true, weighedAt: true, bodega: true,
+          id: true, pieza: true, pesoKg: true, turno: true, weighedAt: true, bodega: true, cliente: true,
           evento: { select: {
             sequence: true, canalTipo: true,
             ordenBeneficio: { select: { id: true, reference: true, date: true, cliente: true } },
@@ -46,9 +50,10 @@ export class CanalesBodegaService {
           dispatchOrderId: null, canalDispatchOrderId: null,
           receiptOrder: {
             plantId: ctx.plantId, deletedAt: null, status: DispatchOrderStatus.facturado,
-            bodegaId: { not: null }, ...(clienteId ? { clienteId } : {}),
+            bodegaId: { not: null },
           },
-          ...(bodegaId ? { AND: [canalRecibidaEnBodega(bodegaId)] } : {}),
+          // El dueño es el cliente de la bodega donde está (puede venir de un traslado a otro cliente).
+          OR: [{ bodegaId: { in: idsBodegas } }, { bodegaId: null, receiptOrder: { bodegaId: { in: idsBodegas } } }],
         },
         select: {
           id: true, codigo: true, pesoKg: true, createdAt: true, bodegaId: true,
@@ -66,7 +71,8 @@ export class CanalesBodegaService {
     return [
       ...piezas.map((p) => {
         const o = p.evento.ordenBeneficio;
-        const candidatas = todasBodegas.filter((b) => b.nombre === p.bodega && b.cliente.concepto === o.cliente);
+        const dueno = clienteCanal(p);
+        const candidatas = todasBodegas.filter((b) => b.nombre === p.bodega && b.cliente.concepto === dueno);
         if (candidatas.length !== 1) throw new ConflictException('La bodega de la canal es ambigua entre clientes. Revisa sus nombres antes de trasladar.');
         const producto = productosCanal[p.pieza];
         return {
@@ -80,7 +86,7 @@ export class CanalesBodegaService {
       }),
       ...recibidas.flatMap((p) => {
         const o = p.receiptOrder;
-        const b = bodegas.find((b) => b.id === (p.bodegaId ?? o.bodegaId) && b.clienteId === o.clienteId);
+        const b = bodegas.find((b) => b.id === (p.bodegaId ?? o.bodegaId));
         if (!b) return [];
         return [{
           ...comunes(b), id: p.id, codigo: etiquetaRecibida(o.receiptNumber, p), pieza: p.codigo,
@@ -153,12 +159,12 @@ export class CanalesBodegaService {
     }));
   }
 
-  async actualizar(ctx: AuthContext, origen: { id: string; nombre: string }, destino: { id: string; nombre: string }, piezas: { canalPiezaId: string | null; canalReceiptItemId: string | null }[], tx: Prisma.TransactionClient) {
+  async actualizar(ctx: AuthContext, origen: { id: string; nombre: string }, destino: { id: string; nombre: string; cliente: string }, piezas: { canalPiezaId: string | null; canalReceiptItemId: string | null }[], tx: Prisma.TransactionClient) {
     const propias = piezas.flatMap((p) => p.canalPiezaId ? [p.canalPiezaId] : []);
     const recibidas = piezas.flatMap((p) => p.canalReceiptItemId ? [p.canalReceiptItemId] : []);
     const a = propias.length ? await tx.canalPieza.updateMany({
       where: { id: { in: propias }, bodega: origen.nombre, cava: { not: null }, despacho: { is: null }, despachoCanal: { is: null }, evento: { ordenBeneficio: { plantId: ctx.plantId, deletedAt: null } } },
-      data: { bodega: destino.nombre },
+      data: { bodega: destino.nombre, cliente: destino.cliente },
     }) : { count: 0 };
     const b = recibidas.length ? await tx.canalReceiptItem.updateMany({
       where: { id: { in: recibidas }, plantId: ctx.plantId, dispatchOrderId: null, canalDispatchOrderId: null, AND: [canalRecibidaEnBodega(origen.id)] },

@@ -21,6 +21,13 @@ const etiquetaDisponible = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Etiqueta del cliente dueño: el de la bodega donde está (un traslado puede pasarla a otro cliente). */
+const etiquetaDeCliente = (clienteId: string) =>
+  ({ productionOrder: { deletedAt: null }, bodega: { clienteId } }) satisfies Prisma.RotuladoEtiquetaWhereInput;
+
+const bodegaConCliente = { select: { nombre: true, cliente: { select: { concepto: true } } } } as const;
+const nombreBodega = (b: { nombre: string; cliente: { concepto: string } }) => `${b.cliente.concepto} - ${b.nombre}`;
+
 @Injectable()
 export class BodegaTransferService {
   constructor(private readonly prisma: PrismaService, private readonly canales: CanalesBodegaService) {}
@@ -45,7 +52,7 @@ export class BodegaTransferService {
       }),
       this.prisma.bodega.findMany({
         where: { id: { in: [...new Set(grupos.map((g) => g.bodegaId!))] } },
-        select: { id: true, code: true, nombre: true },
+        select: { id: true, code: true, nombre: true, cliente: { select: { id: true, concepto: true } } },
       }),
     ]);
     const opPor = new Map(ops.map((o) => [o.id, o]));
@@ -59,8 +66,8 @@ export class BodegaTransferService {
           opNumber: op.opNumber,
           processDate: op.processDate,
           status: op.status,
-          clienteId: op.cliente.id,
-          cliente: op.cliente.concepto,
+          clienteId: b.cliente.id,
+          cliente: b.cliente.concepto,
           bodegaId: b.id,
           bodegaCode: b.code,
           bodega: b.nombre,
@@ -71,13 +78,25 @@ export class BodegaTransferService {
       .sort((a, b) => b.opNumber - a.opNumber || a.bodegaCode - b.bodegaCode);
   }
 
-  /** Productos disponibles de un cliente, consolidados y por bodega, más sus bodegas activas. */
+  /** Bodegas activas de todos los clientes: el destino puede ser de otro cliente. */
+  private destinos() {
+    return this.prisma.bodega.findMany({
+      where: { active: true, cliente: { active: true } },
+      orderBy: [{ cliente: { concepto: 'asc' } }, { code: 'asc' }],
+      select: { id: true, code: true, nombre: true, clienteId: true, cliente: { select: { concepto: true } } },
+    }).then((bs) => bs.map((b) => ({ id: b.id, code: b.code, nombre: b.nombre, clienteId: b.clienteId, cliente: b.cliente.concepto })));
+  }
+
+  /** Productos disponibles de un cliente, consolidados y por bodega, más sus bodegas y los destinos posibles. */
   async productosCliente(ctx: AuthContext, clienteId: string, tipo: TipoInventarioBodega = 'posta') {
-    if (tipo === 'canales') return this.canales.productosCliente(ctx, clienteId);
-    const [grupos, bodegas] = await Promise.all([
+    if (tipo === 'canales') {
+      const [r, destinos] = await Promise.all([this.canales.productosCliente(ctx, clienteId), this.destinos()]);
+      return { ...r, destinos };
+    }
+    const [grupos, bodegas, destinos] = await Promise.all([
       this.prisma.rotuladoEtiqueta.groupBy({
         by: ['productId', 'bodegaId'],
-        where: { plantId: ctx.plantId, productionOrder: { clienteId, deletedAt: null }, ...etiquetaDisponible },
+        where: { plantId: ctx.plantId, ...etiquetaDisponible, ...etiquetaDeCliente(clienteId) },
         _count: { _all: true },
         _sum: { netoKg: true },
       }),
@@ -86,6 +105,7 @@ export class BodegaTransferService {
         orderBy: { code: 'asc' },
         select: { id: true, code: true, nombre: true },
       }),
+      this.destinos(),
     ]);
     const productos = await this.prisma.product.findMany({
       where: { id: { in: [...new Set(grupos.map((g) => g.productId))] } },
@@ -108,7 +128,7 @@ export class BodegaTransferService {
       };
     });
     filas.sort((a, b) => a.codigo.localeCompare(b.codigo, undefined, { numeric: true }));
-    return { bodegas, productos: filas };
+    return { bodegas, destinos, productos: filas };
   }
 
   /** Etiquetas disponibles del cliente, opcionalmente de un producto o una bodega. */
@@ -119,7 +139,7 @@ export class BodegaTransferService {
     }
     const etiquetas = await this.prisma.rotuladoEtiqueta.findMany({
       where: {
-        plantId: ctx.plantId, productId, productionOrder: { clienteId, deletedAt: null },
+        plantId: ctx.plantId, productId, ...etiquetaDeCliente(clienteId),
         ...etiquetaDisponible, ...(bodegaId ? { bodegaId } : {}),
       },
       orderBy: [{ productionOrder: { opNumber: 'asc' } }, { pieza: 'asc' }],
@@ -193,14 +213,11 @@ export class BodegaTransferService {
       throw new BadRequestException('La bodega destino debe ser diferente a la de origen.');
     }
     const [origen, destino] = await Promise.all([
-      tx.bodega.findUnique({ where: { id: dto.origenBodegaId }, select: { id: true, clienteId: true, nombre: true } }),
-      tx.bodega.findUnique({ where: { id: dto.destinoBodegaId }, select: { id: true, clienteId: true, nombre: true, active: true } }),
+      tx.bodega.findUnique({ where: { id: dto.origenBodegaId }, select: { id: true, clienteId: true, nombre: true, cliente: { select: { concepto: true } } } }),
+      tx.bodega.findUnique({ where: { id: dto.destinoBodegaId }, select: { id: true, clienteId: true, nombre: true, active: true, cliente: { select: { concepto: true } } } }),
     ]);
     if (!origen || !destino) throw new NotFoundException('Bodega no encontrada.');
     if (!destino.active) throw new BadRequestException('La bodega destino está inactiva.');
-    if (origen.clienteId !== destino.clienteId) {
-      throw new BadRequestException('Solo se puede mover entre bodegas del mismo cliente.');
-    }
 
     const etiquetas = tipo === 'canales'
       ? await this.canales.seleccionDisponible(ctx, origen.clienteId, origen.id, ids, tx)
@@ -268,7 +285,7 @@ export class BodegaTransferService {
         canalPiezaId: 'canalPiezaId' in e ? e.canalPiezaId : null,
         canalReceiptItemId: 'canalReceiptItemId' in e ? e.canalReceiptItemId : null,
       }));
-      await this.canales.actualizar(ctx, origen, destino, piezas, tx);
+      await this.canales.actualizar(ctx, origen, { ...destino, cliente: destino.cliente.concepto }, piezas, tx);
     } else {
       const upd = await tx.rotuladoEtiqueta.updateMany({
         where: { id: { in: ids }, bodegaId: origen.id },
@@ -280,8 +297,8 @@ export class BodegaTransferService {
       ...remision,
       etiquetas: etiquetas.length,
       netoKg: r2(etiquetas.reduce((s, e) => s + Number(e.netoKg), 0)),
-      origen: origen.nombre,
-      destino: destino.nombre,
+      origen: nombreBodega(origen),
+      destino: nombreBodega(destino),
     };
   }
 
@@ -292,8 +309,8 @@ export class BodegaTransferService {
       select: {
         id: true, tbbNumber: true, createdAt: true, observaciones: true,
         cliente: { select: { concepto: true } },
-        origenBodega: { select: { nombre: true } },
-        destinoBodega: { select: { nombre: true } },
+        origenBodega: bodegaConCliente,
+        destinoBodega: bodegaConCliente,
         createdBy: { select: { fullName: true } },
         items: {
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -312,8 +329,8 @@ export class BodegaTransferService {
       createdAt: r.createdAt,
       observaciones: r.observaciones,
       cliente: r.cliente.concepto,
-      origen: r.origenBodega.nombre,
-      destino: r.destinoBodega.nombre,
+      origen: nombreBodega(r.origenBodega),
+      destino: nombreBodega(r.destinoBodega),
       usuario: r.createdBy.fullName,
       etiquetas: items.length,
       netoKg: r2(items.reduce((s, item) => s + item.netoKg, 0)),
@@ -330,8 +347,8 @@ export class BodegaTransferService {
       select: {
         id: true, tbbNumber: true, createdAt: true, observaciones: true,
         cliente: { select: { concepto: true } },
-        origenBodega: { select: { nombre: true } },
-        destinoBodega: { select: { nombre: true } },
+        origenBodega: bodegaConCliente,
+        destinoBodega: bodegaConCliente,
         createdBy: { select: { fullName: true } },
         items: { select: { netoKg: true } },
       },
@@ -342,8 +359,8 @@ export class BodegaTransferService {
       createdAt: r.createdAt,
       observaciones: r.observaciones,
       cliente: r.cliente.concepto,
-      origen: r.origenBodega.nombre,
-      destino: r.destinoBodega.nombre,
+      origen: nombreBodega(r.origenBodega),
+      destino: nombreBodega(r.destinoBodega),
       usuario: r.createdBy.fullName,
       etiquetas: r.items.length,
       netoKg: r2(r.items.reduce((s, i) => s + Number(i.netoKg), 0)),

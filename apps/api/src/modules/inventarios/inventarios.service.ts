@@ -14,6 +14,7 @@ import { SUBPRODUCTO_ITEM_BY_TIPO } from '../subproductos/subproducto-items';
 import { peorSemaforo, semaforoCanal, semaforoVencimiento, type Semaforo } from './semaforo';
 import { codigoRemision } from '../canal-dispatch-order/remision.service';
 import { canalRecibidaEnBodega } from '../canal-receipt/recibo-despacho';
+import { canalDeCliente, clienteCanal } from '../../common/canal-dueno';
 
 // Producto despachado en una orden DC cerrada: ya no está en inventario.
 const despachoActivoONulo = {
@@ -104,6 +105,7 @@ export class InventariosService {
           cava: true,
           pesoKg: true,
           weighedAt: true,
+          cliente: true,
           evento: {
             select: {
               sequence: true,
@@ -203,7 +205,7 @@ export class InventariosService {
     }[] = [];
     for (const p of canales) {
       const kg = Number(p.pesoKg);
-      const cliente = p.evento.ordenBeneficio.cliente;
+      const cliente = clienteCanal(p);
       const dias = Math.floor((ahora - p.weighedAt.getTime()) / DIA_MS);
       const ubicacion = p.cava ?? p.despacho?.cavaOrigen ?? p.despachoCanal?.cavaOrigen ?? null;
       totCanales.unds += 1;
@@ -420,7 +422,7 @@ export class InventariosService {
         despachoKg: true,
         createdAt: true,
         receiptOrder: reciboSelect,
-        bodega: { select: { id: true, nombre: true } },
+        bodega: { select: { id: true, nombre: true, cliente: { select: { concepto: true } } } },
         dispatchOrder: { select: { odNumber: true, status: true, updatedAt: true } },
         canalDispatchOrder: { select: { dcNumber: true, tipo: true, status: true, updatedAt: true } },
       },
@@ -462,7 +464,8 @@ export class InventariosService {
     const cerradaDc = !!dc && dc.status === DispatchOrderStatus.facturado;
     return {
       reference: o.receiptNumber,
-      cliente: o.cliente.concepto,
+      // La bodega del ítem (traslado entre bodegas) define el cliente dueño.
+      cliente: r.bodega?.cliente.concepto ?? o.cliente.concepto,
       bodegaId: (r.bodega ?? o.bodega)?.id ?? null,
       bodega: (r.bodega ?? o.bodega)?.nombre ?? null,
       date: o.processDate.toISOString().slice(0, 10),
@@ -531,7 +534,7 @@ export class InventariosService {
       where: { id: itemId, plantId: ctx.plantId },
       include: {
         receiptOrder: { include: { cliente: { select: { nit: true, concepto: true } }, bodega: { select: { nombre: true } } } },
-        bodega: { select: { nombre: true } },
+        bodega: { select: { nombre: true, cliente: { select: { concepto: true } } } },
         documento: { select: { id: true, numeroDespacho: true, nombreArchivo: true, canales: true, pesoKg: true, createdAt: true, createdById: true } },
         dispatchOrder: { select: { odNumber: true, status: true, updatedAt: true } },
         canalDispatchOrder: { select: { dcNumber: true, tipo: true, status: true, updatedAt: true } },
@@ -562,7 +565,7 @@ export class InventariosService {
     const d = i.documento;
     return {
       orden: this.ordenRecibo(o, nombre),
-      bodega: o.bodega ? { nombre: (i.bodega ?? o.bodega).nombre, cliente: o.cliente.concepto } : null,
+      bodega: o.bodega ? { nombre: (i.bodega ?? o.bodega).nombre, cliente: i.bodega?.cliente.concepto ?? o.cliente.concepto } : null,
       enInventario: enRecibo && !salida?.cerrada,
       item: {
         id: i.id,
@@ -700,7 +703,7 @@ export class InventariosService {
       piezaId: p.id,
       barcode: barcode.trim().toUpperCase(),
       reference: p.evento.ordenBeneficio.reference,
-      cliente: p.evento.ordenBeneficio.cliente,
+      cliente: clienteCanal(p),
       date: p.evento.ordenBeneficio.date.toISOString().slice(0, 10),
       canalAnimalTipo: p.evento.canalAnimalTipo,
       pieza: p.pieza,
@@ -807,7 +810,7 @@ export class InventariosService {
         piezaId: p.id,
         eventoId: p.eventoId,
         reference: p.evento.ordenBeneficio.reference,
-        cliente: p.evento.ordenBeneficio.cliente,
+        cliente: clienteCanal(p),
         date: p.evento.ordenBeneficio.date.toISOString().slice(0, 10),
         canalAnimalTipo: p.evento.canalAnimalTipo,
         canalTipo: p.evento.canalTipo,
@@ -865,8 +868,9 @@ export class InventariosService {
           : []),
       ],
       evento: {
-        ordenBeneficio: { plantId: ctx.plantId, deletedAt: null, ...(cliente && { cliente }) },
+        ordenBeneficio: { plantId: ctx.plantId, deletedAt: null },
       },
+      ...(cliente && { AND: [canalDeCliente(cliente)] }),
     };
   }
 
@@ -888,6 +892,7 @@ export class InventariosService {
         select: {
           bodega: true,
           pesoKg: true,
+          cliente: true,
           evento: { select: { ordenBeneficio: { select: { cliente: true } } } },
           despachoCanal: { select: { canalDispatchOrder: { select: { status: true } } } },
           despacho: { select: { dispatchOrder: { select: { status: true } } } },
@@ -943,7 +948,7 @@ export class InventariosService {
     // La canal guarda el nombre de la bodega; se cruza con su cliente.
     const canalesPor = new Map<string, { n: number; kg: number; despachadas: number; procesadas: number; enOrden: number }>();
     for (const c of canales) {
-      const clave = `${c.evento.ordenBeneficio.cliente}|${c.bodega}`;
+      const clave = `${clienteCanal(c)}|${c.bodega}`;
       const acc = canalesPor.get(clave) ?? { n: 0, kg: 0, despachadas: 0, procesadas: 0, enOrden: 0 };
       if (c.despachoCanal?.canalDispatchOrder.status === DispatchOrderStatus.facturado) {
         acc.despachadas += 1;

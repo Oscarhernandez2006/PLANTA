@@ -311,7 +311,12 @@ export class TransferOrderService {
       if (!c) throw new NotFoundException(`No se encontr\u00f3 la canastilla ${valor}.`);
       if (!c.cerradaAt) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} a\u00fan no est\u00e1 cerrada.`);
       if (!c.unds) throw new BadRequestException(`La canastilla N.\u00ba ${c.numero} no tiene piezas (fue eliminada).`);
-      if (c.productionOrder.clienteId !== ot.clienteId) {
+      // Dueño: cliente de la bodega donde está (un traslado entre bodegas puede pasarla a otro cliente).
+      const enBodega = await db.rotuladoEtiqueta.findFirst({
+        where: { canastillaId: c.id, deletedAt: null, bodegaId: { not: null } },
+        select: { bodega: { select: { clienteId: true } } },
+      });
+      if ((enBodega?.bodega?.clienteId ?? c.productionOrder.clienteId) !== ot.clienteId) {
         throw new BadRequestException('La canastilla es de otro cliente.');
       }
       if (c.despacho) throw new ConflictException(`La canastilla ${despachada(c.despacho.canalDispatchOrder.dcNumber)}.`);
@@ -350,6 +355,7 @@ export class TransferOrderService {
         netoKg: true,
         productId: true,
         productionOrder: ordenSelect,
+        bodega: { select: { clienteId: true } },
         traslado: trasladoSelect,
         despacho: despachoSelect,
         canastilla: { select: { numero: true, traslado: trasladoSelect, despacho: despachoSelect } },
@@ -357,7 +363,7 @@ export class TransferOrderService {
       },
     });
     if (!e) throw new NotFoundException(`No se encontr\u00f3 la etiqueta ${valor} (o fue borrada).`);
-    if (e.productionOrder.clienteId !== ot.clienteId) {
+    if ((e.bodega?.clienteId ?? e.productionOrder.clienteId) !== ot.clienteId) {
       throw new BadRequestException('La etiqueta es de otro cliente.');
     }
     if (e.despacho) throw new ConflictException(`La pieza #${e.pieza} ${despachada(e.despacho.canalDispatchOrder.dcNumber)}.`);

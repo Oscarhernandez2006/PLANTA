@@ -56,8 +56,9 @@ export function MovimientoBodegaDialog({ seleccion, onClose, onSuccess, tipo = '
   const porMover = completas.filter((e) => e.bodegaId !== destinoId);
   const enDestino = completas.length - porMover.length;
   const bodegas = resumen.data?.bodegas ?? [];
-  const destinos = bodegas.filter((b) => b.id !== seleccion.bodegaId);
+  const destinos = (resumen.data?.destinos ?? []).filter((b) => b.id !== seleccion.bodegaId);
   const destino = destinos.find((b) => b.id === destinoId);
+  const otroCliente = !!destino && destino.clienteId !== seleccion.clienteId;
   const grupos = new Map<string, { origenBodegaId: string; destinoBodegaId: string; etiquetaIds: string[] }>();
   const detalleProductos = new Map<string, { codigo: string; nombre: string; piezas: number; kg: number }>();
   for (const e of porMover) {
@@ -146,7 +147,7 @@ export function MovimientoBodegaDialog({ seleccion, onClose, onSuccess, tipo = '
                 <div role="group" aria-label="Bodega origen" className="space-y-2">
                   <p className="font-semibold">Bodega origen</p>
                   <div className="scrollbar-app max-h-28 min-h-12 overflow-y-auto break-words rounded-xl border-2 border-border bg-muted/50 px-3 py-3 font-semibold text-muted-foreground">
-                    {[...grupos.keys()].map((id) => bodegas.find((b) => b.id === id)?.nombre ?? id).join(' · ')}
+                    {[...grupos.keys()].map((id) => `${seleccion.cliente} - ${bodegas.find((b) => b.id === id)?.nombre ?? id}`).join(' · ')}
                   </div>
                 </div>
               )}
@@ -159,10 +160,13 @@ export function MovimientoBodegaDialog({ seleccion, onClose, onSuccess, tipo = '
                   onChange={(e) => { setDestinoId(e.target.value); setError(null); }}
                 >
                   <option value="">Selecciona la bodega…</option>
-                  {destinos.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.nombre}</option>)}
+                  {destinos.map((b) => <option key={b.id} value={b.id}>{b.cliente} - {b.nombre}</option>)}
                 </select>
               </label>
-              {!destinos.length && <p role="alert" className="text-destructive">El cliente no tiene otra bodega activa para recibir el producto.</p>}
+              {!destinos.length && <p role="alert" className="text-destructive">No hay otra bodega activa para recibir el producto.</p>}
+              {otroCliente && <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                El destino es de otro cliente: el producto pasa a ser de <b>{destino.cliente}</b>.
+              </p>}
               {!!faltantes && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{faltantes} {esCanales ? 'pieza(s)' : 'etiqueta(s)'} de la selección ya no están disponibles. Cierra y actualiza la lista antes de continuar.</p>}
               {sinCanastilla > 0 && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">
                 {sinCanastilla} etiqueta(s) sin canastilla no se trasladan. La unidad mínima de traslado es la canastilla completa.
