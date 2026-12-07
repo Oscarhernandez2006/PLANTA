@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Select } from '@/components/ui/input';
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
-import { cn, plantToday as today } from '@/lib/utils';
+import { cn, calendarToday as today } from '@/lib/utils';
 import { useAuth } from '../auth/auth-context';
 import { AccionesInforme, EstadoHoja, HOJA_CAB, HOJA_CEL, HojaInforme, TotalesHoja } from './hoja-informe';
 import { descargarDespachoPdf } from './despacho-canales-export';

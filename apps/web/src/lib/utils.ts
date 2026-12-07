@@ -19,6 +19,15 @@ export function plantToday(): string {
 }
 
 /**
+ * Fecha de hoy (YYYY-MM-DD) por calendario en Colombia, sin el corte de las 5:00 a. m.
+ * Para filtros por fecha de cierre o de registro (p. ej. Informes), donde una orden cerrada
+ * a la 1:00 a. m. del 7 pertenece al 7.
+ */
+export function calendarToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+}
+
+/**
  * Normaliza lo digitado en un campo decimal: la coma se convierte en punto,
  * solo quedan dígitos y un único separador decimal ("12,5" → "12.5").
  */
