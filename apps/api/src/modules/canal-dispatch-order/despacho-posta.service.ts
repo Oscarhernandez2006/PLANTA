@@ -13,7 +13,6 @@ import { parseCanalBarcode } from '../../common/canal-barcode';
 import { etiquetaRP, parseReciboCanal, parseReciboPosta, reciboPostaPorBarcodeExterno } from '../canal-receipt/recibo-despacho';
 import { advertenciaAntiguedad } from '../inventarios/advertencia-antiguedad';
 import { validarEnPicking } from '../picking/validar-picking';
-import { reabrirArrumeAlQuitar } from '../picking/arrume';
 
 type Db = Prisma.TransactionClient;
 type OrdenPosta = { id: string; clienteId: string; status: DispatchOrderStatus; tiendaId: string | null };
@@ -478,20 +477,35 @@ export class DespachoPostaService {
     return rows.map(itemDto);
   }
 
+  /**
+   * Quita la etiqueta de la orden. En posta las etiquetas conservan su neto y la diferencia del
+   * arrume es merma, así que también se puede quitar una de un arrume ya confirmado sin
+   * reabrirlo: se avisa y la merma de ese arrume queda recalculada.
+   */
   async quitar(ctx: AuthContext, itemId: string) {
     await asegurarAccion(this.prisma, ctx, '/despacho-posta', 'eliminar');
     const item = await this.prisma.dispatchProductItem.findFirst({
       where: { id: itemId, canalDispatchOrder: { plantId: ctx.plantId, deletedAt: null } },
-      select: { id: true, arrumeId: true, canalDispatchOrderId: true, canalDispatchOrder: { select: { status: true } } },
+      select: {
+        id: true,
+        codigo: true,
+        canalDispatchOrderId: true,
+        canalDispatchOrder: { select: { status: true } },
+        arrume: { select: { id: true, terminadoAt: true, createdAt: true } },
+      },
     });
     if (!item) throw new NotFoundException('Registro no encontrado.');
     if (item.canalDispatchOrder.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
-    await this.prisma.$transaction(async (tx) => {
-      await reabrirArrumeAlQuitar(tx, item.arrumeId, { canalDispatchOrderId: item.canalDispatchOrderId });
-      await tx.dispatchProductItem.delete({ where: { id: item.id } });
-    });
-    return { ok: true };
+    let advertencia: string | null = null;
+    if (item.arrume?.terminadoAt) {
+      const numero = await this.prisma.arrume.count({
+        where: { canalDispatchOrderId: item.canalDispatchOrderId, createdAt: { lte: item.arrume.createdAt } },
+      });
+      advertencia = `${item.codigo} estaba en el arrume N.º ${numero}, ya confirmado: se quitó de la orden y la merma de ese arrume queda recalculada.`;
+    }
+    await this.prisma.dispatchProductItem.delete({ where: { id: item.id } });
+    return { ok: true, advertencia };
   }
 }

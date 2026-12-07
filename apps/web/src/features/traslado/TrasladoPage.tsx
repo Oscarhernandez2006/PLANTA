@@ -668,9 +668,10 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
       return enfocarCodigo();
     }
     try {
-      await quitar.mutateAsync(item.id);
+      const r = (await quitar.mutateAsync(item.id)) as { advertencia?: string | null } | undefined;
       invalidarArrume();
-      avisar(`${item.productoNombre} (${item.codigo}) eliminado de la orden: regresa al inventario.`, true);
+      if (r?.advertencia) avisar(`Eliminada de la orden. ${r.advertencia}`);
+      else avisar(`${item.productoNombre} (${item.codigo}) eliminado de la orden: regresa al inventario.`, true);
     } catch (err) {
       avisar(mensajeApi(err, 'No se pudo eliminar la etiqueta.'));
     }
@@ -1064,6 +1065,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           <Trash2 className="size-5 shrink-0" />
           <p className="flex-1 text-sm font-semibold">
             Eliminando etiquetas: cada código que pistolees sale de la orden y regresa al inventario.
+            {modoPesajeIndividual && ' También las de arrumes ya confirmados (se avisa y su merma se recalcula).'}
           </p>
           <span className="text-xs font-medium">Vuelve a presionar el botón de eliminar para registrar de nuevo.</span>
         </div>
@@ -1434,7 +1436,9 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
               {confirmarQuitar.productoCodigo} · <b>{confirmarQuitar.productoNombre}</b> ·{' '}
               {confirmarQuitar.unds} und · {kg(confirmarQuitar.kg)} kg ({confirmarQuitar.codigo}). Sale de la orden y
               vuelve a quedar disponible en el inventario.
-              {' Si era de un arrume ya terminado, el arrume se abre de nuevo para volver a pesarlo.'}
+              {modoPesajeIndividual
+                ? ' Si era de un arrume ya confirmado, se quita igual y la merma de ese arrume queda recalculada.'
+                : ' Si era de un arrume ya terminado, el arrume se abre de nuevo para volver a pesarlo.'}
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setConfirmarQuitar(null)}>

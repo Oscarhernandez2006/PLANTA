@@ -138,6 +138,31 @@ describe('Despacho directo por tienda', () => {
     }));
   });
 
+  it('quita una etiqueta de un arrume ya confirmado sin reabrirlo y avisa', async () => {
+    const { db, posta } = await servicios();
+    const items = db.dispatchProductItem as typeof db.dispatchProductItem & { findFirst: jest.Mock; delete: jest.Mock };
+    const arrume = db.arrume as typeof db.arrume & { count: jest.Mock; update: jest.Mock };
+    Object.assign(items, { findFirst: jest.fn().mockResolvedValue({
+      id: 'item', codigo: '25622-2011', canalDispatchOrderId: 'dc', canalDispatchOrder: { status: DispatchOrderStatus.activo },
+      arrume: { id: 'arrume', terminadoAt: new Date(), createdAt: new Date('2026-12-07T01:00:00Z') },
+    }), delete: jest.fn().mockResolvedValue({}) });
+    Object.assign(arrume, { count: jest.fn().mockResolvedValue(2), update: jest.fn() });
+    const r = await posta.quitar(ctx, 'item');
+    expect(r.ok).toBe(true);
+    expect(r.advertencia).toContain('arrume N.º 2');
+    expect(items.delete).toHaveBeenCalledWith({ where: { id: 'item' } });
+    expect(arrume.update).not.toHaveBeenCalled();
+  });
+
+  it('quitar una etiqueta del arrume abierto no genera advertencia', async () => {
+    const { db, posta } = await servicios();
+    Object.assign(db.dispatchProductItem, { findFirst: jest.fn().mockResolvedValue({
+      id: 'item', codigo: 'X', canalDispatchOrderId: 'dc', canalDispatchOrder: { status: DispatchOrderStatus.activo },
+      arrume: { id: 'arrume', terminadoAt: null, createdAt: new Date() },
+    }), delete: jest.fn().mockResolvedValue({}) });
+    await expect(posta.quitar(ctx, 'item')).resolves.toEqual({ ok: true, advertencia: null });
+  });
+
   it('un código con forma de presinto que no es de ningún producto recibido sigue rechazándose como canal', async () => {
     const { posta } = await servicios();
     await expect(posta.buscar(ctx, 'dc', '99999-0001')).rejects.toThrow('Las canales no se despachan en Despacho Posta');
