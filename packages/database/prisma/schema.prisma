@@ -1256,6 +1256,8 @@ model PostaReceiptItem {
   piezas           Int       @default(1)
   empaques         Int       @default(0)
   lote             String?
+  // Código de barras de la etiqueta con la que llegó el producto (otro software): se pistolea tal cual.
+  barcodeExterno   String?   @map("barcode_externo")
   // 'refrigerado' | 'congelado'
   conservacion     String?
   fechaSacrificio  DateTime? @map("fecha_sacrificio") @db.Date
@@ -1270,6 +1272,7 @@ model PostaReceiptItem {
   despacho     DispatchProductItem?
 
   @@index([receiptOrderId])
+  @@index([plantId, barcodeExterno])
   @@map("posta_receipt_item")
 }
 

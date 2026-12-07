@@ -10,7 +10,7 @@ import { normalizarCodigoBarras, tipoCodigoBarras } from '../../common/codigo-ba
 import type { AuthContext } from '../../common/auth/auth-context';
 import { asegurarAccion } from '../../common/auth/acciones';
 import { parseCanalBarcode } from '../../common/canal-barcode';
-import { parseReciboCanal, parseReciboPosta, piezaRP } from '../canal-receipt/recibo-despacho';
+import { etiquetaRP, parseReciboCanal, parseReciboPosta, reciboPostaPorBarcodeExterno } from '../canal-receipt/recibo-despacho';
 import { advertenciaAntiguedad } from '../inventarios/advertencia-antiguedad';
 import { validarEnPicking } from '../picking/validar-picking';
 import { reabrirArrumeAlQuitar } from '../picking/arrume';
@@ -104,16 +104,16 @@ export class DespachoPostaService {
 
   private async resolver(db: Db, ctx: AuthContext, dc: OrdenPosta, codigo: string) {
     const valor = codigo.trim().toUpperCase();
-    if (parseCanalBarcode(valor) || parseReciboCanal(valor)) {
+    // Producto recibido en posta: rótulo RP#-NN, o el barcode de la etiqueta con la que llegó
+    // (p. ej. 25622-2011, que se parece al presinto de una canal: por eso se busca primero).
+    const rp = parseReciboPosta(valor) ?? (await reciboPostaPorBarcodeExterno(db, ctx, valor));
+    if (!rp && (parseCanalBarcode(valor) || parseReciboCanal(valor))) {
       throw new BadRequestException('Las canales no se despachan en Despacho Posta; usa Despacho Caliente o Frío.');
     }
     const ya = (n: number) => `ya está en la orden de despacho ${formatDC(n)}`;
     const enProceso = (n: number) => `está en proceso en la orden de traslado ${formatOT(n)}`;
 
-    // Producto recibido en posta (rótulo RP#-NN): entra al inventario al cerrar su recibo.
-    const rp = parseReciboPosta(valor);
     if (rp) {
-      const etiqueta = piezaRP(rp.receiptNumber, rp.codigo);
       const p = await db.postaReceiptItem.findFirst({
         where: {
           plantId: ctx.plantId,
@@ -122,6 +122,8 @@ export class DespachoPostaService {
         },
         select: {
           id: true,
+          codigo: true,
+          barcodeExterno: true,
           netoKg: true,
           taraKg: true,
           piezas: true,
@@ -132,7 +134,8 @@ export class DespachoPostaService {
           despacho: dcSelect,
         },
       });
-      if (!p) throw new NotFoundException(`No se encontró el producto recibido ${etiqueta}.`);
+      if (!p) throw new NotFoundException(`No se encontró el producto recibido ${etiquetaRP(rp.receiptNumber, rp)}.`);
+      const etiqueta = etiquetaRP(rp.receiptNumber, p);
       if (p.receiptOrder.status !== DispatchOrderStatus.facturado || !p.receiptOrder.bodegaId) {
         throw new BadRequestException(
           `${etiqueta} aún no está en inventario: primero se debe cerrar su orden de recibo RP${rp.receiptNumber}.`,

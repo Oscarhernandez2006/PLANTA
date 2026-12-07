@@ -13,7 +13,7 @@ import { plantDateOnly } from '../../common/plant-date';
 import { SUBPRODUCTO_ITEM_BY_TIPO } from '../subproductos/subproducto-items';
 import { peorSemaforo, semaforoCanal, semaforoVencimiento, type Semaforo } from './semaforo';
 import { codigoRemision } from '../canal-dispatch-order/remision.service';
-import { canalRecibidaEnBodega } from '../canal-receipt/recibo-despacho';
+import { canalRecibidaEnBodega, etiquetaRP } from '../canal-receipt/recibo-despacho';
 import { canalDeCliente, clienteCanal } from '../../common/canal-dueno';
 
 // Producto despachado en una orden DC cerrada: ya no está en inventario.
@@ -442,6 +442,7 @@ export class InventariosService {
       select: {
         id: true,
         codigo: true,
+        barcodeExterno: true,
         netoKg: true,
         piezas: true,
         lote: true,
@@ -640,6 +641,7 @@ export class InventariosService {
       item: {
         id: i.id,
         codigo: i.codigo,
+        barcodeExterno: i.barcodeExterno,
         producto: i.product,
         taraKg: Number(i.taraKg),
         brutoKg: Number(i.brutoKg),
@@ -1432,7 +1434,7 @@ export class InventariosService {
     const productosPosta = posta.map((p) => ({
       id: p.id,
       bodega: b.nombre,
-      codigo: `RP${p.receiptOrder.receiptNumber}-${String(p.codigo).padStart(2, '0')}`,
+      codigo: etiquetaRP(p.receiptOrder.receiptNumber, p),
       pieza: p.codigo,
       unidades: p.piezas,
       productoCodigo: p.product.codigo,

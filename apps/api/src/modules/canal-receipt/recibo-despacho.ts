@@ -24,7 +24,30 @@ export const piezaRP = (orden: number, codigo: number) => `RP${orden}-${pad(codi
 export const etiquetaRecibida = (orden: number, i: { codigo: number; barcodeExterno?: string | null }) =>
   i.barcodeExterno ?? piezaRC(orden, i.codigo);
 
+/** Código visible de un producto recibido en posta: el barcode con el que llegó o su rótulo RP. */
+export const etiquetaRP = (orden: number, i: { codigo: number; barcodeExterno?: string | null }) =>
+  i.barcodeExterno ?? piezaRP(orden, i.codigo);
+
 export const normalizarBarcode = (b: string) => b.trim().toUpperCase();
+
+/**
+ * Producto recibido en posta pistoleado con el barcode de la etiqueta de otro software
+ * (p. ej. 25622-2011). Devuelve su referencia RP para seguir el flujo normal; si el código
+ * no corresponde a ninguno, devuelve null.
+ */
+export async function reciboPostaPorBarcodeExterno(db: Db, ctx: AuthContext, barcode: string) {
+  const valor = normalizarBarcode(barcode);
+  // Los rótulos propios (RC/RP) y los códigos de 8 dígitos de Rotulado nunca son externos.
+  if (!valor || /^\d{8}$/.test(valor) || parseReciboCanal(valor) || parseReciboPosta(valor)) return null;
+  const items = await db.postaReceiptItem.findMany({
+    where: { plantId: ctx.plantId, barcodeExterno: valor, receiptOrder: { plantId: ctx.plantId, deletedAt: null } },
+    orderBy: { createdAt: 'desc' },
+    select: { codigo: true, despacho: { select: { id: true } }, receiptOrder: { select: { receiptNumber: true } } },
+  });
+  // Si llegó más de una vez, el que sigue en inventario.
+  const i = items.find((x) => !x.despacho) ?? items[0];
+  return i ? { receiptNumber: i.receiptOrder.receiptNumber, codigo: i.codigo } : null;
+}
 
 /**
  * Las canales cargadas desde el Excel de un despacho externo se pistolean con su barcode

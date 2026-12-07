@@ -36,11 +36,11 @@ async function servicios(tiendaId: string | null = tienda.id, tipo: CanalDispatc
     picking: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     pickingItem: { count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
     postaReceiptItem: { findFirst: jest.fn().mockResolvedValue({
-      id: 'rp-item', netoKg: 10, taraKg: 1, piezas: 1, lote: 'L1', productId: 'producto',
+      id: 'rp-item', codigo: 1, barcodeExterno: null, netoKg: 10, taraKg: 1, piezas: 1, lote: 'L1', productId: 'producto',
       product: { codigo: 'P1', nombre: 'CARNE' },
       receiptOrder: { status: DispatchOrderStatus.facturado, bodegaId: 'bodega', clienteId: 'cliente' },
       despacho: null,
-    }) },
+    }), findMany: jest.fn().mockResolvedValue([]) },
     arrume: { findFirst: jest.fn().mockResolvedValue(null) },
     appUser: { findUnique: jest.fn().mockResolvedValue({ active: true, accesoTotal: true, modulos: [] }) },
     guiaTransporte: { findFirst: jest.fn() },
@@ -111,6 +111,37 @@ describe('Despacho directo por tienda', () => {
     }));
     expect(db.picking.findMany).not.toHaveBeenCalled();
     expect(db.pickingItem.count).not.toHaveBeenCalled();
+  });
+
+  it('reconoce el barcode de la etiqueta externa (25622-2011) y lo registra con ese código', async () => {
+    const { db, posta } = await servicios();
+    db.postaReceiptItem.findMany.mockResolvedValue([{ codigo: 7, despacho: null, receiptOrder: { receiptNumber: 1 } }]);
+    db.postaReceiptItem.findFirst.mockResolvedValue({
+      id: 'rp-item', codigo: 7, barcodeExterno: '25622-2011', netoKg: 16.2, taraKg: 0, piezas: 1, lote: '25622', productId: 'producto',
+      product: { codigo: '12087', nombre: 'BOLA DE PIERNA' },
+      receiptOrder: { status: DispatchOrderStatus.facturado, bodegaId: 'bodega', clienteId: 'cliente' },
+      despacho: null,
+    });
+    const info = await posta.buscar(ctx, 'dc', '25622-2011');
+    expect(db.postaReceiptItem.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ barcodeExterno: '25622-2011' }),
+    }));
+    expect(db.postaReceiptItem.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ codigo: 7, receiptOrder: expect.objectContaining({ receiptNumber: 1 }) }),
+    }));
+    expect(info).toMatchObject({ codigo: '25622-2011', postaItemId: 'rp-item', pieza: 7, lote: '25622', netoEtiquetaKg: 16.2 });
+    // Pistolear el rótulo RP del mismo producto da el mismo código visible, sin buscar por barcode externo.
+    db.postaReceiptItem.findMany.mockClear();
+    expect(await posta.buscar(ctx, 'dc', 'RP1-07')).toMatchObject({ codigo: '25622-2011', postaItemId: 'rp-item' });
+    expect(db.postaReceiptItem.findMany).not.toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ barcodeExterno: expect.anything() }),
+    }));
+  });
+
+  it('un código con forma de presinto que no es de ningún producto recibido sigue rechazándose como canal', async () => {
+    const { posta } = await servicios();
+    await expect(posta.buscar(ctx, 'dc', '99999-0001')).rejects.toThrow('Las canales no se despachan en Despacho Posta');
+    await expect(posta.buscar(ctx, 'dc', 'ABC')).rejects.toThrow('Código de barras no válido.');
   });
 
   it('cierra con una remisión, sin comprobar pre-órdenes ni pedir PIN', async () => {
