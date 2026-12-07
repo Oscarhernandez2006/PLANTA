@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import {
+  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -870,6 +871,15 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const vistaPosta = (o: O) => (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm sm:gap-4">
+        <Button
+          variant="outline"
+          className="h-12 px-3 text-base sm:px-4"
+          onClick={() => setVista('ordenes')}
+          title={`Volver a ${config.tabOrdenes.toLowerCase()}`}
+        >
+          <ArrowLeft className="size-5" />
+          Órdenes
+        </Button>
         <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Icono className="size-7" />
         </span>
