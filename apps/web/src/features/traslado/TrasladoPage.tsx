@@ -497,7 +497,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const [cero, setCero] = useState(false);
   // Posta: tara base del arrume (canastilla base), se descuenta una sola vez.
   const [estiba, setEstiba] = useState('0');
-  const [alerta, setAlerta] = useState<{ id: number; texto: string; ok?: boolean } | null>(null);
+  const [alerta, setAlerta] = useState<{ id: number; texto: string; ok?: boolean; aviso?: boolean } | null>(null);
   const [alertaDiferencia, setAlertaDiferencia] = useState<string | null>(null);
   const [confirmarQuitar, setConfirmarQuitar] = useState<PorQuitar | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
@@ -561,12 +561,18 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
 
   useEffect(() => {
     if (!alerta) return;
-    const t = setTimeout(() => setAlerta(null), 3500);
+    // Los avisos (amarillo) duran más para alcanzar a leerlos.
+    const t = setTimeout(() => setAlerta(null), alerta.aviso ? 6000 : 3500);
     return () => clearTimeout(t);
   }, [alerta]);
 
   function avisar(texto: string, ok = false) {
     setAlerta({ id: Date.now(), texto, ok });
+  }
+
+  /** Aviso amarillo: la acción se hizo, pero hay algo que conviene saber. */
+  function advertir(texto: string) {
+    setAlerta({ id: Date.now(), texto, aviso: true });
   }
 
   function enfocarCodigo() {
@@ -670,7 +676,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
     try {
       const r = (await quitar.mutateAsync(item.id)) as { advertencia?: string | null } | undefined;
       invalidarArrume();
-      if (r?.advertencia) avisar(`Eliminada de la orden. ${r.advertencia}`);
+      if (r?.advertencia) advertir(`Eliminada de la orden. ${r.advertencia}`);
       else avisar(`${item.productoNombre} (${item.codigo}) eliminado de la orden: regresa al inventario.`, true);
     } catch (err) {
       avisar(mensajeApi(err, 'No se pudo eliminar la etiqueta.'));
@@ -734,14 +740,17 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   }
 
   function pedirCierre() {
-    if (arrume && modoPesajeIndividual) {
-      return avisar(`No se puede cerrar la orden: confirma o cancela el arrume N.º ${arrume.numero}.`);
+    // Un arrume en la báscula sin canastillas (peso tomado por error) no bloquea: el cierre lo descarta.
+    const arrumeConCanastillas = arrume && arrume.canastillas > 0 ? arrume : null;
+    if (arrumeConCanastillas && modoPesajeIndividual) {
+      return avisar(`No se puede cerrar la orden: confirma o cancela el arrume N.º ${arrumeConCanastillas.numero} (${arrumeConCanastillas.canastillas} canastillas).`);
     }
-    if (arrume) {
+    if (arrumeConCanastillas) {
+      const a = arrumeConCanastillas;
       return setAlertaDiferencia(
-        arrume.canastillas && excede(arrume)
-          ? `No se puede cerrar la orden. Hay una diferencia superior a ${tolerancia(arrume)} kilos (${kg(arrume.diferenciaKg)} kg) en el arrume N.º ${arrume.numero}. Corrige la diferencia y termina el arrume.`
-          : `No se puede cerrar la orden: el arrume N.º ${arrume.numero} no está terminado. Termínalo o cancélalo.`,
+        excede(a)
+          ? `No se puede cerrar la orden. Hay una diferencia superior a ${tolerancia(a)} kilos (${kg(a.diferenciaKg)} kg) en el arrume N.º ${a.numero}. Corrige la diferencia y termina el arrume.`
+          : `No se puede cerrar la orden: el arrume N.º ${a.numero} no está terminado. Termínalo o cancélalo.`,
       );
     }
     setPinCierre(undefined);
@@ -1190,7 +1199,11 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
             role="alert"
             className={cn(
               'pointer-events-auto flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-medium shadow-lg animate-in fade-in-0 slide-in-from-top-2',
-              alerta.ok ? 'border-emerald-200 text-emerald-700' : 'border-red-200 text-red-700',
+              alerta.ok
+                ? 'border-emerald-200 text-emerald-700'
+                : alerta.aviso
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-red-200 text-red-700',
             )}
           >
             {alerta.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <TriangleAlert className="size-4 shrink-0" />}

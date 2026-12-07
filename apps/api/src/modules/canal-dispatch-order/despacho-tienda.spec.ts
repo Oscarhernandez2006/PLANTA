@@ -41,7 +41,7 @@ async function servicios(tiendaId: string | null = tienda.id, tipo: CanalDispatc
       receiptOrder: { status: DispatchOrderStatus.facturado, bodegaId: 'bodega', clienteId: 'cliente' },
       despacho: null,
     }), findMany: jest.fn().mockResolvedValue([]) },
-    arrume: { findFirst: jest.fn().mockResolvedValue(null) },
+    arrume: { findFirst: jest.fn().mockResolvedValue(null), deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
     appUser: { findUnique: jest.fn().mockResolvedValue({ active: true, accesoTotal: true, modulos: [] }) },
     guiaTransporte: { findFirst: jest.fn() },
     $executeRaw: jest.fn(),
@@ -167,6 +167,29 @@ describe('Despacho directo por tienda', () => {
     const { posta } = await servicios();
     await expect(posta.buscar(ctx, 'dc', '99999-0001')).rejects.toThrow('Las canales no se despachan en Despacho Posta');
     await expect(posta.buscar(ctx, 'dc', 'ABC')).rejects.toThrow('Código de barras no válido.');
+  });
+
+  it('cierra aunque haya un arrume abierto sin canastillas: lo descarta', async () => {
+    const { db, ordenes } = await servicios();
+    db.arrume.findFirst.mockResolvedValue({
+      id: 'vacio', canalDispatchOrderId: 'dc', transferOrderId: null, pesoBrutoKg: 572, taraCanastillaKg: 0, taraEstibaKg: 0,
+      terminadoAt: null, createdAt: new Date(), despachoItems: [], trasladoItems: [],
+    });
+    await expect(ordenes.cerrar(ctx, 'dc', {})).resolves.toMatchObject({ ok: true });
+    expect(db.arrume.deleteMany).toHaveBeenCalledWith({ where: { id: 'vacio', terminadoAt: null } });
+  });
+
+  it('no cierra con un arrume abierto que sí tiene canastillas sin confirmar', async () => {
+    const { db, ordenes } = await servicios();
+    db.arrume.findFirst.mockResolvedValue({
+      id: 'a', canalDispatchOrderId: 'dc', transferOrderId: null, pesoBrutoKg: 100, taraCanastillaKg: 0, taraEstibaKg: 0,
+      terminadoAt: null, createdAt: new Date(),
+      despachoItems: [{ id: 'i', codigo: 'X', unds: 1, netoEtiquetaKg: 10, taraKg: 0, createdAt: new Date(), product: { codigo: 'P', nombre: 'P' } }],
+      trasladoItems: [],
+    });
+    await expect(ordenes.cerrar(ctx, 'dc', {})).rejects.toThrow('1 canastilla(s) sin confirmar');
+    expect(db.arrume.deleteMany).not.toHaveBeenCalled();
+    expect(db.canalDispatchOrder.updateMany).not.toHaveBeenCalled();
   });
 
   it('cierra con una remisión, sin comprobar pre-órdenes ni pedir PIN', async () => {

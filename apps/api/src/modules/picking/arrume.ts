@@ -69,16 +69,26 @@ export function arrumeAbierto(db: Db, orden: OrdenArrume) {
   return db.arrume.findFirst({ where: { ...orden, terminadoAt: null }, select: arrumeSelect });
 }
 
-/** Al cerrar la orden: no puede quedar un arrume sin terminar (diferencia sin corregir). */
+/**
+ * Al cerrar la orden: no puede quedar un arrume sin terminar (diferencia sin corregir). Un arrume
+ * abierto sin canastillas (p. ej. se tomó el peso de la báscula por error) no tiene nada que
+ * perder: se descarta y la orden se cierra normal.
+ */
 export async function exigirSinArrumeAbierto(db: Db, orden: OrdenArrume) {
   const a = await arrumeAbierto(db, orden);
   if (!a) return;
   const r = calcularArrume(a);
+  if (!r.canastillas) {
+    await db.arrume.deleteMany({ where: { id: a.id, terminadoAt: null } });
+    return;
+  }
+  const posta = 'canalDispatchOrderId' in orden;
   throw new BadRequestException({
     statusCode: 400,
     error: DIFERENCIA_ARRUME,
-    message:
-      'transferOrderId' in orden && r.canastillas && excedeTolerancia(r.diferenciaKg)
+    message: posta
+      ? `No se puede cerrar la orden: hay un arrume en la báscula con ${r.canastillas} canastilla(s) sin confirmar. Confírmalo o cancélalo.`
+      : r.canastillas && excedeTolerancia(r.diferenciaKg)
         ? `No se puede cerrar la orden. ${mensajeDiferencia(r.diferenciaKg)} Corrige la diferencia y termina el arrume.`
         : 'No se puede cerrar la orden: hay un arrume sin terminar. Termínalo o cancélalo.',
   });
