@@ -7,6 +7,7 @@ import { Input, Label, Select } from '@/components/ui/input';
 import { useKeyboard } from '@/components/keyboard/keyboard-context';
 import { cn, plantToday as today } from '@/lib/utils';
 import { useClientesActivos, type OrdenDespachoStatus } from './orden-despacho-api';
+import { useTiendas } from '../clientes/api';
 import {
   formatDC,
   TIPOS_DESPACHO_CANALES,
@@ -42,6 +43,9 @@ function RegistrarDespachoCanalesForm() {
   const [tipo, setTipo] = useState<TipoDespachoCanales>('caliente');
   const [processDate, setProcessDate] = useState(hoy);
   const [clienteId, setClienteId] = useState('');
+  const [tiendaId, setTiendaId] = useState('');
+  const tiendas = useTiendas(clienteId);
+  const tiendasActivas = (tiendas.data ?? []).filter((t) => t.active);
   const [status, setStatus] = useState<OrdenDespachoStatus>('activo');
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -60,20 +64,27 @@ function RegistrarDespachoCanalesForm() {
     setError(null);
     setOkMsg(null);
     if (!clienteId) return setError('Selecciona el cliente.');
+    if (tiendas.isError) return setError('No se pudieron cargar las tiendas del cliente. Reintenta antes de guardar.');
+    if (tiendas.isLoading) return setError('Espera a que se carguen las tiendas del cliente.');
+    if (tiendaId && !tiendasActivas.some((t) => t.id === tiendaId)) {
+      return setError('Selecciona una tienda activa de este cliente.');
+    }
     if (!processDate) return setError('Selecciona la fecha de proceso.');
     try {
       const created = await crear.mutateAsync({
         tipo,
         clienteId,
+        tiendaId: tiendaId || undefined,
         registrationDate: hoy,
         processDate,
         status,
       });
       const etiqueta = TIPOS_DESPACHO_CANALES.find((t) => t.value === created.tipo)?.label ?? '';
-      setOkMsg(`Orden ${formatDC(created.dcNumber)} registrada (${etiqueta.toLowerCase()}).`);
+      setOkMsg(`Orden ${formatDC(created.dcNumber)} registrada (${etiqueta.toLowerCase()})${created.tienda ? ` · ${created.tienda.codigo} - ${created.tienda.nombre} · Sin picking` : ''}.`);
       void next.refetch();
       setProcessDate(hoy);
       setClienteId('');
+      setTiendaId('');
       setStatus('activo');
     } catch (err) {
       const detail = (
@@ -155,19 +166,50 @@ function RegistrarDespachoCanalesForm() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="dc-cliente">Cliente</Label>
-            <Combobox
-              id="dc-cliente"
-              className="h-10 sm:h-9"
-              options={clienteOptions}
-              value={clienteId}
-              onChange={setClienteId}
-              placeholder={clientes.isLoading ? 'Cargando…' : 'Buscar cliente por NIT o nombre…'}
-              emptyText="Sin clientes activos"
-              onKeyboard={keyboard.open}
-            />
+          <div className={cn('grid grid-cols-1 gap-3', tiendasActivas.length > 0 && 'sm:grid-cols-2')}>
+            <div className="space-y-1.5">
+              <Label htmlFor="dc-cliente">Cliente</Label>
+              <Combobox
+                id="dc-cliente"
+                className="h-10 sm:h-9"
+                options={clienteOptions}
+                value={clienteId}
+                onChange={(id) => {
+                  setClienteId(id);
+                  setTiendaId('');
+                }}
+                placeholder={clientes.isLoading ? 'Cargando…' : 'Buscar cliente por NIT o nombre…'}
+                emptyText="Sin clientes activos"
+                onKeyboard={keyboard.open}
+              />
+            </div>
+            {tiendasActivas.length > 0 && (
+              <div className="space-y-1.5">
+                <Label htmlFor="dc-tienda">Tienda (opcional)</Label>
+                <Combobox
+                  id="dc-tienda"
+                  className="h-10 sm:h-9"
+                  options={[
+                    { value: '', label: 'Sin tienda · Picking normal' },
+                    ...tiendasActivas.map((t) => ({ value: t.id, label: `${t.codigo} - ${t.nombre}` })),
+                  ]}
+                  value={tiendaId}
+                  onChange={setTiendaId}
+                  placeholder="Sin tienda · Picking normal"
+                  emptyText="Sin tiendas"
+                  onKeyboard={keyboard.open}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {tiendaId ? 'Carga directa a esta tienda · Sin picking.' : 'Sin tienda: conserva el picking normal.'}
+                </p>
+              </div>
+            )}
           </div>
+          {clienteId && tiendas.isError && (
+            <p role="alert" className="text-sm text-red-700">
+              No se pudieron cargar las tiendas. <button type="button" className="underline" onClick={() => void tiendas.refetch()}>Reintentar</button>
+            </p>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="dc-estado">Estado</Label>
@@ -199,7 +241,7 @@ function RegistrarDespachoCanalesForm() {
               type="submit"
               size="lg"
               className="h-10 w-full px-8 sm:h-9 sm:w-auto"
-              disabled={!clienteId || !processDate || crear.isPending}
+              disabled={!clienteId || !processDate || crear.isPending || tiendas.isLoading || tiendas.isError}
             >
               <Save className="size-5" />
               {crear.isPending ? 'Guardando…' : 'Guardar'}

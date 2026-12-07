@@ -260,6 +260,7 @@ model ClienteTienda {
   ordenesProduccion          ProductionOrderTienda[]
   etiquetasAcondicionamiento AcondicionamientoEtiqueta[]
   canastillasAcond           AcondicionamientoCanastilla[]
+  despachos                 CanalDispatchOrder[]
 
   @@unique([clienteId, codigo])
   @@unique([clienteId, nombre])
@@ -466,6 +467,7 @@ model CanalDispatchOrder {
   processDate      DateTime            @map("process_date") @db.Date
   clienteId        String              @map("cliente_id") @db.Uuid
   status           DispatchOrderStatus @default(activo)
+  tiendaId         String?             @map("tienda_id") @db.Uuid
   // Al cerrar: a dónde se envía (null = al cliente) y en qué guía de transporte va.
   puntoEnvioId     String?             @map("punto_envio_id") @db.Uuid
   guiaTransporteId String?             @map("guia_transporte_id") @db.Uuid
@@ -477,6 +479,7 @@ model CanalDispatchOrder {
 
   plant            Plant                    @relation(fields: [plantId], references: [id])
   cliente          Cliente                  @relation(fields: [clienteId], references: [id])
+  tienda           ClienteTienda?            @relation(fields: [tiendaId], references: [id], onDelete: Restrict)
   puntoEnvio       PuntoEnvio?              @relation(fields: [puntoEnvioId], references: [id])
   guiaTransporte   GuiaTransporte?          @relation(fields: [guiaTransporteId], references: [id])
   createdBy        AppUser                  @relation("canalDispatchCreatedBy", fields: [createdById], references: [id])
@@ -489,6 +492,7 @@ model CanalDispatchOrder {
   @@unique([plantId, dcNumber])
   @@index([plantId, tipo, status])
   @@index([guiaTransporteId])
+  @@index([tiendaId])
   @@map("canal_dispatch_order")
 }
 

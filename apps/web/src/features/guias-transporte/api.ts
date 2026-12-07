@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
 export type TipoDespacho = 'caliente' | 'frio' | 'posta';
+type TiendaDestino = { codigo: string; nombre: string };
 
 /** Número de la guía de movilización: INVIMA-consecutivo-año (p. ej. 466BD-2-26); GM{n} en guías sin código. */
 export const formatGM = (g: { numero: number; codigo?: string | null }) => g.codigo ?? `GM${g.numero}`;
@@ -12,6 +13,7 @@ export interface GuiaDespacho {
   tipo: TipoDespacho;
   status: string;
   cliente: string;
+  tienda: TiendaDestino | null;
   puntoEnvio: string | null;
   /** Tiendas de esta orden que van en este camión (remisiones por tienda). */
   tiendas: { pickingId: string; nombre: string }[];
@@ -91,6 +93,7 @@ export interface DespachoSinGuia {
   tipo: TipoDespacho;
   cerradaAt: string;
   cliente: string;
+  tienda: TiendaDestino | null;
   puntoEnvio: string | null;
   /** Remisiones por tienda sin guía; vacío = remisión única de la orden. */
   tiendas: { pickingId: string; remisionNumero: number | null; nombre: string }[];
@@ -136,6 +139,7 @@ export interface DespachoCerrado {
   processDate: string;
   cerradaAt: string;
   cliente: string;
+  tienda: TiendaDestino | null;
   clienteNit: string | null;
   puntoEnvio: string | null;
   municipio: string | null;

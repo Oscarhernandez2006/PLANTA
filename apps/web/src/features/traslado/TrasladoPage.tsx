@@ -56,6 +56,7 @@ import {
   type TipoPicking,
 } from '../picking/picking-api';
 import { CierreDespachoDialog } from '../guias-transporte/components';
+import type { TiendaDespacho } from '../registrar/despacho-canales-api';
 
 /** Registro de Despacho Posta cuyo lote no es el escrito en la terminal. */
 const otroLote = (i: Pick<ItemTraslado, 'lote' | 'loteEsperado'>) =>
@@ -241,7 +242,7 @@ export function ListaOrdenes<O extends OrdenRegistro>({
   }
   const q = busqueda.trim().toUpperCase();
   const visibles = q
-    ? ordenes.filter((o) => [config.numero(o), o.cliente.concepto, o.cliente.nit ?? ''].join(' ').toUpperCase().includes(q))
+    ? ordenes.filter((o) => [config.numero(o), o.cliente.concepto, o.cliente.nit ?? '', o.tienda?.codigo ?? '', o.tienda?.nombre ?? ''].join(' ').toUpperCase().includes(q))
     : ordenes;
 
   return (
@@ -255,7 +256,7 @@ export function ListaOrdenes<O extends OrdenRegistro>({
           <Input
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar orden, cliente o NIT"
+            placeholder="Buscar orden, cliente, NIT o tienda"
             className="h-11 pl-10 text-base"
           />
         </div>
@@ -322,6 +323,7 @@ export function ListaOrdenes<O extends OrdenRegistro>({
                     </TD>
                     <TD className="max-w-96 py-2">
                       <div className="truncate text-base font-semibold uppercase">{o.cliente.concepto}</div>
+                      {o.tienda && <div className="text-sm font-semibold text-primary">{o.tienda.codigo} - {o.tienda.nombre} · Sin picking</div>}
                       <div className="text-xs text-muted-foreground">{o.cliente.nit ? `NIT ${o.cliente.nit}` : 'Sin NIT'}</div>
                     </TD>
                     <TD className="py-2 text-sm uppercase text-muted-foreground">{config.tipoTexto}</TD>
@@ -348,6 +350,7 @@ export function ListaOrdenes<O extends OrdenRegistro>({
                   <span className="rounded-lg bg-primary/10 px-2 py-1.5 text-xl font-bold tabular-nums text-primary sm:px-3 sm:text-2xl">{config.numero(o)}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-lg font-bold uppercase">{o.cliente.concepto}</div>
+                    {o.tienda && <div className="text-sm font-semibold text-primary">{o.tienda.codigo} - {o.tienda.nombre} · Sin picking</div>}
                     <div className="text-sm text-muted-foreground">
                       {config.tipoTexto} · Proceso {formatFechaDia(o.processDate)}
                     </div>
@@ -374,6 +377,7 @@ export interface OrdenRegistro {
   id: string;
   processDate: string;
   cliente: { id?: string; concepto: string; nit: string | null };
+  tienda?: TiendaDespacho | null;
 }
 
 type Mutacion<V> = {
@@ -505,7 +509,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
   const [ordenCompra, setOrdenCompra] = useState(false);
   // Etiqueta fuera del picking esperando la clave del supervisor.
   const [fueraPicking, setFueraPicking] = useState<{ codigo: string; mensaje: string } | null>(null);
-  const picking = usePicking(tipo, orden?.id ?? null);
+  const picking = usePicking(tipo, orden?.tienda ? null : orden?.id ?? null);
   const registrandoCodigo =
     agregar.isPending || registrar.isPending || (modoPesajeIndividual && (iniciar.isPending || leyendo));
   // Posta con varias pre-órdenes (tiendas): la canastilla autorizada va a la remisión de una tienda.
@@ -876,10 +880,11 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         <div className="min-w-48 flex-1">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cliente</p>
           <p className="truncate text-lg font-semibold uppercase leading-tight">{o.cliente.concepto}</p>
+          {o.tienda && <p className="text-sm font-semibold text-primary">{o.tienda.codigo} - {o.tienda.nombre} · Sin picking</p>}
         </div>
         <Button
           variant="outline"
-          className={cn('h-12 px-4 text-base', !modoPesajeIndividual && 'hidden')}
+          className={cn('h-12 px-4 text-base', (!modoPesajeIndividual || o.tienda) && 'hidden')}
           onClick={() => setOrdenCompra(true)}
           title="Órdenes de compra del cliente (una pre-orden por tienda): la terminal muestra el avance del picking"
         >
@@ -1199,7 +1204,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
         vistaPosta(orden)
       )}
 
-      {ordenCompra && orden && (
+      {ordenCompra && orden && !orden.tienda && (
         <PreordenesDialog
           tipo={tipo}
           ordenId={orden.id}
@@ -1486,6 +1491,7 @@ export function RegistroProductosPage<O extends OrdenRegistro>({
           pin={pinCierre}
           numero={config.numero(orden)}
           cliente={{ id: orden.cliente.id, concepto: orden.cliente.concepto, nit: orden.cliente.nit }}
+          tienda={orden.tienda}
           resumen={
             <p>
               Lleva {totales.empaques} canastilla(s)/empaque(s), {totales.unds} pieza(s) y {kg(totales.kg)} kg.

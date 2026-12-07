@@ -16,7 +16,7 @@ import { validarEnPicking } from '../picking/validar-picking';
 import { reabrirArrumeAlQuitar } from '../picking/arrume';
 
 type Db = Prisma.TransactionClient;
-type OrdenPosta = { id: string; clienteId: string; status: DispatchOrderStatus };
+type OrdenPosta = { id: string; clienteId: string; status: DispatchOrderStatus; tiendaId: string | null };
 
 const numero = (prefijo: string) => (n: number) => `${prefijo}${n}`;
 const formatOT = numero('OT');
@@ -95,7 +95,7 @@ export class DespachoPostaService {
   private async orden(ctx: AuthContext, id: string): Promise<OrdenPosta> {
     const dc = await this.prisma.canalDispatchOrder.findFirst({
       where: { id, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, clienteId: true, status: true, tipo: true },
+      select: { id: true, clienteId: true, status: true, tipo: true, tiendaId: true },
     });
     if (!dc) throw new NotFoundException('Orden de despacho no encontrada.');
     if (dc.tipo !== 'posta') throw new BadRequestException('La orden no es de despacho posta.');
@@ -404,6 +404,9 @@ export class DespachoPostaService {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
     const netos = lineas.map((l) => {
+      if (dc.tiendaId && l.pickingId) {
+        throw new BadRequestException('La orden se carga directamente por tienda y no admite picking.');
+      }
       const neto = Number((l.pesoKg - l.taraKg).toFixed(2));
       if (neto <= 0) throw new BadRequestException(`El peso neto de ${l.codigo} debe ser mayor que cero.`);
       return neto;
@@ -422,7 +425,7 @@ export class DespachoPostaService {
             if (opciones.validarPicking) {
               await validarEnPicking(tx, this.prisma, ctx.plantId, { canalDispatchOrderId: dc.id }, info.codigo, l.pin);
             }
-            const pickingId = await preordenDestino(tx, dc.id, info.codigo, l.pickingId);
+            const pickingId = dc.tiendaId ? null : await preordenDestino(tx, dc.id, info.codigo, l.pickingId);
             creados.push(
               await tx.dispatchProductItem.create({
                 data: {

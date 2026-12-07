@@ -84,6 +84,10 @@ export class CreateCanalDispatchOrderDto {
   @IsUUID()
   clienteId!: string;
 
+  @IsOptional()
+  @IsUUID()
+  tiendaId?: string;
+
   @IsDateString()
   registrationDate!: string;
 

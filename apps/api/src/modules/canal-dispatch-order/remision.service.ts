@@ -62,6 +62,7 @@ export class RemisionService {
         guiaTransporte: { select: { numero: true, codigo: true, placa: true, conductor: true } },
         puntoEnvio: { select: { razonSocial: true } },
         cliente: { select: { concepto: true } },
+        tienda: { select: { codigo: true, nombre: true } },
       },
     });
     if (!dc) throw new NotFoundException('Orden de despacho de canales no encontrada.');
@@ -83,8 +84,10 @@ export class RemisionService {
         {
           pickingId: null,
           codigo: codigoRemision(dc.dcNumber, dc.guiaTransporte, null),
-          destino: dc.puntoEnvio?.razonSocial ?? dc.cliente.concepto,
-          tienda: null,
+          destino: dc.tienda
+            ? `${dc.cliente.concepto} · ${dc.tienda.codigo} - ${dc.tienda.nombre}`
+            : dc.puntoEnvio?.razonSocial ?? dc.cliente.concepto,
+          tienda: dc.tienda,
           ocNumero: null,
           guia: dc.guiaTransporte,
           empaques: null,
@@ -117,6 +120,7 @@ export class RemisionService {
         cerradaAt: true,
         updatedAt: true,
         clienteId: true,
+        tienda: { select: { codigo: true, nombre: true, direccion: true, ciudad: true } },
         plant: { select: { legalName: true, invimaRegistry: true } },
         cliente: { select: { concepto: true, nit: true, direccion: true, telefono: true, celular: true, ciudad: true } },
         puntoEnvio: {
@@ -148,12 +152,12 @@ export class RemisionService {
         })
       : null;
     if (pickingId && !tienda) throw new NotFoundException('Remisión no encontrada en esta orden.');
-    const datosTienda = tienda?.tiendaCodigo
+    const datosTienda = dc.tienda ?? (tienda?.tiendaCodigo
       ? await this.prisma.clienteTienda.findFirst({
           where: { clienteId: dc.clienteId, codigo: tienda.tiendaCodigo },
           select: { direccion: true, ciudad: true },
         })
-      : null;
+      : null);
 
     const lineas = dc.tipo === 'posta' ? await this.lineasPosta(dc.id, tienda?.id) : await this.lineasCanales(dc.id);
     const grupos = new Map<string, Linea>();
@@ -174,7 +178,7 @@ export class RemisionService {
     const fechasSacrificio = [...new Set(items.map((i) => i.fechaSacrificio).filter((f): f is string => !!f))].sort();
 
     const c = dc.cliente;
-    const p = dc.puntoEnvio;
+    const p = dc.tienda ? null : dc.puntoEnvio;
     const g = tienda ? tienda.guiaTransporte : dc.guiaTransporte;
     return {
       id: dc.id,
@@ -207,7 +211,9 @@ export class RemisionService {
             municipio: datosTienda?.ciudad || c.ciudad,
             departamento: null,
             tienda:
-              tienda && (tienda.tiendaCodigo || tienda.tiendaNombre || tienda.ocNumero)
+              dc.tienda
+                ? { codigo: dc.tienda.codigo, nombre: dc.tienda.nombre, ocNumero: null }
+                : tienda && (tienda.tiendaCodigo || tienda.tiendaNombre || tienda.ocNumero)
                 ? { codigo: tienda.tiendaCodigo, nombre: tienda.tiendaNombre, ocNumero: tienda.ocNumero }
                 : null,
           },

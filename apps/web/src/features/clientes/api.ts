@@ -157,6 +157,7 @@ export function useTiendas(clienteId: string) {
   return useQuery({
     queryKey: ['clientes', clienteId, 'tiendas'],
     queryFn: async () => (await api.get<Tienda[]>(`/clientes/${clienteId}/tiendas`)).data,
+    enabled: !!clienteId,
   });
 }
 

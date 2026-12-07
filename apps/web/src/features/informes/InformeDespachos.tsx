@@ -24,7 +24,9 @@ const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' });
 
 const destinoDe = (f: DespachoCerrado) =>
-  f.puntoEnvio
+  f.tienda
+    ? `${f.tienda.codigo} - ${f.tienda.nombre}${f.municipio ? ` · ${f.municipio}` : ''}`
+    : f.puntoEnvio
     ? `${f.puntoEnvio}${f.municipio ? ` · ${f.municipio}` : ''}`
     : f.remisiones > 1
       ? `${f.remisiones} tiendas`

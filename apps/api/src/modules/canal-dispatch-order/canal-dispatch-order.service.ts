@@ -26,6 +26,7 @@ import { nombrePreorden } from '../picking/avance-preorden';
 
 const include = {
   cliente: { select: { id: true, nit: true, concepto: true } },
+  tienda: { select: { id: true, codigo: true, nombre: true, direccion: true, ciudad: true } },
 } as const;
 
 /** Una guía de movilidad va con un solo despacho: para el mismo camión se crea otra guía. */
@@ -51,6 +52,13 @@ export class CanalDispatchOrderService {
       select: { id: true },
     });
     if (!cliente) throw new BadRequestException('El cliente no existe o está inactivo.');
+    if (dto.tiendaId) {
+      const tienda = await this.prisma.clienteTienda.findFirst({
+        where: { id: dto.tiendaId, clienteId: dto.clienteId, active: true },
+        select: { id: true },
+      });
+      if (!tienda) throw new BadRequestException('La tienda no pertenece al cliente o está inactiva.');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       // Serializa la numeración por planta (caliente y frío comparten consecutivo).
@@ -67,6 +75,7 @@ export class CanalDispatchOrderService {
           registrationDate: new Date(dto.registrationDate),
           processDate: new Date(dto.processDate),
           clienteId: dto.clienteId,
+          tiendaId: dto.tiendaId ?? null,
           status: dto.status ?? DispatchOrderStatus.activo,
           createdById: ctx.userId,
         },
@@ -108,7 +117,7 @@ export class CanalDispatchOrderService {
   private async orden(ctx: AuthContext, id: string) {
     const dc = await this.prisma.canalDispatchOrder.findFirst({
       where: { id, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, status: true, tipo: true, clienteId: true },
+      select: { id: true, status: true, tipo: true, clienteId: true, tiendaId: true },
     });
     if (!dc) throw new NotFoundException('Orden de despacho de canales no encontrada.');
     return dc;
@@ -266,7 +275,7 @@ export class CanalDispatchOrderService {
    */
   async tiendasRemision(ctx: AuthContext, id: string) {
     const dc = await this.orden(ctx, id);
-    if (dc.tipo !== 'posta') return { porTienda: false, tiendas: [], sinTienda: 0 };
+    if (dc.tipo !== 'posta' || dc.tiendaId) return { porTienda: false, tiendas: [], sinTienda: 0 };
     const [preordenes, sinTienda] = await Promise.all([
       this.prisma.picking.findMany({
         where: { canalDispatchOrderId: dc.id },
@@ -305,6 +314,9 @@ export class CanalDispatchOrderService {
     if (dc.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de despacho no está activa.');
     }
+    if (dc.tiendaId && (dto.puntoEnvioId || dto.guias?.length || dto.remisiones?.length)) {
+      throw new BadRequestException('La orden se despacha directamente a su tienda; no admite otro destino ni pre-órdenes.');
+    }
     const remisionTiendas = dto.puntoEnvioId ? null : await this.tiendasRemision(ctx, id);
     const porTienda = !!remisionTiendas?.porTienda;
     // La guía de movilización es opcional al cerrar: se puede crear después y asociarla a la remisión.
@@ -318,7 +330,9 @@ export class CanalDispatchOrderService {
     ]);
     if (!canales && !productos && !recibidas) throw new BadRequestException('La orden no tiene nada registrado.');
     await exigirSinArrumeAbierto(this.prisma, { canalDispatchOrderId: dc.id });
-    await exigirPreordenesCompletas(this.prisma, ctx.plantId, { canalDispatchOrderId: dc.id }, dto.pin);
+    if (!dc.tiendaId) {
+      await exigirPreordenesCompletas(this.prisma, ctx.plantId, { canalDispatchOrderId: dc.id }, dto.pin);
+    }
     if (dto.puntoEnvioId) {
       const punto = await this.prisma.puntoEnvio.findFirst({
         where: { id: dto.puntoEnvioId, clienteId: dc.clienteId, active: true },

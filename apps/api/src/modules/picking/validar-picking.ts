@@ -21,6 +21,13 @@ export async function validarEnPicking(
   codigo: string,
   pin?: string,
 ) {
+  if ('canalDispatchOrderId' in orden) {
+    const dc = await db.canalDispatchOrder.findFirst({
+      where: { id: orden.canalDispatchOrderId, plantId, deletedAt: null },
+      select: { tiendaId: true },
+    });
+    if (dc?.tiendaId) return;
+  }
   const tienePicking = await db.pickingItem.count({ where: { picking: orden }, take: 1 });
   if (!tienePicking) return;
   const enPicking = await db.pickingItem.count({ where: { codigo, picking: orden }, take: 1 });

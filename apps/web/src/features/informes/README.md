@@ -1,5 +1,8 @@
 # Informes
 
+- En **Órdenes de Despacho**, seleccionar una tienda activa del cliente crea una orden caliente, fría o posta con destino directo a esa tienda y **sin picking**. Sin tienda se conserva el flujo de pre-órdenes/picking. La tienda aparece en las listas de despacho, Informes → Despachos, la remisión (ambas vistas) y la guía de movilización, con su dirección y ciudad; al cerrar no se puede sustituir por un punto de envío.
+- Este flujo requiere la migración aditiva `20261211010000_despacho_tienda_directa`: agrega `canal_dispatch_order.tienda_id`, su índice y su relación con `cliente_tienda`; las órdenes existentes conservan el valor nulo y su comportamiento anterior. No requiere actualizar ni borrar registros existentes.
+
 - Al abrir el módulo se consulta **Canal caliente** para los últimos 30 días. El selector superior cambia el periodo de los cuatro informes disponibles; los campos **Desde** y **Hasta** permiten ajustarlo.
 - Los indicadores corresponden al tipo y periodo seleccionados, antes de aplicar búsqueda, cliente o estado. Para Canal caliente, el peso registrado suma las piezas pesadas de las órdenes del periodo.
 - El listado permite buscar, filtrar, ordenar y navegar por páginas. **PDF** y **Excel** exportan todo el listado filtrado en su orden actual, no solo la página visible. Las exportaciones detalladas siguen dentro de cada orden.

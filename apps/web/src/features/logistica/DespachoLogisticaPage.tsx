@@ -243,6 +243,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
             <span className="rounded-lg bg-primary/10 px-3 py-1.5 text-xl font-bold tabular-nums text-primary">{formatDC(orden.dcNumber)}</span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-lg font-semibold uppercase">{orden.cliente.concepto}</div>
+              {orden.tienda && <div className="text-sm font-semibold text-primary">{orden.tienda.codigo} - {orden.tienda.nombre} · Sin picking</div>}
               <div className="text-sm text-muted-foreground">
                 {titulo} · <b className="tabular-nums text-foreground">{items.length}</b> {items.length === 1 ? 'canal' : 'canales'} ·{' '}
                 <b className="tabular-nums text-foreground">{num(totalNeto)}</b> kg
@@ -264,7 +265,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
                 </button>
               ))}
             </div>}
-            <ReporteMerma items={items} orden={formatDC(orden.dcNumber)} cliente={orden.cliente.concepto} proceso={titulo} errorCarga={itemsQuery.isError} />
+            <ReporteMerma items={items} orden={formatDC(orden.dcNumber)} cliente={orden.tienda ? `${orden.cliente.concepto} · ${orden.tienda.codigo} - ${orden.tienda.nombre}` : orden.cliente.concepto} proceso={titulo} errorCarga={itemsQuery.isError} />
             {orden.status === 'activo' ? <Button
               variant="outline"
               className="h-12 px-5 text-base"
@@ -331,6 +332,7 @@ function DespachoCanales({ tipo }: { tipo: TipoDespachoCanales }) {
           ordenId={orden.id}
           numero={formatDC(orden.dcNumber)}
           cliente={orden.cliente}
+          tienda={orden.tienda}
           resumen={
             <p className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 font-semibold text-amber-900">
               Las {items.length} canales ({num(totalNeto)} kg) quedan como DESPACHADAS: salen de la

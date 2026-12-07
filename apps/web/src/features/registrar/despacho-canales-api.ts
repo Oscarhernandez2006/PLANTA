@@ -20,6 +20,15 @@ export interface OrdenDespachoCanales {
   processDate: string;
   status: OrdenDespachoStatus;
   cliente: { id: string; nit: string | null; concepto: string };
+  tienda: TiendaDespacho | null;
+}
+
+export interface TiendaDespacho {
+  id: string;
+  codigo: string;
+  nombre: string;
+  direccion: string | null;
+  ciudad: string | null;
 }
 
 // Consecutivo de Despacho de Canales: DC + 7 dígitos (DC0000001), común a caliente y frío.
@@ -55,6 +64,7 @@ export function useCreateDespachoCanales() {
     mutationFn: async (input: {
       tipo: TipoDespachoCanales;
       clienteId: string;
+      tiendaId?: string;
       registrationDate: string;
       processDate: string;
       status: OrdenDespachoStatus;

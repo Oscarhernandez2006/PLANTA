@@ -223,6 +223,7 @@ export function CierreDespachoDialog({
   ordenId,
   numero,
   cliente,
+  tienda,
   resumen,
   onClose,
   onCerrada,
@@ -232,6 +233,7 @@ export function CierreDespachoDialog({
   ordenId: string;
   numero: string;
   cliente: { id: string; concepto: string; nit: string | null };
+  tienda?: { codigo: string; nombre: string; direccion: string | null; ciudad: string | null } | null;
   resumen: React.ReactNode;
   onClose: () => void;
   onCerrada: (mensaje: string) => void;
@@ -256,7 +258,7 @@ export function CierreDespachoDialog({
     );
   }, [activos, buscar]);
   const tiendasRemision = useTiendasRemision(ordenId, true);
-  const porTienda = !puntoId && !!tiendasRemision.data?.porTienda;
+  const porTienda = !tienda && !puntoId && !!tiendasRemision.data?.porTienda;
   const tiendas = tiendasRemision.data?.tiendas ?? [];
   const sinTienda = tiendasRemision.data?.sinTienda ?? 0;
   const listo = !tiendasRemision.isLoading && !(porTienda && sinTienda > 0);
@@ -273,7 +275,7 @@ export function CierreDespachoDialog({
   async function confirmar() {
     let r;
     try {
-      r = await cerrar.mutateAsync({ dcId: ordenId, pin, puntoEnvioId: puntoId ?? undefined });
+      r = await cerrar.mutateAsync({ dcId: ordenId, pin, puntoEnvioId: tienda ? undefined : puntoId ?? undefined });
     } catch (err) {
       onError(mensajeApi(err, 'No se pudo cerrar la orden.'));
       return;
@@ -311,10 +313,10 @@ export function CierreDespachoDialog({
           activo={!puntoId}
           onClick={() => setPuntoId(null)}
           icono={Building2}
-          titulo={cliente.concepto}
-          detalle={cliente.nit ? `NIT ${cliente.nit}` : undefined}
+          titulo={tienda ? `${cliente.concepto} · ${tienda.codigo} - ${tienda.nombre}` : cliente.concepto}
+          detalle={tienda ? [tienda.direccion, tienda.ciudad, 'Carga directa · Sin picking'].filter(Boolean).join(' · ') : cliente.nit ? `NIT ${cliente.nit}` : undefined}
         />
-        <div className="space-y-2">
+        {!tienda && <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-sm font-semibold uppercase">
               <MapPin className="size-4 text-primary" /> Punto de envío:
@@ -397,7 +399,7 @@ export function CierreDespachoDialog({
           <p className="text-xs text-muted-foreground">
             Si no eliges un punto de envío, el despacho sale a nombre de {cliente.concepto}.
           </p>
-        </div>
+        </div>}
         {porTienda && (
           <div className="space-y-2 rounded-lg border border-border p-3">
             <p className="flex items-center gap-1.5 text-sm font-semibold uppercase">

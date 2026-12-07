@@ -18,7 +18,7 @@ export const TIPOS_PICKING = ['posta', 'traslado'] as const;
 export type TipoPicking = (typeof TIPOS_PICKING)[number];
 
 type Db = Prisma.TransactionClient;
-type Orden = { id: string; numero: string; status: DispatchOrderStatus; clienteId: string };
+type Orden = { id: string; numero: string; status: DispatchOrderStatus; clienteId: string; tiendaId?: string | null };
 
 // Código de barras de 8 dígitos (pieza o canastilla de Rotulado), único válido en traslado.
 const CODIGO_TRASLADO = /^[1-9]\d{7}$/;
@@ -78,7 +78,7 @@ type PreordenRow = Prisma.PickingGetPayload<{ select: typeof preordenSelect }>;
 // Picking de una orden activa (no anulada): sus etiquetas están reservadas.
 const pickingActivo: Prisma.PickingWhereInput = {
   OR: [
-    { canalDispatchOrder: { status: DispatchOrderStatus.activo, deletedAt: null } },
+    { canalDispatchOrder: { status: DispatchOrderStatus.activo, deletedAt: null, tiendaId: null } },
     { transferOrder: { status: DispatchOrderStatus.activo, deletedAt: null } },
   ],
 };
@@ -155,10 +155,10 @@ export class PickingService {
     if (tipo === 'posta') {
       const dc = await this.prisma.canalDispatchOrder.findFirst({
         where: { id, plantId: ctx.plantId, deletedAt: null, tipo: 'posta' },
-        select: { id: true, dcNumber: true, status: true, clienteId: true },
+        select: { id: true, dcNumber: true, status: true, clienteId: true, tiendaId: true },
       });
       if (!dc) throw new NotFoundException('Orden de despacho posta no encontrada.');
-      return { id: dc.id, numero: `DC${dc.dcNumber}`, status: dc.status, clienteId: dc.clienteId };
+      return { id: dc.id, numero: `DC${dc.dcNumber}`, status: dc.status, clienteId: dc.clienteId, tiendaId: dc.tiendaId };
     }
     const ot = await this.prisma.transferOrder.findFirst({
       where: { id, plantId: ctx.plantId, deletedAt: null },
@@ -170,6 +170,9 @@ export class PickingService {
 
   private async ordenActiva(ctx: AuthContext, tipo: TipoPicking, id: string) {
     const o = await this.orden(ctx, tipo, id);
+    if (o.tiendaId) {
+      throw new BadRequestException(`La orden ${o.numero} se carga directamente por tienda y no tiene picking.`);
+    }
     if (o.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException(`La orden ${o.numero} no está activa.`);
     }

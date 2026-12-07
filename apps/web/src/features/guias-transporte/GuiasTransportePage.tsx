@@ -275,7 +275,7 @@ export function GuiasTransportePage() {
                             ? `${t.nombre} (${d.cliente})`
                             : d.puntoEnvio
                               ? `${d.puntoEnvio} (cliente de ${d.cliente})`
-                              : d.cliente}
+                              : d.tienda ? `${d.cliente} · ${d.tienda.codigo} - ${d.tienda.nombre}` : d.cliente}
                         </div>
                       </div>
                       <Button
@@ -389,6 +389,7 @@ function AsociarGuiaDialog({
         !q ||
         formatDC(d.dcNumber).toLowerCase().includes(q) ||
         d.cliente.toLowerCase().includes(q) ||
+        [d.tienda?.codigo, d.tienda?.nombre].some((v) => v?.toLowerCase().includes(q)) ||
         (d.puntoEnvio ?? '').toLowerCase().includes(q) ||
         d.tiendas.some((t) => t.nombre.toLowerCase().includes(q)),
     );
@@ -458,7 +459,7 @@ function AsociarGuiaDialog({
                     <span className="font-bold text-primary">{formatDC(d.dcNumber)}</span>
                     <span className="text-xs text-muted-foreground">{TIPO_TEXTO[d.tipo]}</span>
                     <span className="min-w-0 flex-1 truncate text-sm uppercase">
-                      {d.puntoEnvio ? `${d.puntoEnvio} (cliente de ${d.cliente})` : d.cliente}
+                      {d.puntoEnvio ? `${d.puntoEnvio} (cliente de ${d.cliente})` : d.tienda ? `${d.cliente} · ${d.tienda.codigo} - ${d.tienda.nombre}` : d.cliente}
                     </span>
                     <span className="text-xs tabular-nums text-muted-foreground">
                       {new Date(d.cerradaAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}

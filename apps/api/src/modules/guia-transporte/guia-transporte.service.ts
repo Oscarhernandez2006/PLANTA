@@ -19,6 +19,7 @@ const despachoGuiaSelect = {
   tipo: true,
   status: true,
   cliente: { select: { concepto: true } },
+  tienda: { select: { codigo: true, nombre: true } },
   puntoEnvio: { select: { razonSocial: true } },
 } as const;
 
@@ -52,14 +53,14 @@ const guiaDto = ({ remisiones, ...g }: GuiaRow) => {
   const despachos = new Map(
     g.despachos.map((d) => [
       d.id,
-      { id: d.id, dcNumber: d.dcNumber, tipo: d.tipo, status: d.status, cliente: d.cliente.concepto, puntoEnvio: d.puntoEnvio?.razonSocial ?? null, tiendas: [] as { pickingId: string; nombre: string }[] },
+      { id: d.id, dcNumber: d.dcNumber, tipo: d.tipo, status: d.status, cliente: d.cliente.concepto, tienda: d.tienda, puntoEnvio: d.puntoEnvio?.razonSocial ?? null, tiendas: [] as { pickingId: string; nombre: string }[] },
     ]),
   );
   for (const r of remisiones) {
     const d = r.canalDispatchOrder!;
     const fila =
       despachos.get(d.id) ??
-      { id: d.id, dcNumber: d.dcNumber, tipo: d.tipo, status: d.status, cliente: d.cliente.concepto, puntoEnvio: null, tiendas: [] };
+      { id: d.id, dcNumber: d.dcNumber, tipo: d.tipo, status: d.status, cliente: d.cliente.concepto, tienda: d.tienda, puntoEnvio: null, tiendas: [] };
     fila.tiendas.push({ pickingId: r.id, nombre: [r.tiendaCodigo, r.tiendaNombre].filter(Boolean).join(' - ') || 'Pre-orden' });
     despachos.set(d.id, fila);
   }
@@ -218,6 +219,8 @@ export class GuiaTransporteService {
                         ]
                       : []),
                     { cliente: { concepto: { contains: buscar, mode: 'insensitive' as const } } },
+                    { tienda: { nombre: { contains: buscar, mode: 'insensitive' as const } } },
+                    { tienda: { codigo: { contains: buscar, mode: 'insensitive' as const } } },
                     { guiaTransporte: { codigo: { contains: buscar, mode: 'insensitive' as const } } },
                     { pickings: { some: { guiaTransporte: { codigo: { contains: buscar, mode: 'insensitive' as const } } } } },
                     { puntoEnvio: { razonSocial: { contains: buscar, mode: 'insensitive' as const } } },
@@ -240,6 +243,7 @@ export class GuiaTransporteService {
         cerradaAt: true,
         updatedAt: true,
         cliente: { select: { concepto: true, nit: true } },
+        tienda: { select: { codigo: true, nombre: true, ciudad: true } },
         puntoEnvio: { select: { razonSocial: true, municipio: true } },
         guiaTransporte: { select: { numero: true, codigo: true, placa: true, conductor: true } },
         pickings: {
@@ -262,8 +266,9 @@ export class GuiaTransporteService {
         cerradaAt: (r.cerradaAt ?? r.updatedAt).toISOString(),
         cliente: r.cliente.concepto,
         clienteNit: r.cliente.nit,
+        tienda: r.tienda,
         puntoEnvio: r.puntoEnvio?.razonSocial ?? null,
-        municipio: r.puntoEnvio?.municipio ?? null,
+        municipio: r.tienda?.ciudad ?? r.puntoEnvio?.municipio ?? null,
         guia: r.guiaTransporte ?? guiasTiendas[0] ?? null,
         guias: r.pickings.length ? guiasTiendas : r.guiaTransporte ? [r.guiaTransporte] : [],
         remisiones: r.pickings.length || 1,
@@ -294,6 +299,7 @@ export class GuiaTransporteService {
         cerradaAt: true,
         updatedAt: true,
         cliente: { select: { concepto: true } },
+        tienda: { select: { codigo: true, nombre: true } },
         puntoEnvio: { select: { razonSocial: true } },
         pickings: {
           where: { remisionNumero: { not: null }, guiaTransporteId: null },
@@ -308,6 +314,7 @@ export class GuiaTransporteService {
       tipo: r.tipo,
       cerradaAt: (r.cerradaAt ?? r.updatedAt).toISOString(),
       cliente: r.cliente.concepto,
+      tienda: r.tienda,
       puntoEnvio: r.puntoEnvio?.razonSocial ?? null,
       tiendas: r.pickings.map((p) => ({
         pickingId: p.id,
