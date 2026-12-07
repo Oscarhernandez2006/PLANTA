@@ -148,6 +148,7 @@ export interface Tienda {
 }
 
 export interface TiendaInput {
+  codigo: string;
   nombre: string;
   direccion: string;
   ciudad: string;
@@ -232,6 +233,13 @@ export function useActualizarTienda(clienteId: string) {
   return useMutation({
     mutationFn: async ({ id, ...input }: Partial<TiendaInput> & { id: string; active?: boolean }) =>
       (await api.patch<Tienda>(`/clientes/tiendas/${id}`, input)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['clientes', clienteId, 'tiendas'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['clientes', clienteId, 'tiendas'] });
+      qc.invalidateQueries({ queryKey: ['canal-dispatch-orders'] });
+      qc.invalidateQueries({ queryKey: ['guias-transporte'] });
+      qc.invalidateQueries({ queryKey: ['informes'] });
+      qc.invalidateQueries({ queryKey: ['picking'] });
+      qc.invalidateQueries({ queryKey: ['inventarios'] });
+    },
   });
 }

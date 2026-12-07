@@ -44,7 +44,6 @@ import {
   useCrearCliente,
   useCrearTienda,
   useNextClienteCode,
-  useNextTiendaCode,
   useOrdenesCliente,
   useResumenClientes,
   useTiendas,
@@ -829,12 +828,11 @@ function BodegasPanel({
   );
 }
 
-const TIENDA_VACIA: TiendaInput = { nombre: '', direccion: '', ciudad: '' };
+const TIENDA_VACIA: TiendaInput = { codigo: '', nombre: '', direccion: '', ciudad: '' };
 
 /** Tiendas del cliente: lista y registro/edición. El código completo es NIT-código. */
 function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
   const tiendas = useTiendas(cliente.id);
-  const next = useNextTiendaCode(cliente.id);
   const crear = useCrearTienda(cliente.id);
   const actualizar = useActualizarTienda(cliente.id);
   const { exigir } = usePermiso('/clientes');
@@ -853,11 +851,10 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
     setValores(
       t === 'nueva'
         ? TIENDA_VACIA
-        : { nombre: t.nombre, direccion: t.direccion ?? '', ciudad: t.ciudad ?? '' },
+        : { codigo: t.codigo, nombre: t.nombre, direccion: t.direccion ?? '', ciudad: t.ciudad ?? '' },
     );
     setActive(t === 'nueva' ? true : t.active);
     setError(null);
-    if (t === 'nueva') void next.refetch();
   }
 
   function cerrar() {
@@ -872,6 +869,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
     e.preventDefault();
     setError(null);
     const datos = {
+      codigo: valores.codigo.trim(),
       nombre: valores.nombre.trim(),
       direccion: valores.direccion.trim(),
       ciudad: valores.ciudad.trim(),
@@ -890,7 +888,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
   return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">Tiendas o destinos que salen en la etiqueta. Código: NIT-consecutivo.</p>
+          <p className="text-sm text-muted-foreground">Tiendas o destinos que salen en la etiqueta. Código: NIT del cliente + código real de tienda.</p>
           <div className="flex gap-2">
             <Button
               variant="outline"
@@ -935,20 +933,26 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tienda-codigo">Código</Label>
-                <Input
-                  id="tienda-codigo"
-                  className="h-10 sm:h-9 font-semibold tabular-nums"
-                  value={
-                    editando
-                      ? `${prefijo}-${editando.codigo}`
-                      : next.data
-                        ? `${prefijo}-${next.data.next}`
-                        : '—'
-                  }
-                  disabled
-                  title="Consecutivo automático: se asigna al guardar."
-                />
+                <Label htmlFor="tienda-codigo">Código de tienda</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    aria-label="NIT del cliente"
+                    className="h-10 w-36 shrink-0 sm:h-9 font-semibold tabular-nums"
+                    value={prefijo}
+                    disabled
+                    title="NIT fijo del cliente."
+                  />
+                  <span>-</span>
+                  <Input
+                    id="tienda-codigo"
+                    className="h-10 min-w-0 sm:h-9 font-semibold tabular-nums uppercase"
+                    value={valores.codigo}
+                    onChange={set('codigo')}
+                    maxLength={30}
+                    placeholder="Código real"
+                    required
+                  />
+                </div>
               </div>
               <div className="space-y-1.5 lg:col-span-2">
                 <Label htmlFor="tienda-direccion">Dirección</Label>
@@ -995,7 +999,7 @@ function TiendasPanel({ cliente }: { cliente: ClienteCompleto }) {
               <Button
                 type="submit"
                 className="h-10 sm:h-9 px-6"
-                disabled={valores.nombre.trim().length < 2 || guardando}
+                disabled={!valores.codigo.trim() || valores.nombre.trim().length < 2 || guardando}
               >
                 <Save className="size-4" />
                 {guardando ? 'Guardando…' : 'Guardar'}

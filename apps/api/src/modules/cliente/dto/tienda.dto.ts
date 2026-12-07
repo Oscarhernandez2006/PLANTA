@@ -7,6 +7,12 @@ const mayus = ({ value }: { value: unknown }) =>
 export class CreateTiendaDto {
   @Transform(mayus)
   @IsString()
+  @MinLength(1)
+  @MaxLength(30)
+  codigo!: string;
+
+  @Transform(mayus)
+  @IsString()
   @MinLength(2)
   @MaxLength(120)
   nombre!: string;
@@ -26,6 +32,13 @@ export class CreateTiendaDto {
 }
 
 export class UpdateTiendaDto {
+  @IsOptional()
+  @Transform(mayus)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(30)
+  codigo?: string;
+
   @IsOptional()
   @Transform(mayus)
   @IsString()

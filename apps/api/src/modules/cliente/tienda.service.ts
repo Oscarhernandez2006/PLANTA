@@ -13,12 +13,12 @@ const tiendaSelect = {
 } as const;
 
 /** Mensaje según el índice único que falló (código o nombre). */
-function duplicado(err: unknown, dto: { nombre?: string }) {
+function duplicado(err: unknown, dto: { nombre?: string; codigo?: string }) {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') return null;
   const campos = String((err.meta as { target?: unknown } | undefined)?.target ?? '');
   return new ConflictException(
     campos.includes('codigo')
-      ? 'Otro usuario registró una tienda al mismo tiempo; intenta de nuevo.'
+      ? `Ya existe una tienda con el código ${dto.codigo} para este cliente.`
       : `Ya existe la tienda ${dto.nombre} para este cliente.`,
   );
 }
@@ -61,23 +61,15 @@ export class TiendaService {
   async create(clienteId: string, dto: CreateTiendaDto) {
     await this.cliente(clienteId);
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        // Serializa el consecutivo por cliente.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${clienteId}:tienda`}))`;
-        const rows = await tx.clienteTienda.findMany({
-          where: { clienteId },
-          select: { codigo: true },
-        });
-        return tx.clienteTienda.create({
-          data: {
-            clienteId,
-            codigo: siguienteCodigo(rows.map((r) => r.codigo)),
-            nombre: dto.nombre,
-            direccion: dto.direccion || null,
-            ciudad: dto.ciudad || null,
-          },
-          select: tiendaSelect,
-        });
+      return await this.prisma.clienteTienda.create({
+        data: {
+          clienteId,
+          codigo: dto.codigo,
+          nombre: dto.nombre,
+          direccion: dto.direccion || null,
+          ciudad: dto.ciudad || null,
+        },
+        select: tiendaSelect,
       });
     } catch (err) {
       throw duplicado(err, dto) ?? err;
@@ -85,21 +77,46 @@ export class TiendaService {
   }
 
   async update(tiendaId: string, dto: UpdateTiendaDto) {
-    const tienda = await this.prisma.clienteTienda.findUnique({
-      where: { id: tiendaId },
-      select: { id: true },
-    });
-    if (!tienda) throw new NotFoundException('Tienda no encontrada.');
     try {
-      return await this.prisma.clienteTienda.update({
-        where: { id: tiendaId },
-        data: {
-          ...(dto.nombre !== undefined ? { nombre: dto.nombre } : {}),
-          ...(dto.direccion !== undefined ? { direccion: dto.direccion || null } : {}),
-          ...(dto.ciudad !== undefined ? { ciudad: dto.ciudad || null } : {}),
-          ...(dto.active !== undefined ? { active: dto.active } : {}),
-        },
-        select: tiendaSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${tiendaId}:tienda-codigo`}))`;
+        const tienda = await tx.clienteTienda.findUnique({
+          where: { id: tiendaId },
+          select: { id: true, clienteId: true, codigo: true, nombre: true },
+        });
+        if (!tienda) throw new NotFoundException('Tienda no encontrada.');
+        const actualizada = await tx.clienteTienda.update({
+          where: { id: tiendaId },
+          data: {
+            ...(dto.codigo !== undefined ? { codigo: dto.codigo } : {}),
+            ...(dto.nombre !== undefined ? { nombre: dto.nombre } : {}),
+            ...(dto.direccion !== undefined ? { direccion: dto.direccion || null } : {}),
+            ...(dto.ciudad !== undefined ? { ciudad: dto.ciudad || null } : {}),
+            ...(dto.active !== undefined ? { active: dto.active } : {}),
+          },
+          select: tiendaSelect,
+        });
+        if (dto.codigo !== undefined && dto.codigo !== tienda.codigo) {
+          await tx.picking.updateMany({
+            where: {
+              tiendaCodigo: tienda.codigo,
+              tiendaNombre: { equals: tienda.nombre, mode: 'insensitive' },
+              OR: [
+                { canalDispatchOrder: { clienteId: tienda.clienteId } },
+                { transferOrder: { clienteId: tienda.clienteId } },
+              ],
+            },
+            data: { tiendaCodigo: dto.codigo },
+          });
+          await tx.bodegaTransferItem.updateMany({
+            where: {
+              tiendaCodigo: tienda.codigo,
+              OR: [{ etiqueta: { tiendaId } }, { acondEtiqueta: { tiendaId } }],
+            },
+            data: { tiendaCodigo: dto.codigo },
+          });
+        }
+        return actualizada;
       });
     } catch (err) {
       throw duplicado(err, dto) ?? err;

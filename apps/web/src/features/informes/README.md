@@ -1,5 +1,6 @@
 # Informes
 
+- En **Clientes → Tiendas**, el código de tienda se escribe al registrar y se puede editar; el NIT mostrado permanece fijo. El código es único dentro del cliente y admite letras, números y ceros iniciales. Al corregirlo se actualizan también las pre-órdenes del mismo cliente que coincidan por código y nombre, y las copias de traslado vinculadas a etiquetas de esa tienda. Las remisiones de despacho directo, etiquetas y consultas por tienda usan el código actual.
 - En **Órdenes de Despacho**, seleccionar una tienda activa del cliente crea una orden caliente, fría o posta con destino directo a esa tienda y **sin picking**. Sin tienda se conserva el flujo de pre-órdenes/picking. La tienda aparece en las listas de despacho, Informes → Despachos, la remisión (ambas vistas) y la guía de movilización, con su dirección y ciudad; al cerrar no se puede sustituir por un punto de envío.
 - Este flujo requiere la migración aditiva `20261211010000_despacho_tienda_directa`: agrega `canal_dispatch_order.tienda_id`, su índice y su relación con `cliente_tienda`; las órdenes existentes conservan el valor nulo y su comportamiento anterior. No requiere actualizar ni borrar registros existentes.
 
