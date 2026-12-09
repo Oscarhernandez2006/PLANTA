@@ -1,6 +1,6 @@
 # Imagen de la API (NestJS + Prisma) para Dokploy.
 # Contexto de build: raíz del monorepo  ->  docker build .
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates \

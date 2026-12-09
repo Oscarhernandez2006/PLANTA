@@ -286,6 +286,7 @@ model Bodega {
   recibosCanales             CanalReceiptOrder[]
   canalesRecibidas           CanalReceiptItem[]
   recibosPosta               PostaReceiptOrder[]
+  ordenesInventario          InventoryOrder[]
 
   @@unique([clienteId, nombre])
   @@map("bodega")
@@ -358,6 +359,8 @@ model ClienteProducto {
   productId       String   @map("product_id") @db.Uuid
   tipo            String   @default("TERMINADO")
   refPluSku       String?  @map("ref_plu_sku")
+  // PLU propio del cliente: lo imprimen etiquetas e informes del cliente; NULL = codigo global del producto.
+  plu             String?
   refrigeradoDias Int      @default(0) @map("refrigerado_dias")
   refrigeradoTemp String   @default("0°C A 4°C") @map("refrigerado_temp")
   congeladoDias   Int      @default(0) @map("congelado_dias")
@@ -598,7 +601,10 @@ model InventoryOrder {
   id                String              @id @default(uuid()) @db.Uuid
   plantId           String              @map("plant_id") @db.Uuid
   oiNumber          Int                 @map("oi_number")
-  productionOrderId String              @map("production_order_id") @db.Uuid
+  // OI por OP (original) u OI por bodega (punteo de toda la existencia de la bodega).
+  productionOrderId String?             @map("production_order_id") @db.Uuid
+  bodegaId          String?             @map("bodega_id") @db.Uuid
+  processDate       DateTime?           @map("process_date") @db.Date
   status            DispatchOrderStatus @default(activo)
   createdById       String              @map("created_by") @db.Uuid
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -610,13 +616,15 @@ model InventoryOrder {
   motivoAnulacion   String?             @map("motivo_anulacion")
 
   plant           Plant                @relation(fields: [plantId], references: [id])
-  productionOrder ProductionOrder      @relation(fields: [productionOrderId], references: [id])
+  productionOrder ProductionOrder?     @relation(fields: [productionOrderId], references: [id])
+  bodega          Bodega?              @relation(fields: [bodegaId], references: [id])
   createdBy       AppUser              @relation("inventoryCreatedBy", fields: [createdById], references: [id])
   items           InventoryOrderItem[]
 
   @@unique([plantId, oiNumber])
   @@index([plantId, status])
   @@index([productionOrderId])
+  @@index([bodegaId])
   @@map("inventory_order")
 }
 
@@ -624,15 +632,20 @@ model InventoryOrder {
 model InventoryOrderItem {
   id               String    @id @default(uuid()) @db.Uuid
   inventoryOrderId String    @map("inventory_order_id") @db.Uuid
-  canastillaId     String    @map("canastilla_id") @db.Uuid
+  // Canastilla madre que se puntea: de desposte (rotulado) o de acondicionamiento.
+  canastillaId      String?   @map("canastilla_id") @db.Uuid
+  acondCanastillaId String?   @map("acond_canastilla_id") @db.Uuid
   punteadaAt       DateTime? @map("punteada_at") @db.Timestamptz(6)
   punteadaById     String?   @map("punteada_by") @db.Uuid
 
-  inventoryOrder InventoryOrder     @relation(fields: [inventoryOrderId], references: [id], onDelete: Cascade)
-  canastilla     RotuladoCanastilla @relation(fields: [canastillaId], references: [id])
+  inventoryOrder  InventoryOrder               @relation(fields: [inventoryOrderId], references: [id], onDelete: Cascade)
+  canastilla      RotuladoCanastilla?          @relation(fields: [canastillaId], references: [id])
+  acondCanastilla AcondicionamientoCanastilla? @relation(fields: [acondCanastillaId], references: [id])
 
   @@unique([inventoryOrderId, canastillaId])
+  @@unique([inventoryOrderId, acondCanastillaId])
   @@index([canastillaId])
+  @@index([acondCanastillaId])
   @@map("inventory_order_item")
 }
 
@@ -644,6 +657,8 @@ model ConditioningOrder {
   ocNumber         Int                 @map("oc_number")
   registrationDate DateTime            @map("registration_date") @db.Date
   processDate      DateTime            @map("process_date") @db.Date
+  // Fijada a mano desde SIGPRO Web; null = la estación la calcula (canal más antigua / postas).
+  fechaSacrificio  DateTime?           @map("fecha_sacrificio") @db.Date
   clienteId        String              @map("cliente_id") @db.Uuid
   transferOrderId  String              @map("transfer_order_id") @db.Uuid
   proceso          ConditioningProceso @default(porcionado)
@@ -745,6 +760,7 @@ model AcondicionamientoCanastilla {
   tienda            ClienteTienda               @relation(fields: [tiendaId], references: [id])
   etiquetas         AcondicionamientoEtiqueta[]
   despacho          DispatchProductItem?
+  inventarios       InventoryOrderItem[]
 
   @@unique([conditioningOrderId, productId, numero], map: "acond_canastilla_oc_producto_numero_key")
   @@index([conditioningOrderId, productId, cerradaAt], map: "acond_canastilla_oc_producto_cerrada_idx")
@@ -914,6 +930,8 @@ model ProductionOrder {
   opNumber         Int                 @map("op_number")
   registrationDate DateTime            @map("registration_date") @db.Date
   processDate      DateTime            @map("process_date") @db.Date
+  // Fijada a mano desde SIGPRO Web; null = la estación la calcula (canal más antigua / postas).
+  fechaSacrificio  DateTime?           @map("fecha_sacrificio") @db.Date
   clienteId        String              @map("cliente_id") @db.Uuid
   dispatchOrderId  String              @map("dispatch_order_id") @db.Uuid
   status           DispatchOrderStatus @default(activo)
@@ -1351,6 +1369,24 @@ model Product {
   @@map("product")
 }
 
+// Categorías de producto (12. Categorías de FrigoAPP): código y nombre. Product.categoria guarda
+// el NOMBRE (así lo comparan la estación y los informes), por eso al renombrar una categoría se
+// actualiza el texto en sus productos.
+model ProductCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  plantId   String   @map("plant_id") @db.Uuid
+  codigo    String
+  nombre    String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plant Plant @relation(fields: [plantId], references: [id])
+
+  @@unique([plantId, codigo])
+  @@unique([plantId, nombre])
+  @@map("product_category")
+}
 // ======================= ORGANIZACIÓN / SEGURIDAD ==========================
 
 model Plant {
@@ -1381,6 +1417,7 @@ model Plant {
   postaReceipts                PostaReceiptOrder[]
   postaReceiptItems            PostaReceiptItem[]
   products                     Product[]
+  productCategories            ProductCategory[]
   traceUnits                   TraceUnit[]
   traceEvents                  TraceEvent[]
   bodegaTransfers              BodegaTransfer[]

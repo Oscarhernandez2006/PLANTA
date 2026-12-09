@@ -172,6 +172,8 @@ export async function readScale(options?: {
   port?: string;
   timeoutMs?: number;
   baudRate?: number;
+  /** Ignora lecturas inestables (US) y espera hasta que el peso quede quieto; nunca devuelve un peso en movimiento. */
+  esperarEstable?: boolean;
 }): Promise<ScaleReadResult> {
   if (window.frigoDesktop?.readScale) {
     return window.frigoDesktop.readScale(options);

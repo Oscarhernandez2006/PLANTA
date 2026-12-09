@@ -65,7 +65,7 @@ export function useOrdenesAcondicionamientoActivas() {
     queryFn: async () =>
       (
         await api.get<{ data: OrdenAcondicionamiento[] }>('/conditioning-orders', {
-          params: { status: 'activo', pageSize: 100 },
+          params: { status: 'activo', paraRotulado: true, pageSize: 100 },
         })
       ).data.data,
     refetchInterval: 10000,

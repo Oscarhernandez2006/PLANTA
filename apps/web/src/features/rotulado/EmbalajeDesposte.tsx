@@ -133,7 +133,7 @@ export function EmbalajeDesposte({
     guardarMemoriaEmbalaje(orden.id, { alVacio, tara, ref });
   }, [orden.id, alVacio, tara, ref]);
   const keyboard = useKeyboard();
-  const { peso: bruto, setPeso: setBruto, leyendo, error, leerBascula } = useBascula('0.00');
+  const { peso: bruto, setPeso: setBruto, leyendo, error, leerBascula } = useBascula('0.00', { esperarEstable: true });
   const [alerta, setAlerta] = useState<{ id: number; texto: string } | null>(null);
 
   useEffect(() => {
@@ -957,7 +957,7 @@ export function EmbalajeDesposte({
 
         <Button variant="outline" className="h-12 text-base" onClick={() => void tomarPeso()} disabled={leyendo}>
           {leyendo ? <LoaderCircle className="size-5 animate-spin" /> : <Gauge className="size-5" />}
-          Leer báscula
+          {leyendo ? 'Esperando peso estable…' : 'Leer báscula'}
         </Button>
 
         {alVacio ? (

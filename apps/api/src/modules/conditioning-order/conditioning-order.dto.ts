@@ -143,6 +143,16 @@ export class QueryConditioningOrderDto {
   @IsEnum(DispatchOrderStatus)
   status?: DispatchOrderStatus;
 
+  /**
+   * Solo las órdenes listas para Rotulado Acondicionamiento: su orden de traslado ya está
+   * cerrada (facturado). El administrativo puede abrir la OC junto con la OT; mientras la OT
+   * siga recibiendo postas, la OC no debe salir en la estación.
+   */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  paraRotulado?: boolean;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

@@ -83,6 +83,7 @@ export class ConditioningOrderService {
       plantId: ctx.plantId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.paraRotulado ? { transferOrder: { status: DispatchOrderStatus.facturado } } : {}),
     };
     const [total, data] = await this.prisma.$transaction([
       this.prisma.conditioningOrder.count({ where }),

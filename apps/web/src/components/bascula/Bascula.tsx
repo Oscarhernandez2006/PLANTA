@@ -20,10 +20,21 @@ export const BAUD_RATES = [9600, 19200, 2400, 38400, 57600, 115200];
 // Tiempo máximo total de espera por una lectura, sin importar cuántos
 // puertos/baudios pruebe el lado nativo: nunca deja el campo "pensando" a la infinita.
 const LECTURA_TIMEOUT_MS = 6000;
+// Esperando peso estable el lado nativo aguanta hasta 15 s desde que la báscula
+// responde; este tope cubre además la detección del puerto.
+const LECTURA_ESTABLE_TIMEOUT_MS = 22000;
 
-// Lee la báscula real (puerto serie). En navegador (sin app de escritorio)
+export interface UseBasculaOptions {
+  /**
+   * Embalaje (desposte/acondicionamiento): mientras la báscula marque el peso
+   * como inestable se ignora la lectura y se sigue esperando a que se estabilice.
+   * Nunca deja en el campo un peso en movimiento.
+   */
+  esperarEstable?: boolean;
+}
+
 // Lee la báscula real (puerto serie / COM) a través de la app de escritorio.
-export function useBascula(initial = '0.00') {
+export function useBascula(initial = '0.00', { esperarEstable = false }: UseBasculaOptions = {}) {
   const [peso, setPeso] = useState(initial);
   const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +46,15 @@ export function useBascula(initial = '0.00') {
 
     const port = getSavedScalePort() ?? undefined;
     const baudRate = getSavedScaleBaud() ?? undefined;
+    const tope = esperarEstable ? LECTURA_ESTABLE_TIMEOUT_MS : LECTURA_TIMEOUT_MS;
 
     try {
       const result = await Promise.race([
-        readScale({ timeoutMs: 4000, port, baudRate }),
+        readScale({ timeoutMs: 4000, port, baudRate, esperarEstable }),
         new Promise<ScaleReadResult>((resolve) =>
           setTimeout(
             () => resolve({ ok: false, value: null, port: null, baudRate: null, error: 'scale_not_found' }),
-            LECTURA_TIMEOUT_MS,
+            tope,
           ),
         ),
       ]);
@@ -52,10 +64,13 @@ export function useBascula(initial = '0.00') {
       }
       throw new Error(result.error ?? 'scale_not_found');
     } catch (e) {
+      const motivo = (e as Error)?.message;
       setError(
-        (e as Error)?.message === 'scale_not_found'
-          ? 'No se detectó el puerto COM de la báscula. Revisa la conexión.'
-          : 'No se pudo leer la báscula. Revisa la conexión y el puerto COM.',
+        motivo === 'no_stable'
+          ? 'El peso no se estabilizó. Deja quieta la canastilla sobre la báscula y vuelve a leer.'
+          : motivo === 'scale_not_found'
+            ? 'No se detectó el puerto COM de la báscula. Revisa la conexión.'
+            : 'No se pudo leer la báscula. Revisa la conexión y el puerto COM.',
       );
     } finally {
       setLeyendo(false);

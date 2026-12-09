@@ -482,6 +482,15 @@ export class TransferOrderService {
     if (item.transferOrder.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException('La orden de traslado no est\u00e1 activa.');
     }
+    // Una OT reabierta desde el administrativo (su OC ya etiquet\u00f3) solo admite agregar productos.
+    const etiquetasOC = await this.prisma.acondicionamientoEtiqueta.count({
+      where: { deletedAt: null, conditioningOrder: { transferOrderId: item.transferOrderId, deletedAt: null } },
+    });
+    if (etiquetasOC) {
+      throw new BadRequestException(
+        'La orden de acondicionamiento de este traslado ya tiene producto etiquetado: solo se pueden agregar productos, no quitarlos.',
+      );
+    }
     await this.prisma.$transaction(async (tx) => {
       await reabrirArrumeAlQuitar(tx, item.arrumeId, { transferOrderId: item.transferOrderId });
       await tx.transferOrderItem.delete({ where: { id: item.id } });

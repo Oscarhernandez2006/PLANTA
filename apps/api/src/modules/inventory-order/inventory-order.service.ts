@@ -8,6 +8,7 @@ import { PLANT_DAY_CUTOFF_HOUR, plantDateOnly } from '../../common/plant-date';
 import {
   AnularInventoryOrderDto,
   CreateInventoryOrderDto,
+  QueryBodegasDto,
   QueryInventoryOrderDto,
   QueryOrdenesProduccionDto,
 } from './inventory-order.dto';
@@ -18,7 +19,15 @@ const formatOP = (n: number) => `OP${n}`;
 /** Inicio de la jornada de hoy (5:00 a. m. en Colombia, UTC-5). */
 const inicioJornada = () => new Date(plantDateOnly().getTime() + (PLANT_DAY_CUTOFF_HOUR + 5) * 3_600_000);
 
-/** Canastilla cerrada que sigue en inventario: no está en ningún despacho ni traslado. */
+/*
+ * Orden de inventario (O.I.) = punteo. Hay dos clases:
+ *  - por O.P. (la original): las canastillas de desposte de una orden de producción cerrada;
+ *  - por bodega (como FrigoAPP): toda la existencia de la bodega, es decir, las canastillas
+ *    madre —de desposte y de acondicionamiento— cuyos empaques están en esa bodega.
+ * En ambas la unidad que se puntea es la canastilla madre; pistolear un empaque puntea su madre.
+ */
+
+/** Canastilla de desposte cerrada que sigue en inventario: no está en ningún despacho ni traslado. */
 const canastillaEnInventario = {
   cerradaAt: { not: null },
   codigo: { not: null },
@@ -26,11 +35,29 @@ const canastillaEnInventario = {
   traslado: { is: null },
 } satisfies Prisma.RotuladoCanastillaWhereInput;
 
+/** Canastilla de acondicionamiento cerrada que sigue en inventario. */
+const acondCanastillaEnInventario = {
+  cerradaAt: { not: null },
+  despacho: { is: null },
+} satisfies Prisma.AcondicionamientoCanastillaWhereInput;
+
+/** Las canastillas no tienen bodega: están donde están sus empaques. */
+const enBodega = (bodegaId: string) => ({ etiquetas: { some: { bodegaId, deletedAt: null } } });
+
 const opSelect = {
   select: {
     id: true,
     opNumber: true,
     processDate: true,
+    cliente: { select: { id: true, nit: true, concepto: true } },
+  },
+} as const;
+
+const bodegaSelect = {
+  select: {
+    id: true,
+    code: true,
+    nombre: true,
     cliente: { select: { id: true, nit: true, concepto: true } },
   },
 } as const;
@@ -48,13 +75,28 @@ const itemSelect = {
       netoKg: true,
       unds: true,
       tienda: { select: { codigo: true, nombre: true } },
+      productionOrder: { select: { opNumber: true } },
       despacho: { select: { canalDispatchOrder: { select: { dcNumber: true } } } },
       traslado: { select: { transferOrder: { select: { otNumber: true } } } },
+    },
+  },
+  acondCanastilla: {
+    select: {
+      id: true,
+      codigo: true,
+      numero: true,
+      productId: true,
+      netoKg: true,
+      unds: true,
+      tienda: { select: { codigo: true, nombre: true } },
+      conditioningOrder: { select: { ocNumber: true } },
+      despacho: { select: { canalDispatchOrder: { select: { dcNumber: true } } } },
     },
   },
 } as const;
 
 type ItemRow = Prisma.InventoryOrderItemGetPayload<{ select: typeof itemSelect }>;
+type Madre = { tipo: 'desposte'; id: string; codigo: string } | { tipo: 'acondicionamiento'; id: string; codigo: string };
 
 @Injectable()
 export class InventoryOrderService {
@@ -68,7 +110,7 @@ export class InventoryOrderService {
     return { next: (agg._max.oiNumber ?? 0) + 1 };
   }
 
-  /** Órdenes de producción con canastillas en inventario (para escoger al crear la O.I.). */
+  /** Órdenes de producción con canastillas en inventario (para escoger al crear la O.I. por O.P.). */
   async ordenesProduccion(ctx: AuthContext, query: QueryOrdenesProduccionDto) {
     const conteo = await this.prisma.rotuladoCanastilla.groupBy({
       by: ['productionOrderId'],
@@ -117,46 +159,107 @@ export class InventoryOrderService {
     });
   }
 
-  /** Crea la O.I. con la foto de las canastillas de la O.P. que siguen en inventario. */
-  async create(ctx: AuthContext, dto: CreateInventoryOrderDto) {
-    const op = await this.prisma.productionOrder.findFirst({
-      where: { id: dto.productionOrderId, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, opNumber: true, cerradaAt: true },
+  /** Bodegas (por cliente) con lo que tienen en inventario, para escoger al crear la O.I. por bodega. */
+  async bodegas(ctx: AuthContext, query: QueryBodegasDto) {
+    const bodegas = await this.prisma.bodega.findMany({
+      where: { active: true, ...(query.clienteId ? { clienteId: query.clienteId } : {}), cliente: { active: true } },
+      orderBy: [{ cliente: { concepto: 'asc' } }, { code: 'asc' }],
+      select: {
+        ...bodegaSelect.select,
+        ordenesInventario: {
+          where: { deletedAt: null, status: { not: DispatchOrderStatus.facturado } },
+          select: { oiNumber: true },
+        },
+      },
     });
-    if (!op) throw new BadRequestException('La orden de producción no existe.');
-    if (!op.cerradaAt) {
-      throw new BadRequestException(`La ${formatOP(op.opNumber)} no está cerrada: solo se puntean órdenes de producción cerradas.`);
+    const existencia = await Promise.all(
+      bodegas.map(async (b) => {
+        const [desposte, acond] = await Promise.all([
+          this.prisma.rotuladoCanastilla.aggregate({ where: { plantId: ctx.plantId, ...canastillaEnInventario, ...enBodega(b.id) }, _count: { _all: true }, _sum: { netoKg: true } }),
+          this.prisma.acondicionamientoCanastilla.aggregate({ where: { plantId: ctx.plantId, ...acondCanastillaEnInventario, ...enBodega(b.id) }, _count: { _all: true }, _sum: { netoKg: true } }),
+        ]);
+        return { canastillas: desposte._count._all + acond._count._all, netoKg: Number(desposte._sum.netoKg ?? 0) + Number(acond._sum.netoKg ?? 0) };
+      }),
+    );
+    return bodegas.map(({ ordenesInventario, ...b }, k) => ({ ...b, ...existencia[k], oiAbierta: ordenesInventario[0]?.oiNumber ?? null }));
+  }
+
+  /** Crea la O.I. con la foto de las canastillas que siguen en inventario (de la O.P. o de la bodega). */
+  async create(ctx: AuthContext, dto: CreateInventoryOrderDto) {
+    if (!!dto.productionOrderId === !!dto.bodegaId) {
+      throw new BadRequestException('Indica la orden de producción o la bodega que se va a puntear.');
+    }
+    const processDate = dto.processDate ? plantDateOnly(dto.processDate) : plantDateOnly();
+    const status = dto.status ?? DispatchOrderStatus.activo;
+
+    if (dto.productionOrderId) {
+      const op = await this.prisma.productionOrder.findFirst({
+        where: { id: dto.productionOrderId, plantId: ctx.plantId, deletedAt: null },
+        select: { id: true, opNumber: true, cerradaAt: true },
+      });
+      if (!op) throw new BadRequestException('La orden de producción no existe.');
+      if (!op.cerradaAt) {
+        throw new BadRequestException(`La ${formatOP(op.opNumber)} no está cerrada: solo se puntean órdenes de producción cerradas.`);
+      }
+      return this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:oi`}))`;
+        const abierta = await tx.inventoryOrder.findFirst({
+          where: { productionOrderId: op.id, deletedAt: null, status: { not: DispatchOrderStatus.facturado } },
+          select: { oiNumber: true },
+        });
+        if (abierta) {
+          throw new ConflictException(`La ${formatOP(op.opNumber)} ya tiene la orden de inventario ${formatOI(abierta.oiNumber)} abierta.`);
+        }
+        const canastillas = await tx.rotuladoCanastilla.findMany({ where: { productionOrderId: op.id, ...canastillaEnInventario }, select: { id: true } });
+        if (!canastillas.length) throw new BadRequestException(`La ${formatOP(op.opNumber)} no tiene canastillas en inventario.`);
+        const agg = await tx.inventoryOrder.aggregate({ _max: { oiNumber: true }, where: { plantId: ctx.plantId } });
+        return tx.inventoryOrder.create({
+          data: {
+            plantId: ctx.plantId,
+            oiNumber: (agg._max.oiNumber ?? 0) + 1,
+            productionOrderId: op.id,
+            processDate,
+            status,
+            createdById: ctx.userId,
+            items: { create: canastillas.map((c) => ({ canastillaId: c.id })) },
+          },
+          select: { id: true, oiNumber: true },
+        });
+      });
     }
 
+    const bodega = await this.prisma.bodega.findFirst({
+      where: { id: dto.bodegaId, active: true },
+      select: { id: true, code: true, nombre: true, cliente: { select: { active: true, concepto: true } } },
+    });
+    if (!bodega) throw new BadRequestException('La bodega no existe o está inactiva.');
+    if (!bodega.cliente.active) throw new BadRequestException('El cliente de la bodega está inactivo.');
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.plantId}:oi`}))`;
       const abierta = await tx.inventoryOrder.findFirst({
-        where: { productionOrderId: op.id, deletedAt: null, status: { not: DispatchOrderStatus.facturado } },
+        where: { bodegaId: bodega.id, deletedAt: null, status: { not: DispatchOrderStatus.facturado } },
         select: { oiNumber: true },
       });
       if (abierta) {
-        throw new ConflictException(
-          `La ${formatOP(op.opNumber)} ya tiene la orden de inventario ${formatOI(abierta.oiNumber)} abierta.`,
-        );
+        throw new ConflictException(`La bodega ${bodega.code} - ${bodega.nombre} ya tiene la orden de inventario ${formatOI(abierta.oiNumber)} abierta.`);
       }
-      const canastillas = await tx.rotuladoCanastilla.findMany({
-        where: { productionOrderId: op.id, ...canastillaEnInventario },
-        select: { id: true },
-      });
-      if (!canastillas.length) {
-        throw new BadRequestException(`La ${formatOP(op.opNumber)} no tiene canastillas en inventario.`);
+      const [desposte, acond] = await Promise.all([
+        tx.rotuladoCanastilla.findMany({ where: { plantId: ctx.plantId, ...canastillaEnInventario, ...enBodega(bodega.id) }, select: { id: true } }),
+        tx.acondicionamientoCanastilla.findMany({ where: { plantId: ctx.plantId, ...acondCanastillaEnInventario, ...enBodega(bodega.id) }, select: { id: true } }),
+      ]);
+      if (!desposte.length && !acond.length) {
+        throw new BadRequestException(`La bodega ${bodega.code} - ${bodega.nombre} no tiene canastillas en inventario.`);
       }
-      const agg = await tx.inventoryOrder.aggregate({
-        _max: { oiNumber: true },
-        where: { plantId: ctx.plantId },
-      });
+      const agg = await tx.inventoryOrder.aggregate({ _max: { oiNumber: true }, where: { plantId: ctx.plantId } });
       return tx.inventoryOrder.create({
         data: {
           plantId: ctx.plantId,
           oiNumber: (agg._max.oiNumber ?? 0) + 1,
-          productionOrderId: op.id,
+          bodegaId: bodega.id,
+          processDate,
+          status,
           createdById: ctx.userId,
-          items: { create: canastillas.map((c) => ({ canastillaId: c.id })) },
+          items: { create: [...desposte.map((c) => ({ canastillaId: c.id })), ...acond.map((c) => ({ acondCanastillaId: c.id }))] },
         },
         select: { id: true, oiNumber: true },
       });
@@ -184,9 +287,11 @@ export class InventoryOrderService {
               ...(Number.isInteger(numero) && numero > 0
                 ? texto.startsWith('OP')
                   ? [{ productionOrder: { opNumber: numero } }]
-                  : [{ oiNumber: numero }, { productionOrder: { opNumber: numero } }]
+                  : [{ oiNumber: numero }, { productionOrder: { opNumber: numero } }, { bodega: { code: numero } }]
                 : []),
               { productionOrder: { cliente: { concepto: { contains: q, mode: 'insensitive' as const } } } },
+              { bodega: { nombre: { contains: q, mode: 'insensitive' as const } } },
+              { bodega: { cliente: { concepto: { contains: q, mode: 'insensitive' as const } } } },
             ],
           }
         : {}),
@@ -202,7 +307,7 @@ export class InventoryOrderService {
         orderBy: { oiNumber: 'desc' },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
-        include: { productionOrder: opSelect, createdBy: { select: { fullName: true } } },
+        include: { productionOrder: opSelect, bodega: bodegaSelect, createdBy: { select: { fullName: true } } },
       }),
       this.prisma.inventoryOrder.groupBy({
         by: ['status'],
@@ -239,6 +344,7 @@ export class InventoryOrderService {
     return {
       data: data.map(({ createdBy, ...o }) => ({
         ...o,
+        cliente: this.clienteDe(o),
         creadaPor: createdBy.fullName,
         canastillas: cuenta(totales, o.id),
         punteadas: cuenta(punteadas, o.id),
@@ -263,7 +369,7 @@ export class InventoryOrderService {
   async detalle(ctx: AuthContext, id: string) {
     const o = await this.prisma.inventoryOrder.findFirst({
       where: { id, plantId: ctx.plantId },
-      include: { productionOrder: opSelect, items: { select: itemSelect } },
+      include: { productionOrder: opSelect, bodega: bodegaSelect, items: { select: itemSelect } },
     });
     if (!o) throw new NotFoundException('Orden de inventario no encontrada.');
     const ids = [o.createdById, o.closedById, o.deletedById, ...o.items.map((i) => i.punteadaById)].filter(
@@ -284,6 +390,7 @@ export class InventoryOrderService {
       );
     return {
       ...orden,
+      cliente: this.clienteDe(o),
       creadaPor: nombre(o.createdById),
       cerradaPor: nombre(o.closedById),
       anuladaPor: nombre(o.deletedById),
@@ -291,77 +398,62 @@ export class InventoryOrderService {
     };
   }
 
-  /** Puntea (pistolea) una canastilla de la O.P. de la orden. */
+  /**
+   * Puntea (pistolea) una canastilla madre de la orden. Si se pistolea un empaque, se puntea la
+   * canastilla a la que pertenece. Sirve para desposte y acondicionamiento.
+   */
   async puntear(ctx: AuthContext, id: string, codigo: string) {
-    const [oi, canastilla] = await Promise.all([
-      this.orden(ctx, id),
-      this.prisma.rotuladoCanastilla.findFirst({
-        where: { codigo, plantId: ctx.plantId },
-        select: {
-          id: true,
-          cerradaAt: true,
-          productionOrder: { select: { id: true, opNumber: true } },
-          despacho: { select: { id: true } },
-          traslado: { select: { id: true } },
-        },
-      }),
-    ]);
+    const oi = await this.orden(ctx, id);
     if (oi.status !== DispatchOrderStatus.activo) {
       throw new BadRequestException(`La orden ${formatOI(oi.oiNumber)} no está activa.`);
     }
-    if (!canastilla) {
-      // Solo se puntea la canastilla madre (cierre); con ella quedan punteados sus paquetes.
-      const paquete = await this.prisma.rotuladoEtiqueta.findFirst({
-        where: { codigo, plantId: ctx.plantId, deletedAt: null },
-        select: { canastilla: { select: { codigo: true } } },
-      });
-      if (paquete) {
-        const madre = paquete.canastilla?.codigo;
-        throw new BadRequestException(
-          `Estás punteando un paquete: debes puntear la canastilla${madre ? ` madre ${madre}` : ''}.`,
-        );
-      }
-      const tipo = await tipoCodigoBarras(this.prisma, ctx.plantId, codigo);
-      throw new BadRequestException(
-        tipo === 'pieza'
-          ? 'Es la etiqueta de una pieza borrada: pistolea la etiqueta de la canastilla.'
-          : tipo
-            ? 'El código no es de una canastilla de desposte.'
-            : 'Código de barras no encontrado.',
-      );
-    }
-    if (canastilla.productionOrder.id !== oi.productionOrderId) {
-      throw new BadRequestException(
-        `La canastilla es de la ${formatOP(canastilla.productionOrder.opNumber)}, no de la orden que se está punteando.`,
-      );
-    }
+    const madre = await this.canastillaMadre(ctx, codigo);
     const ahora = new Date();
-    const existente = await this.prisma.inventoryOrderItem.findUnique({
-      where: { inventoryOrderId_canastillaId: { inventoryOrderId: oi.id, canastillaId: canastilla.id } },
-      select: { id: true, punteadaAt: true },
-    });
     let itemId: string;
-    if (existente) {
-      if (existente.punteadaAt) {
-        throw new ConflictException(`La canastilla ${codigo} ya fue punteada.`);
-      }
-      const { count } = await this.prisma.inventoryOrderItem.updateMany({
-        where: { id: existente.id, punteadaAt: null },
-        data: { punteadaAt: ahora, punteadaById: ctx.userId },
+
+    if (madre.tipo === 'desposte') {
+      const c = await this.prisma.rotuladoCanastilla.findUniqueOrThrow({
+        where: { id: madre.id },
+        select: { id: true, cerradaAt: true, productionOrder: { select: { id: true, opNumber: true } }, despacho: { select: { id: true } }, traslado: { select: { id: true } }, etiquetas: { where: { deletedAt: null }, select: { bodegaId: true }, take: 1 } },
       });
-      if (!count) throw new ConflictException(`La canastilla ${codigo} ya fue punteada.`);
-      itemId = existente.id;
+      if (oi.productionOrderId && c.productionOrder.id !== oi.productionOrderId) {
+        throw new BadRequestException(`La canastilla es de la ${formatOP(c.productionOrder.opNumber)}, no de la orden que se está punteando.`);
+      }
+      const existente = await this.prisma.inventoryOrderItem.findFirst({ where: { inventoryOrderId: oi.id, canastillaId: c.id }, select: { id: true, punteadaAt: true } });
+      if (existente) {
+        itemId = await this.marcar(existente, madre.codigo, ctx, ahora);
+      } else {
+        // Cerrada después de crear la O.I.: se agrega si sigue en inventario (y, por bodega, si está en ella).
+        if (!c.cerradaAt || c.despacho || c.traslado) {
+          throw new BadRequestException(`La canastilla ${madre.codigo} no está en inventario (abierta, despachada o trasladada).`);
+        }
+        if (oi.bodegaId && c.etiquetas[0]?.bodegaId !== oi.bodegaId) {
+          throw new BadRequestException(`La canastilla ${madre.codigo} no está en la bodega que se está punteando.`);
+        }
+        itemId = (await this.prisma.inventoryOrderItem.create({ data: { inventoryOrderId: oi.id, canastillaId: c.id, punteadaAt: ahora, punteadaById: ctx.userId }, select: { id: true } })).id;
+      }
     } else {
-      // Canastilla cerrada después de crear la O.I.: se agrega si sigue en inventario.
-      if (!canastilla.cerradaAt || canastilla.despacho || canastilla.traslado) {
-        throw new BadRequestException(`La canastilla ${codigo} no está en inventario (abierta, despachada o trasladada).`);
+      if (oi.productionOrderId) {
+        throw new BadRequestException('La canastilla es de acondicionamiento; esta orden puntea una orden de producción de desposte.');
       }
-      const nuevo = await this.prisma.inventoryOrderItem.create({
-        data: { inventoryOrderId: oi.id, canastillaId: canastilla.id, punteadaAt: ahora, punteadaById: ctx.userId },
-        select: { id: true },
+      const c = await this.prisma.acondicionamientoCanastilla.findUniqueOrThrow({
+        where: { id: madre.id },
+        select: { id: true, cerradaAt: true, despacho: { select: { id: true } }, etiquetas: { where: { deletedAt: null }, select: { bodegaId: true }, take: 1 } },
       });
-      itemId = nuevo.id;
+      const existente = await this.prisma.inventoryOrderItem.findFirst({ where: { inventoryOrderId: oi.id, acondCanastillaId: c.id }, select: { id: true, punteadaAt: true } });
+      if (existente) {
+        itemId = await this.marcar(existente, madre.codigo, ctx, ahora);
+      } else {
+        if (!c.cerradaAt || c.despacho) {
+          throw new BadRequestException(`La canastilla ${madre.codigo} no está en inventario (abierta o despachada).`);
+        }
+        if (oi.bodegaId && c.etiquetas[0]?.bodegaId !== oi.bodegaId) {
+          throw new BadRequestException(`La canastilla ${madre.codigo} no está en la bodega que se está punteando.`);
+        }
+        itemId = (await this.prisma.inventoryOrderItem.create({ data: { inventoryOrderId: oi.id, acondCanastillaId: c.id, punteadaAt: ahora, punteadaById: ctx.userId }, select: { id: true } })).id;
+      }
     }
+
     const [item, total, punteadas] = await Promise.all([
       this.prisma.inventoryOrderItem.findUniqueOrThrow({ where: { id: itemId }, select: itemSelect }),
       this.prisma.inventoryOrderItem.count({ where: { inventoryOrderId: oi.id } }),
@@ -369,6 +461,42 @@ export class InventoryOrderService {
     ]);
     const productos = await this.productos([item]);
     return { item: this.itemDto(item, productos), total, punteadas };
+  }
+
+  private async marcar(existente: { id: string; punteadaAt: Date | null }, codigo: string, ctx: AuthContext, ahora: Date) {
+    if (existente.punteadaAt) throw new ConflictException(`La canastilla ${codigo} ya fue punteada.`);
+    const { count } = await this.prisma.inventoryOrderItem.updateMany({
+      where: { id: existente.id, punteadaAt: null },
+      data: { punteadaAt: ahora, punteadaById: ctx.userId },
+    });
+    if (!count) throw new ConflictException(`La canastilla ${codigo} ya fue punteada.`);
+    return existente.id;
+  }
+
+  /** Resuelve el código pistoleado a su canastilla madre (desposte o acondicionamiento). */
+  private async canastillaMadre(ctx: AuthContext, codigo: string): Promise<Madre> {
+    const [canastilla, pieza, acondCanastilla, acondPieza] = await Promise.all([
+      this.prisma.rotuladoCanastilla.findFirst({ where: { codigo, plantId: ctx.plantId }, select: { id: true, codigo: true } }),
+      this.prisma.rotuladoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId, deletedAt: null }, select: { canastilla: { select: { id: true, codigo: true } } } }),
+      this.prisma.acondicionamientoCanastilla.findFirst({ where: { codigo, plantId: ctx.plantId }, select: { id: true, codigo: true } }),
+      this.prisma.acondicionamientoEtiqueta.findFirst({ where: { codigo, plantId: ctx.plantId, deletedAt: null }, select: { canastilla: { select: { id: true, codigo: true } } } }),
+    ]);
+    if (canastilla) return { tipo: 'desposte', id: canastilla.id, codigo: canastilla.codigo ?? codigo };
+    if (pieza) {
+      if (!pieza.canastilla?.codigo) throw new BadRequestException('El empaque no tiene canastilla madre: pistolea la etiqueta de la canastilla.');
+      return { tipo: 'desposte', id: pieza.canastilla.id, codigo: pieza.canastilla.codigo };
+    }
+    if (acondCanastilla) return { tipo: 'acondicionamiento', id: acondCanastilla.id, codigo: acondCanastilla.codigo };
+    if (acondPieza) {
+      if (!acondPieza.canastilla) throw new BadRequestException('El empaque de acondicionamiento va a granel (sin canastilla): no se puntea por separado.');
+      return { tipo: 'acondicionamiento', id: acondPieza.canastilla.id, codigo: acondPieza.canastilla.codigo };
+    }
+    const tipo = await tipoCodigoBarras(this.prisma, ctx.plantId, codigo);
+    throw new BadRequestException(
+      tipo === 'pieza' || tipo === 'acondicionamiento'
+        ? 'Es la etiqueta de una pieza borrada: pistolea la etiqueta de la canastilla.'
+        : 'Código de barras no encontrado.',
+    );
   }
 
   /** Quita el punteo de una canastilla (vuelve a pendiente). */
@@ -421,7 +549,7 @@ export class InventoryOrderService {
     await verificarPinSupervisor(this.prisma, ctx.plantId, pin);
     const otra = await this.prisma.inventoryOrder.findFirst({
       where: {
-        productionOrderId: oi.productionOrderId,
+        ...(oi.productionOrderId ? { productionOrderId: oi.productionOrderId } : { bodegaId: oi.bodegaId }),
         id: { not: oi.id },
         deletedAt: null,
         status: { not: DispatchOrderStatus.facturado },
@@ -429,7 +557,7 @@ export class InventoryOrderService {
       select: { oiNumber: true },
     });
     if (otra) {
-      throw new ConflictException(`La orden de producción ya tiene la ${formatOI(otra.oiNumber)} abierta.`);
+      throw new ConflictException(`${oi.productionOrderId ? 'La orden de producción' : 'La bodega'} ya tiene la ${formatOI(otra.oiNumber)} abierta.`);
     }
     await this.prisma.inventoryOrder.update({
       where: { id },
@@ -441,14 +569,18 @@ export class InventoryOrderService {
   private async orden(ctx: AuthContext, id: string) {
     const oi = await this.prisma.inventoryOrder.findFirst({
       where: { id, plantId: ctx.plantId, deletedAt: null },
-      select: { id: true, oiNumber: true, status: true, productionOrderId: true },
+      select: { id: true, oiNumber: true, status: true, productionOrderId: true, bodegaId: true },
     });
     if (!oi) throw new NotFoundException('Orden de inventario no encontrada.');
     return oi;
   }
 
+  private clienteDe(o: { productionOrder: { cliente: { id: string; nit: string | null; concepto: string } } | null; bodega: { cliente: { id: string; nit: string | null; concepto: string } } | null }) {
+    return o.bodega?.cliente ?? o.productionOrder?.cliente ?? null;
+  }
+
   private async productos(items: ItemRow[]) {
-    const ids = [...new Set(items.map((i) => i.canastilla.productId))];
+    const ids = [...new Set(items.map((i) => i.canastilla?.productId ?? i.acondCanastilla?.productId).filter((x): x is string => !!x))];
     const rows = await this.prisma.product.findMany({
       where: { id: { in: ids } },
       select: { id: true, codigo: true, nombre: true },
@@ -457,16 +589,20 @@ export class InventoryOrderService {
   }
 
   private itemDto(i: ItemRow, productos: Map<string, { codigo: string; nombre: string }>) {
-    const c = i.canastilla;
+    const c = i.canastilla ?? i.acondCanastilla;
+    if (!c) throw new Error('Ítem de inventario sin canastilla.');
     const p = productos.get(c.productId);
     const salida = c.despacho
       ? `DC${c.despacho.canalDispatchOrder.dcNumber}`
-      : c.traslado
-        ? `OT${c.traslado.transferOrder.otNumber}`
+      : i.canastilla?.traslado
+        ? `OT${i.canastilla.traslado.transferOrder.otNumber}`
         : null;
     return {
       id: i.id,
       canastillaId: c.id,
+      tipo: i.canastilla ? ('desposte' as const) : ('acondicionamiento' as const),
+      /** Orden de la que salió la canastilla (OP de desposte u OC de acondicionamiento). */
+      orden: i.canastilla ? formatOP(i.canastilla.productionOrder.opNumber) : `OC${i.acondCanastilla!.conditioningOrder.ocNumber}`,
       codigo: c.codigo ?? '',
       canastillaNumero: c.numero,
       productoCodigo: p?.codigo ?? '',

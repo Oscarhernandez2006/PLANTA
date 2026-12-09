@@ -45,6 +45,9 @@ function parseScaleLine(line) {
 const SEPARADOR_TRAMA = /[\r\n\x02\x03]+/;
 // Tramas sin ST/US: se toma el peso cuando llega igual estas veces seguidas.
 const REPETICIONES_ESTABLE = 3;
+// Con `esperarEstable`: una vez la báscula responde, cuánto se espera a que el
+// peso se estabilice (ST, o repetido) antes de rendirse con `no_stable`.
+const ESPERA_ESTABLE_MS = 15000;
 
 async function listSerialPorts() {
   try {
@@ -69,7 +72,16 @@ async function listSerialPortsDetailed() {
   }
 }
 
-async function readScaleSerial({ port, timeoutMs = 4000, baudRate } = {}) {
+/**
+ * Lee un peso de la báscula por puerto serie.
+ * - Sin `esperarEstable` (comportamiento histórico): espera `timeoutMs` un peso
+ *   estable; en básculas sin ST/US, al vencer toma la última lectura recibida.
+ * - Con `esperarEstable` (embalaje desposte/acondicionamiento): mientras la
+ *   báscula marque US (inestable) se ignora la lectura y se sigue esperando
+ *   hasta ESPERA_ESTABLE_MS desde la primera trama; nunca se devuelve un peso
+ *   inestable, si no se estabiliza responde `no_stable`.
+ */
+async function readScaleSerial({ port, timeoutMs = 4000, baudRate, esperarEstable = false } = {}) {
   const candidatePorts = port ? [port] : await listSerialPorts();
   const baudRates = baudRate
     ? [baudRate]
@@ -93,6 +105,7 @@ async function readScaleSerial({ port, timeoutMs = 4000, baudRate } = {}) {
           let ultimoSinMarca = null;
           let repeticiones = 0;
           let ultimaTrama = null;
+          let esperandoEstable = false;
 
           const terminar = (r) => {
             if (terminado) return;
@@ -104,11 +117,23 @@ async function readScaleSerial({ port, timeoutMs = 4000, baudRate } = {}) {
           const tomar = (v) =>
             terminar({ ok: true, value: Number(v.toFixed(2)), port: candidate, baudRate, trama: ultimaTrama });
 
-          // Al vencer el tiempo: si la báscula envía solo el peso (sin ST/US), usa el último leído.
-          const timeout = setTimeout(() => {
-            if (ultimoSinMarca !== null) tomar(ultimoSinMarca);
-            else terminar({ ok: false, value: null, error: 'no_stable', trama: ultimaTrama });
-          }, timeoutMs);
+          // Al vencer el tiempo: si la báscula envía solo el peso (sin ST/US), usa el último leído,
+          // salvo que se exija peso estable: ahí una lectura que sigue cambiando no sirve.
+          const alVencer = () => {
+            if (ultimoSinMarca !== null && !esperarEstable) tomar(ultimoSinMarca);
+            // `respondio`: la báscula sí habló en este puerto/velocidad; no tiene sentido probar otros.
+            else terminar({ ok: false, value: null, error: 'no_stable', trama: ultimaTrama, respondio: ultimaTrama !== null });
+          };
+          let timeout = setTimeout(alVencer, timeoutMs);
+
+          // Ya sabemos que este puerto/velocidad es la báscula: se le da más
+          // tiempo para que el peso quede quieto (el timeout corto es solo para detectar).
+          const extenderEsperaEstable = () => {
+            if (!esperarEstable || esperandoEstable) return;
+            esperandoEstable = true;
+            clearTimeout(timeout);
+            timeout = setTimeout(alVencer, ESPERA_ESTABLE_MS);
+          };
 
           serial.on('error', (error) => terminar({ ok: false, value: null, error: String(error) }));
 
@@ -125,6 +150,7 @@ async function readScaleSerial({ port, timeoutMs = 4000, baudRate } = {}) {
                 const parsed = parseScaleLine(trama);
                 if (!parsed) continue;
                 ultimaTrama = trama.replace(/[\x00-\x1F\x7F]/g, ' ').trim().slice(0, 80);
+                extenderEsperaEstable();
 
                 if (parsed.marcada) {
                   // Primer peso estable (ST): se toma y se cierra.
@@ -150,6 +176,11 @@ async function readScaleSerial({ port, timeoutMs = 4000, baudRate } = {}) {
 
         if (result && result.ok) {
           return result;
+        }
+        // La báscula respondió pero el peso no se estabilizó: se informa tal cual,
+        // sin seguir probando puertos/velocidades (eso tardaría y ocultaría la causa).
+        if (result?.error === 'no_stable' && result.respondio) {
+          return { ok: false, value: null, port: candidate, baudRate, error: 'no_stable', trama: result.trama };
         }
         if (result?.trama) ultimaTramaRecibida = result.trama;
       } catch {

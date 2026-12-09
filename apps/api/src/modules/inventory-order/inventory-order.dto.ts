@@ -13,9 +13,29 @@ import {
   MinLength,
 } from 'class-validator';
 
+/** O.I. por O.P. (productionOrderId) o por bodega (bodegaId): exactamente uno de los dos. */
 export class CreateInventoryOrderDto {
+  @IsOptional()
   @IsUUID()
-  productionOrderId!: string;
+  productionOrderId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  bodegaId?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha de proceso debe tener el formato AAAA-MM-DD.' })
+  processDate?: string;
+
+  @IsOptional()
+  @IsIn(['activo', 'inactivo'])
+  status?: 'activo' | 'inactivo';
+}
+
+export class QueryBodegasDto {
+  @IsOptional()
+  @IsUUID()
+  clienteId?: string;
 }
 
 export class QueryInventoryOrderDto {

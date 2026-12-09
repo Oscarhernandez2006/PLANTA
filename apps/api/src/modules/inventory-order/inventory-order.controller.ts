@@ -8,6 +8,7 @@ import {
   CreateInventoryOrderDto,
   PinSupervisorDto,
   PuntearDto,
+  QueryBodegasDto,
   QueryInventoryOrderDto,
   QueryOrdenesProduccionDto,
 } from './inventory-order.dto';
@@ -26,6 +27,12 @@ export class InventoryOrderController {
   @Get('ordenes-produccion')
   ordenesProduccion(@CurrentUser() user: AuthContext, @Query() query: QueryOrdenesProduccionDto) {
     return this.service.ordenesProduccion(user, query);
+  }
+
+  /** Bodegas con inventario (por cliente) para abrir una O.I. por bodega. */
+  @Get('bodegas')
+  bodegas(@CurrentUser() user: AuthContext, @Query() query: QueryBodegasDto) {
+    return this.service.bodegas(user, query);
   }
 
   @Post()
