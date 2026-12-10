@@ -4,6 +4,7 @@
 #
 # Se ejecuta en cada push a main que toque la app de escritorio o el frontend,
 # o a mano desde la pestaña Actions ("Run workflow").
+# Si un push a apps/web no lo dispara, basta un cambio en este archivo para volver a publicar.
 name: Publicar app de escritorio
 
 # DESACTIVADO EN AUTOMÁTICO (2026-12-09): las estaciones ahora reciben SIGPRO Operativo, cuyo
